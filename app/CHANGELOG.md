@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026.11.16-b4
+
+- **Camera Commander card: the gap before the first control is only kept by the
+  screen's edge.** The controls leave a chip's height of room at each end of their edge,
+  so a finger can reach the first button past a wall tablet's frame. That room is now
+  left only at an end that is at the screen's edge, or nearly: always on the full
+  screen, and over the main area when the main area reaches the screen's edge. Below
+  Home Assistant's header, or beside the commander's other cameras, the first control
+  stands at the bar's usual 7 px from its end instead of 22 px.
+
 ## 2026.11.16-b3
 
 - **Jukebox: the playlist editor and the queue editor are told apart.** They look

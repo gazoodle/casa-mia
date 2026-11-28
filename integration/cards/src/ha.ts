@@ -215,6 +215,16 @@ export function room(el: Element): number {
   return Math.max(MIN_ROOM, Math.floor(tall - top));
 }
 
+/** How far it is from each of the screen's edges, whole CSS px, measured as room is (less
+ * than 0: it runs past that edge). */
+export function gapsOf(el: Element): { top: number; right: number; bottom: number; left: number } {
+  const r = el.getBoundingClientRect();
+  const [top, left] = [r.top + window.scrollY, r.left + window.scrollX];
+  const tall = window.visualViewport?.height ?? window.innerHeight;
+  const wide = window.visualViewport?.width ?? window.innerWidth;
+  return { top: Math.round(top), right: Math.round(wide - left - r.width), bottom: Math.round(tall - top - r.height), left: Math.round(left) };
+}
+
 /** The mode for a card's container (see above). */
 export function modeOf(holder: string, preview: boolean, rows = false): Mode {
   if (preview) return "preview";

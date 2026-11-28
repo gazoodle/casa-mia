@@ -57,10 +57,24 @@ export const CHIP = { height: 22, font: 10, pad: 10, gap: 4, icon: 14 };
  * nothing is measured: it decides only when the presets fold. */
 const LETTER = 0.72;
 /** Room over a camera, px (full.ts, edges.module.css): between chips (each one's tap area
- * reaches half-way to the next), around the bar, and at each end of its edge, where a
- * chip's height keeps the first button clear of the frame, so a finger doesn't miss it
- * for the one below (owner, 2026-11-26). */
+ * reaches half-way to the next), around the bar, and at an end of its edge by the screen's
+ * edge (roomAt), where a chip's height keeps the first button clear of the frame, so a
+ * finger doesn't miss it for the one below (owner, 2026-11-26). */
 export const ROOM = { between: 5, around: 7, end: 22 };
+
+/** How far a place is from each of the screen's edges, CSS px (less than 0: past it). */
+export type Gaps = Record<Edge, number>;
+
+/** The ends of a bar along `edge` of a place `gaps` from the screen's edges that keep
+ * ROOM.end: those where, without it, the first chip would stand nearer the screen's edge
+ * than that. Where something already stands between the end and the screen's edge (Home
+ * Assistant's header, the commander's other tiles), the room was wasted (owner,
+ * 2026-11-27). As full.ts's data-room: "start" (the left or top end), "end", both or "". */
+export function roomAt(edge: Edge, gaps: Gaps): string {
+  const [start, end] = edge === "top" || edge === "bottom" ? [gaps.left, gaps.right] : [gaps.top, gaps.bottom];
+  const near = (gap: number) => gap + ROOM.around < ROOM.end;
+  return [near(start) && "start", near(end) && "end"].filter(Boolean).join(" ");
+}
 
 const chipWidth = (name: string) => 2 * CHIP.pad + CHIP.icon + CHIP.gap + name.length * LETTER * CHIP.font;
 

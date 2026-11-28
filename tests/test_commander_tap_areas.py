@@ -48,7 +48,8 @@ const miss = (chip) => {
   return null;
 };
 
-window.misses = (edge, open) => {
+// `away`: the main area is 60 px from every screen edge, so no end keeps its room (roomAt).
+const draw = (edge, open, away) => {
   const camera = {
     title: "Gate", live: "", zoom: "number.zoom",
     controls: [{ entity: "light.porch" }, { entity: "switch.siren" }],
@@ -57,9 +58,19 @@ window.misses = (edge, open) => {
   };
   const lines = { open, show() {}, go() {}, zoom() {}, zoomTo: null, failed: "", armed: "", arm() {} };
   const place = "left:0;top:0;width:640px;height:360px";
+  const gaps = away ? { top: 60, right: 60, bottom: 60, left: 60 } : { top: 0, right: 0, bottom: 0, left: 0 };
   render(html`<div class="box" style="position:relative;width:640px;height:360px">
-    ${controlsBar(host, hass, camera, place, [640, 360], own, lines)}</div>`, root);
+    ${controlsBar(host, hass, camera, place, [640, 360], gaps, own, lines)}</div>`, root);
+};
+window.misses = (edge, open, away) => {
+  draw(edge, open, away);
   return [...root.querySelectorAll(".control")].map(miss).filter(Boolean);
+};
+// How far the first chip stands from the start of its edge (the box is at 0, 0).
+window.firstAt = (edge, away) => {
+  draw(edge, "", away);
+  const r = root.querySelector(".control").getBoundingClientRect();
+  return edge === "top" || edge === "bottom" ? r.left : r.top;
 };
 
 // The main camera's caption over its tap zone, with four detections (three chips and +1),
@@ -184,7 +195,9 @@ def page(bar):
             )
             page.goto("http://bar.test/")
             # A bare function here would be called: Playwright invokes one it is given.
-            page.wait_for_function("!!(window.misses && window.captionMisses)")
+            page.wait_for_function(
+                "!!(window.misses && window.firstAt && window.captionMisses)"
+            )
             yield page
         finally:
             browser.close()
@@ -193,14 +206,31 @@ def page(bar):
 @NEEDS
 def test_every_chip_takes_its_own_taps(page):
     misses = {
-        f"{edge}, {open or 'nothing'} open": page.evaluate(
-            f"misses('{edge}', '{open}')"
+        f"{edge}, {open or 'nothing'} open{', away' if away else ''}": page.evaluate(
+            f"misses('{edge}', '{open}', {str(away).lower()})"
         )
         for edge in ("top", "bottom", "left", "right")
         for open in ("", "ptz", "zoom")
+        for away in (False, True)
     }
 
     assert {k: v for k, v in misses.items() if v} == {}
+
+
+@NEEDS
+def test_room_before_the_first_chip_only_by_the_screens_edge(page):
+    """A chip's height (22 px) by the screen's edge, else the room around the bar (7)."""
+    at = {
+        (edge, away): page.evaluate(f"firstAt('{edge}', {str(away).lower()})")
+        for edge in ("top", "bottom", "left", "right")
+        for away in (False, True)
+    }
+
+    assert at == {
+        (edge, away): 7 if away else 22
+        for edge in ("top", "bottom", "left", "right")
+        for away in (False, True)
+    }
 
 
 # (camera, who, quiet): recordings and the owner; no recordings; a guest; and each with
