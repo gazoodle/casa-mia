@@ -488,6 +488,20 @@ async def test_a_sonos_playlist_replaces_the_queue_without_home_assistant(
     assert asked == ["Browse", "RemoveAllTracksFromQueue", "Browse", "AddURIToQueue"]
     assert started == [{"entity_id": KITCHEN, "queue_position": 0}]
 
+    # From a song chosen in the playlist's editor, numbered from 1 as the speaker does.
+    answer = await ask(
+        client,
+        DO,
+        action="play_media",
+        entity_id=GARDEN,
+        enqueue="replace",
+        media_content_id="SQ:9",
+        media_content_type="favorite_item_id",
+        value=5,
+    )
+    assert answer["success"]
+    assert started[-1] == {"entity_id": KITCHEN, "queue_position": 4}
+
 
 async def test_a_favourite_that_cant_be_lined_up_says_why(
     hass, hass_ws_client, sent, aioclient_mock

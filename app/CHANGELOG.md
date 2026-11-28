@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026.11.16-b3
+
+- **Jukebox: the playlist editor and the queue editor are told apart.** They look
+  alike, and a playlist played on a phone fills its queue with the same songs. So each
+  title now starts with a **Playlist** or **Queue** label, and the line under it says
+  what a change there changes: a playlist's changes are kept in the playlist and don't
+  change what is playing, and the queue's change no playlist.
+- **Jukebox: Play from here in a playlist.** A song chosen in a playlist's editor can
+  be played from: the playlist plays in place of the room's queue from that song, in a
+  Sonos room or on a phone or tablet, and the player offers to put the queue back.
+- **Jukebox: Let go is now Done.** It unchooses the song in the editor, and it was read
+  as "Let's go".
+- **Jukebox on a phone or tablet: a song tapped after the music stopped is tried.** The
+  music stops when three songs in a row can't be played. The count now starts again
+  whenever someone asks for something, so a song tapped straight after that is tried,
+  and the songs after it too.
+
 ## 2026.11.16-b2
 
 - **Casa Mia Clock: a Kitchen face.** An open-frame iron wall clock: Roman numerals of flat

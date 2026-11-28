@@ -200,7 +200,9 @@ class Phone {
   do(hass: Asking, action: string, data: any = {}): Promise<unknown> {
     this._hass = hass;
     this._sound.unlock();
-    this._trouble = "";
+    // Asked by someone: the songs that failed in a row before are no longer counted, so
+    // a song tapped after the music stopped for them is tried, and those after it.
+    [this._trouble, this._fails] = ["", 0];
     const act = this._acts[action];
     if (!act) return Promise.reject(new Error(REFUSED[action] ?? "That can't be done on this device"));
     return Promise.resolve()
@@ -279,13 +281,16 @@ class Phone {
     const room = this.speaker();
     if (!room) throw new Error("No Sonos speaker is answering, and the music is listed by one");
     const about = this._seen.get(data.media_content_id);
-    const found: { songs: Track[]; left_out: number } = await this._send({
+    const found: { songs: Track[]; left_out: number; start: number } = await this._send({
       type: `${DOMAIN}/phone/songs`,
       entity_id: room,
       media_content_id: data.media_content_id,
       media_content_type: data.media_content_type,
       name: about?.title ?? data.name ?? "",
       by: about?.by ?? "",
+      // The speaker's number of the song to start from ("Play from here" in a playlist's
+      // editor): Jukebox says where that is among the songs it sends.
+      ...(data.value ? { start: Number(data.value) } : {}),
     });
     // One thing with no picture of its own takes the picture it was listed with.
     if (found.songs.length === 1) found.songs[0].picture ??= about?.picture ?? null;
@@ -296,10 +301,10 @@ class Phone {
       await this._start(first);
     } else {
       const [line, start] = put(this._line, found.songs, where, to);
-      this._line = line;
+      this._line = where === "replace" && found.start ? { ...line, at: found.start } : line;
       if (start) {
         this._station = undefined;
-        await this._start(line.songs[line.at]);
+        await this._start(this._line.songs[this._line.at]);
       }
     }
     const left = found.left_out;

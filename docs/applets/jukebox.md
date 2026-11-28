@@ -152,12 +152,16 @@ Tap a player to open it over the whole screen. There you have:
 - **Edit…** (on a wide screen only, on the Queue tab and on a playlist's
   songs) opens an editor over the whole screen: the queue or the playlist on the left,
   Search and Browse on the right. The arrow at the top left, or Escape, closes it.
+  The two look alike, so the title starts with a **Playlist** or **Queue** label, and
+  the line under it says what a change there changes: a playlist's changes are kept in
+  the playlist and don't change what is playing, and the queue's change no playlist.
   - **Choosing a song:** tap a song on the left. It is shown at the top with its
     cover and its title, artist and album in full, which a row cuts short, and with
     its length, where it is from and its place in the list. Tap the cover to see it
-    large. The buttons beside it move the song to the top or the end, take it out,
-    or (in the queue) play from it. In a playlist, two more move or copy it to
-    another playlist. **Let go** unchooses it.
+    large. The buttons beside it play from it, move it to the top or the end, or take
+    it out. In a playlist, **Play from here** plays the playlist in place of the
+    room's queue, from that song, and two more buttons move or copy the song to
+    another playlist. **Done** unchooses it.
   - **Adding:** press **+** beside something on the right. With a song chosen you are
     asked whether it goes after that song, before it, or at the end; the song you
     added after is then the chosen one, so several things added one after another

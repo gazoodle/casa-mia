@@ -79,6 +79,22 @@ async def test_a_playlists_songs_for_a_phone_leave_out_what_it_cant_play(
     ]
     # The speaker's own picture is fetched through Jukebox, as a queue's is.
     assert found["songs"][0]["picture"].startswith(f"/api/{DOMAIN}/art/")
+    assert found["start"] == 0
+
+    # Played from a song chosen in the playlist's editor, numbered as the speaker
+    # numbers it: where that song is among the ones sent, which leave some out.
+    aioclient_mock.clear_requests()
+    lists(
+        aioclient_mock,
+        song("Elsewhere", "x-sonos-http:song%3a123.mp4?sid=204"),
+        song("Paper Lanterns", "x-file-cifs://nas.example/music/a.mp3"),
+        song("Slow Sunday", "x-sonos-spotify:spotify%3atrack%3a4uLU?sid=9"),
+    )
+    started = (await ask(client, SONGS, entity_id=KITCHEN, start=3, **what))["result"]
+    assert started["songs"][started["start"]]["title"] == "Slow Sunday"
+    # A song a phone can't play: the first after it that it can.
+    started = (await ask(client, SONGS, entity_id=KITCHEN, start=1, **what))["result"]
+    assert started["songs"][started["start"]]["title"] == "Paper Lanterns"
 
     # Nothing in it a phone can play: said, never an empty list played.
     aioclient_mock.clear_requests()

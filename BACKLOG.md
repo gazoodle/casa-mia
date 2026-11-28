@@ -167,9 +167,11 @@ across Sonos, Spotify and the local library, in place of Music Assistant. The na
     Port, and a Spotify song is not handed over to the Spotify app. Left:
     - **It works on the owners' two iPads** (owner, 2026-11-24, b26). Not known to
       have been tried: an iPhone or an Android phone with this build; the lock
-      screen's buttons while Spotify's player has the sound; a library song that isn't
-      MP3, AAC or FLAC (a browser plays no WMA); the token renewed after its hour; a
-      long listen with the device locked in the companion app.
+      screen's buttons while Spotify's player has the sound; the token renewed after
+      its hour; a long listen with the device locked in the companion app. A WMA file
+      of the library was tried on an iPad (2026-11-28) and can't be played, as no
+      browser plays WMA: the owner is having the library's WMA files converted to AAC,
+      and the Sonos playlists changed to match, rather than Jukebox working round them.
     - Who may have Spotify on their own device is hosts only, and the room isn't
       offered on the house's own screens: both my choices, for the owner to rule on.
     - A station shows its name and not the song it is playing (the stream's own

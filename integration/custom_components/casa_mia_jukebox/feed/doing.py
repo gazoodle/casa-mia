@@ -129,7 +129,8 @@ class _Doing:
             await upnp.clear(*self._speaker())
             await self._line_up(next=False)
             self.source = self._value("media_content_id")
-            await self._play_from(1)
+            # From the song chosen in the playlist's editor ("Play from here"), if one was.
+            await self._play_from(self._song() if "value" in self.data else 1)
             return
 
         if not favourite:
