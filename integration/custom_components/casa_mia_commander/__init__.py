@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 
 from ..casa_mia.children import add_module_device, follow_module, parent_coordinator
+from .clips import setup as setup_clips
 from .commanders import async_prune_commander_devices, commander_device
 from .const import DOMAIN, MODULE
 from .fired import FIRED, Fired
@@ -32,6 +33,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not hass.data.get(f"{DOMAIN}_pictures"):  # once per HA run
         setup_pictures(hass)  # the commanders' pictures, for viewers away from home
         setup_live(hass)  # the cards' reports (live video, tuning), for the logs
+        setup_clips(hass)  # recordings made smaller, for a screen that can't play them
         hass.data[f"{DOMAIN}_pictures"] = True
     off = follow_module(
         hass,

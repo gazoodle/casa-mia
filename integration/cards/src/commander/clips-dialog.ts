@@ -9,7 +9,10 @@
 // screen up to a cap, the preview above the list (clips-styles.ts). The preview starts on the newest
 // clip's picture, which plays at a press. The list is tiles or rows, remembered on this
 // device, and the day before is fetched whenever the end of the list is in view, until
-// EMPTY_STOP empty days in a row (clips.ts: goesOn). Its leaving the page
+// EMPTY_STOP empty days in a row (clips.ts: goesOn). A clip this device can't decode is
+// made smaller by the app and that copy played, said in a callout while it is made and
+// while it plays, and the camera's later clips go straight to one (clips.ts:
+// afterFailure, needsSmaller; owner, 2026-11-28). Its leaving the page
 // (disconnectedCallback) stops the video, any fetch and the watch on the list's end, and
 // gives back a clip held in memory.
 import { html, LitElement, nothing } from "lit";
@@ -17,6 +20,7 @@ import type { Hass } from "../ha.ts";
 import { PILLS } from "../pills.ts";
 import { clipsStyles } from "./clips-styles.ts";
 import {
+  afterFailure,
   type Clip,
   dayClips,
   dayName,
@@ -25,20 +29,24 @@ import {
   emptyRun,
   FOLDERS,
   goesOn,
+  needsSmaller,
   nextDay,
   nothingOn,
   parts,
   reason,
+  rememberSmaller,
   resolve,
   type Shelf,
   SHELVES,
   type Shown,
+  smaller,
   truncated,
 } from "./clips.ts";
 
 /** The clip playing: its address once resolved (in memory after the fallback), how much
- * has arrived while it is fetched whole, or why it can't be played. */
-type Playing = { id: string; src?: string; whole?: boolean; got?: number; of?: number; failed?: string };
+ * has arrived while it is fetched whole, why a smaller copy is being made (`making`) or
+ * plays (`small`, said over it), or why it can't be played. */
+type Playing = { id: string; src?: string; whole?: boolean; got?: number; of?: number; making?: string; small?: string; failed?: string };
 
 /** Tiles or rows, remembered on this device for every camera. */
 type View = "tiles" | "rows";
@@ -211,6 +219,7 @@ export class ClipsDialog extends LitElement {
   private play = async (clip: Clip) => {
     this.stop();
     this._chosen = clip;
+    if (needsSmaller(this.camera)) return this.makeSmaller(clip.id, `This device couldn't play ${this.name}'s recordings at full size before`);
     const n = ++this.plays;
     this._playing = { id: clip.id };
     try {
@@ -221,15 +230,22 @@ export class ClipsDialog extends LitElement {
     }
   };
 
-  /** The player failed. From Home Assistant's address, once: fetched whole and played from
-   * memory, as Safari and the iOS app may not play it from the address (not known). From
-   * memory too: said. */
+  /** The player failed: what comes next is afterFailure's. Its decoder failing: the camera
+   * is remembered on this device, and a smaller copy made. Otherwise, from Home
+   * Assistant's address, once: fetched whole and played from memory, as Safari and the iOS
+   * app may not play it from the address (not known). A smaller copy failing too: said. */
   private failed = async (e: Event) => {
     const p = this._playing;
     if (!p?.src) return;
     const error = (e.target as HTMLVideoElement).error;
     const why = error?.message || `media error ${error?.code ?? "unknown"}`;
-    if (p.whole) return this.cannot(p.id, `this device can't play it (${why})`);
+    const next = afterFailure(error?.code, { whole: p.whole, smaller: p.small !== undefined });
+    if (next === "said") return this.cannot(p.id, `this device can't play it, even made smaller (${why})`);
+    if (next === "smaller") {
+      console.warn(`casa-mia: ${this.camera}: a clip couldn't be played here (${why}), so a smaller copy is made`);
+      rememberSmaller(this.camera);
+      return this.makeSmaller(p.id, `This device couldn't play this recording at full size (${why})`);
+    }
     console.warn(`casa-mia: ${this.camera}: a clip didn't play from its address (${why}), so it is fetched whole`);
 
     const n = this.plays;
@@ -245,6 +261,20 @@ export class ClipsDialog extends LitElement {
     }
   };
 
+  /** A smaller copy made by the app and played, `why` said while it is made and over it.
+   * The clip fetched whole, if it was, is given back first. */
+  private async makeSmaller(id: string, why: string) {
+    const n = this.plays;
+    this.giveBack();
+    this._playing = { id, making: why };
+    try {
+      const copy = await smaller(this.hass, id);
+      if (n === this.plays) this._playing = { id, src: copy.url, small: `${why}, so this is a smaller copy: ${copy.width} × ${copy.height}, made from ${copy.was}` };
+    } catch (err) {
+      if (n === this.plays) this.cannot(id, `a smaller copy could not be made (${reason(err)})`);
+    }
+  }
+
   private cannot(id: string, why: string) {
     console.warn(`casa-mia: ${this.camera}: a clip can't be played: ${why}`);
     this._playing = { id, failed: why };
@@ -258,6 +288,10 @@ export class ClipsDialog extends LitElement {
     this.fetching?.abort();
     this.fetching = undefined;
     this.renderRoot.querySelector("video")?.pause();
+    this.giveBack();
+  }
+
+  private giveBack() {
     if (this.blob) URL.revokeObjectURL(this.blob);
     this.blob = "";
   }
@@ -317,9 +351,15 @@ export class ClipsDialog extends LitElement {
             ${this.picture(c, "big")}
             ${p?.failed || p?.got !== undefined
               ? nothing
-              : html`<button class="cm-chip cm-on cm-accent play" @click=${() => this.play(c)}><ha-icon icon="mdi:play"></ha-icon>${waiting ? "Loading…" : "Play"}</button>`}
+              : p?.making
+                ? html`<span class="cm-chip cm-on cm-accent play"><ha-icon icon="mdi:timer-sand"></ha-icon>Making a smaller copy…</span>`
+                : html`<button class="cm-chip cm-on cm-accent play" @click=${() => this.play(c)}><ha-icon icon="mdi:play"></ha-icon>${waiting ? "Loading…" : "Play"}</button>`}
           </div>`}
       <p class="said"><span class="what">${c.what}</span> <span class="when">${c.when}</span></p>
+      ${p?.making
+        ? html`<p class="callout warn" role="status">${p.making}, so a smaller copy it can play is being made. This can take a minute or two.</p>`
+        : nothing}
+      ${p?.small ? html`<p class="callout warn">${p.small}.</p>` : nothing}
       ${p?.got !== undefined
         ? html`<p class="note">It didn't play from Home Assistant's address, so it is being fetched whole: ${mb(p.got)}${p.of ? ` of ${mb(p.of)}` : ""}.</p>`
         : nothing}

@@ -47,6 +47,8 @@ The parts (each class builds on the one before it):
   server.py      PictureServer: its pictures over HTTP; Sending, each open stream
   compositor.py  Compositor: the generator and server as one, started and stopped
   api.py         the Camera compositor page's API and the integration's buttons
+  clips.py       Clips: a recording made smaller for a screen that can't play it
+                 (on its own: the server sends what it made)
 """
 
 from __future__ import annotations
@@ -58,6 +60,7 @@ from .api import (
     control,
     picture,
 )
+from .clips import Clips
 from .common import (
     BENCH,
     DRAFT_STORE,
@@ -230,6 +233,7 @@ __all__ = [
     "Sending",
     "Compositor",
     "Generator",
+    "Clips",
     "admin_api",
     "control",
     "picture",

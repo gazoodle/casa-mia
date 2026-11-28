@@ -440,6 +440,17 @@ recorded is said in one line. After 7 such days in a row it stops, and **Look fu
 back** goes on. **Close**, a press outside the dialog, or Escape closes it and stops the
 clip.
 
+A device that can't play a recording is given a smaller copy. Home Assistant's UniFi
+Protect integration gives each recording at the camera's full size, usually in H.265,
+and some devices can't decode that (the wall tablets among them: Chrome calls it
+PIPELINE_ERROR_DECODE). When a recording fails to play for that reason, the app makes a
+copy of it at 720p in H.264, with its sound, and that copy plays instead. A notice under
+the picture says why while the copy is made, which can take a minute or two, and again
+while it plays. The device then remembers the camera, so its other recordings go
+straight to a smaller copy there. It tries the full size again after its browser is
+updated. The app makes each copy once and keeps it in its cache, which its backups
+leave out, so a second device playing the same recording doesn't wait.
+
 Guests don't get the recordings: for a user that a [Guest Login](guest-login.md)
 endpoint signs visitors in as, the name and chips do what a press on the main camera
 does, and the grey chip isn't shown. This is the card's limit only. Home Assistant has no

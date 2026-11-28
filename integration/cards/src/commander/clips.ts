@@ -1,8 +1,9 @@
 // The Camera Commander card's clips (clips-dialog.ts): a camera's recordings in UniFi
 // Protect's media library, one kind and one day at a time, and a clip's address to play
 // (docs/design/commander-detections.md, step 3). Only Home Assistant's public websocket
-// commands: media_source/browse_media, media_source/resolve_media and auth/sign_path.
-// Nothing fetches on a timer (RULE FOUR): the cameras' folders are looked up once per page
+// commands: media_source/browse_media, media_source/resolve_media and auth/sign_path;
+// and Casa Mia's casa_mia_commander/clip_copy, for a clip made smaller for a screen that
+// couldn't decode it (`smaller`). Nothing fetches on a timer (RULE FOUR): the cameras' folders are looked up once per page
 // load, and the rest when the dialog is opened or the end of its list comes into view
 // (owner, 2026-11-27), stopping by itself after EMPTY_STOP empty days in a row.
 import type { Hass } from "../ha.ts";
@@ -215,6 +216,52 @@ export async function truncated(hass: Hass, folder: string, kind: Shelf, day: Da
 /** A clip's address to play, signed by Home Assistant, so a <video> loads it with no login. */
 export async function resolve(hass: Hass, id: string): Promise<string> {
   return (await hass.callWS({ type: "media_source/resolve_media", media_content_id: id })).url;
+}
+
+/** A clip made smaller by the app for a screen that couldn't decode it
+ * (casa_mia_commander/clips.py): the link to it, signed for this login, its size, and what
+ * it was made from ("3840 × 2160 hevc"). Home Assistant's UniFi Protect proxy always gives
+ * the camera's best channel, which the wall tablets can't decode (owner, 2026-11-27). */
+export type Copy = { url: string; width: number; height: number; was: string };
+
+/** Asked of Home Assistant, which has the app make it: a minute or two for a long 4K clip,
+ * and an answer either way (the app gives up after five minutes). */
+export const smaller = (hass: Hass, id: string): Promise<Copy> => hass.callWS({ type: "casa_mia_commander/clip_copy", media_content_id: id });
+
+/** MediaError.MEDIA_ERR_DECODE: the player had the clip, and its decoder couldn't take it
+ * (Chromium's PIPELINE_ERROR_DECODE). */
+export const DECODE = 3;
+
+/** What follows the player's failure (owner, 2026-11-28: a smaller copy only after an
+ * error): the clip fetched whole and played from memory (once, for a failure that isn't the
+ * decoder's: Safari and the iOS app may not play it from its address, not known); a
+ * smaller copy (once, for the decoder's, or when the clip fetched whole failed too); else
+ * it is said. The same bytes fetched whole would fail the decoder the same way. */
+export function afterFailure(code: number | undefined, tried: { whole?: boolean; smaller?: boolean }): "whole" | "smaller" | "said" {
+  if (tried.smaller) return "said";
+  return code === DECODE || tried.whole ? "smaller" : "whole";
+}
+
+/** The cameras whose recordings this device couldn't play at full size, kept on it with the
+ * browser it was then (its user agent), so they go straight to a smaller copy; a browser
+ * that has changed since (an updated WebView) tries the full size again. */
+const SMALLER = "casa-mia-clips-smaller";
+type Store = Pick<Storage, "getItem" | "setItem">;
+
+function keptFor(agent: string, store: Store): string[] {
+  try {
+    const kept = JSON.parse(store.getItem(SMALLER) ?? "null") as { agent?: string; cameras?: unknown } | null;
+    return kept?.agent === agent && Array.isArray(kept.cameras) ? kept.cameras : [];
+  } catch {
+    return []; // not ours, or damaged: as if nothing were kept
+  }
+}
+
+export const needsSmaller = (camera: string, store: Store = localStorage, agent = navigator.userAgent): boolean => keptFor(agent, store).includes(camera);
+
+export function rememberSmaller(camera: string, store: Store = localStorage, agent = navigator.userAgent): void {
+  const cameras = keptFor(agent, store);
+  if (!cameras.includes(camera)) store.setItem(SMALLER, JSON.stringify({ agent, cameras: [...cameras, camera] }));
 }
 
 /** A clip fetched whole, for a player that won't play it from its address (Protect's server

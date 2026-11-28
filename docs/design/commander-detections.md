@@ -228,6 +228,33 @@ playsinline>` at the top of the dialog, the list staying below.
 - If that fails too, say so in the dialog with the reason.
 - Closing the dialog stops the video and aborts any fetch (`AbortController`).
 
+**A smaller copy (2026.11.16-b1).** The clips that failed on the wall tablets were H.265
+at the camera's full size (the owner, from an earlier session, 2026-11-27): the channel
+Home Assistant's Protect proxy always asks for. The player decoded a second of sound and noise, failed with
+`PIPELINE_ERROR_DECODE`, the fallback fetched it whole, and that failed the same way.
+The owner's decision (2026-11-27 and 28): make it smaller, only after the error, with a
+clear notice; a wait is fine, as it is not live viewing.
+
+- A decode error (`MediaError` code 3) goes straight to a smaller copy: the same bytes
+  fetched whole would fail the same way. Another error is still fetched whole first, and
+  a failure from memory then goes to the copy too (`clips.ts: afterFailure`).
+- The card asks `casa_mia_commander/clip_copy` with the clip's media-source id, never an
+  address. The integration (`casa_mia_commander/clips.py`) refuses a guest's login and
+  anything but `media-source://unifiprotect/`, resolves it through Home Assistant's media
+  sources, and asks the app's read `/compositor/clip?path=`, which fetches only
+  `/api/unifiprotect/video/…` from Home Assistant. The answer is a link signed for the
+  login that asked, to a view that passes the app's copy on with Range.
+- The app (`compositor/clips.py`) makes it with PyAV: 720 px high, H.264 (x264
+  veryfast, CRF 23), the sound copied, `+faststart`. One at a time, its threads at a
+  lower priority on Linux, so the commanders' pictures keep going; a second ask for the
+  same clip waits for the first. Given up after 300 s. Kept in `cache/` up to 500 MB,
+  oldest first; emptied at start, as each copy's name is random to the run. The
+  compositor's server sends it, as aiohttp's file answer takes Range.
+- The device remembers the camera (localStorage, with its user agent), so the camera's
+  later clips go straight to a copy. An updated WebView tries the full size again.
+- A callout says why while the copy is made and while it plays: the decoder's own words
+  after an error, or that this device couldn't play the camera's recordings before.
+
 **Tests:** `folderOf` by device across two consoles and with a camera on another channel;
 a day reversed; Earlier adding a day; the title forms; a browse that fails shown and not
 kept; the truncation callout; no folder, no press.

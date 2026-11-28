@@ -143,6 +143,17 @@ labels did: `compositor_enabled` is **Camera Commander**, `camera_dashboard_enab
   stand-in page, which missed both the phone's status bar and the b33 collapse on the
   owner's Mac (never reproduced): check a dialog on a phone in the iOS app before calling
   it done. Seven hand-rolled card dialogs: BACKLOG, "One dialog for the cards".
+  2026.11.16-b1: **a smaller copy** for a device that can't decode a clip (the wall
+  tablets can't take Protect's full-size H.265: settled by the owner, 2026-11-27, don't
+  re-diagnose; only after the error, with a callout, owner 2026-11-28). Card:
+  `clips.ts` `afterFailure`, `smaller`, `needsSmaller` (per camera, with the user agent);
+  integration `casa_mia_commander/clips.py` (websocket `clip_copy`, guest check
+  `guest_login/guest.py: is_guest`, relay view with Range); app
+  `compositor/clips.py` (read `/compositor/clip`, PyAV to 720p H.264, served at the
+  compositor's `/clips/<key>.mp4`). Spec: commander-detections.md, "A smaller copy".
+  **Not yet seen on the box:** the Linux PyAV wheel's x264, the Supervisor proxy passing
+  `/core/api/unifiprotect/video/…`, and how long a real 4K clip takes on the N150 (each
+  copy logs it).
 - **A closer look at the full screen** (b29, `docs/design/commander-zoom.md`):
   `commander/closer.ts` (`Closer`, on the card) enlarges the `.closer` element inside
   `_full`'s `.seen`, writing its transform directly; the card redraws only when the chip's

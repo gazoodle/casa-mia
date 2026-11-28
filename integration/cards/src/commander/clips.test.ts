@@ -3,7 +3,7 @@
 // cameras and plates.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { before, clipOf, dayAt, dayClips, download, EMPTY_STOP, emptyRun, Folders, goesOn, nextDay, nothingOn, parts, reason, resolve, ROOT, shelfOf, type Shown, truncated, whenSaid } from "./clips.ts";
+import { afterFailure, before, clipOf, DECODE, dayAt, dayClips, download, EMPTY_STOP, emptyRun, Folders, goesOn, needsSmaller, nextDay, nothingOn, parts, reason, rememberSmaller, resolve, ROOT, shelfOf, type Shown, smaller, truncated, whenSaid } from "./clips.ts";
 
 const P = `${ROOT}/`;
 const folder = (nvr: string, camera: string, entity?: string) => ({
@@ -178,6 +178,42 @@ test("the fallback fetches a clip whole, telling how much has come; a refusal is
   } finally {
     fetch.mock.restore();
   }
+});
+
+test("after a failure: fetched whole unless the decoder failed, then a smaller copy, then said", () => {
+  assert.equal(afterFailure(DECODE, {}), "smaller", "the same bytes would fail the same way");
+  assert.equal(afterFailure(4, {}), "whole");
+  assert.equal(afterFailure(undefined, {}), "whole");
+  assert.equal(afterFailure(4, { whole: true }), "smaller");
+  assert.equal(afterFailure(DECODE, { whole: true }), "smaller");
+  assert.equal(afterFailure(DECODE, { smaller: true }), "said");
+  assert.equal(afterFailure(2, { whole: true, smaller: true }), "said");
+});
+
+test("a smaller copy is asked of Home Assistant by the clip's id, never an address", async () => {
+  const copy = { url: "/api/casa_mia_commander/clip/k.mp4?authSig=s", width: 1280, height: 720, was: "3840 × 2160 hevc" };
+  const { hass, asked } = ha(() => copy);
+  assert.deepEqual(await smaller(hass, `${P}nvr1:event:e1`), copy);
+  assert.deepEqual(asked[0], { type: "casa_mia_commander/clip_copy", media_content_id: `${P}nvr1:event:e1` });
+});
+
+test("the cameras this device couldn't play are kept for its browser as it is, and only that", () => {
+  const kept = new Map<string, string>();
+  const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+  const webview = "Mozilla/5.0 (Linux; Android 15) Chrome/157.0";
+  assert.equal(needsSmaller("camera.gate", store, webview), false);
+
+  rememberSmaller("camera.gate", store, webview);
+  rememberSmaller("camera.gate", store, webview); // once
+  rememberSmaller("camera.yard", store, webview);
+  assert.equal(needsSmaller("camera.gate", store, webview), true);
+  assert.equal(needsSmaller("camera.shed", store, webview), false, "another camera plays at full size");
+  assert.deepEqual(JSON.parse(kept.get("casa-mia-clips-smaller")!).cameras, ["camera.gate", "camera.yard"]);
+
+  // A WebView updated since: the full size is tried again.
+  assert.equal(needsSmaller("camera.gate", store, "Mozilla/5.0 (Linux; Android 15) Chrome/158.0"), false);
+  kept.set("casa-mia-clips-smaller", "not json");
+  assert.equal(needsSmaller("camera.gate", store, webview), false);
 });
 
 test("a chip's time: today's, yesterday's, the weekday's within the week, else the date", () => {

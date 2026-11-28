@@ -111,6 +111,7 @@ class PictureServer(Generator):
                     web.get("/g/{name}.jpg", self._jpg),
                     web.get("/g/{name}.mjpg", self._mjpg),
                     web.post("/g/{name}/done", self._done),
+                    web.get("/clips/{key}.mp4", self._clip),
                 ]
             )
             runner = web.AppRunner(app, access_log=None)
@@ -233,6 +234,14 @@ class PictureServer(Generator):
         return web.Response(
             body=data, content_type=mime(data), headers={"Cache-Control": "no-store"}
         )
+
+    async def _clip(self, request: web.Request) -> web.StreamResponse:
+        """A recording made smaller (clips.py), by the name the integration was told.
+        aiohttp's file answer takes Range, which Safari asks with before it plays."""
+        path = self.clips.file(request.match_info["key"]) if self.clips else None
+        if path is None:
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "no-store"})
 
     async def _done(self, request: web.Request) -> web.Response:
         """A card done with a stream it named (out of sight, or gone): ended now, even

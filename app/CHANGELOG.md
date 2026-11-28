@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026.11.16-b1
+
+- **Jukebox: a Spotify song paused on an iPhone's lock screen plays again from the lock
+  screen.** After about 30 seconds paused with the phone locked, iOS put the page to
+  sleep with Spotify's player in it, and play did nothing until the phone was unlocked.
+  While a Spotify song is paused, the page now plays silence to stay awake, for up to
+  half an hour. If Spotify's player is still slow to answer, the player says so and
+  that unlocking the phone carries on, where before it said nothing.
+- **Camera Commander: a recording that a device can't play is made smaller for it.**
+  Home Assistant's UniFi Protect integration always gives a camera's recordings at the
+  camera's full size in H.265, which the wall tablets can't decode. A clip played a
+  second of sound and noise, was then downloaded whole, and failed with
+  PIPELINE_ERROR_DECODE. Now, when a device can't decode a clip, the app makes a copy
+  at 720p in H.264, with its sound, and plays that. A notice under the picture says so
+  while the copy is made and while it plays. Making one can take a minute or two.
+  After that, the same camera's clips go straight to a smaller copy on that device,
+  until its browser is updated. Each copy is made once, and kept in the app's cache,
+  which its backups leave out. A guest's login can't ask for one.
+
 ## 2026.11.15
 
 - **Breaking:** Jukebox searches Spotify, and looks up the covers of songs on the
