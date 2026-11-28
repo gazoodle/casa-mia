@@ -105,7 +105,19 @@ labels did: `compositor_enabled` is **Camera Commander**, `camera_dashboard_enab
     `clock`, the card's config passed through) and its editor HA's clock editor, so it
     has all of HA's options; the card scales it whole into its place with one transform,
     measured by a ResizeObserver (the owner's exception to fixed sizes, CLAUDE.md). b23's
-    own drawing had a fraction of HA's options and was replaced the same day. Buttons are `pills.css` chips in a CSS grid; a tap fires `hass-action`, so
+    own drawing had a fraction of HA's options and was replaced the same day.
+  - **Clock faces of our own** (2026.11.16-b2): `clock_style: kitchen` is drawn by
+    `kitchen.ts` (one static SVG frame; each hand its own element turned by a CSS
+    animation, as HA's hands are; shadows as blurred copies in a wrapper that doesn't
+    turn), with the shapes in `face.ts`. HA's analogue clock is still made out of sight
+    for its grid sizes. The editor (`editor.ts`) draws HA's clock editor out of sight
+    (given Kitchen as Analog, since HA's editor rejects other styles) and takes its form:
+    the `ha-form`'s `schema`, `computeLabel` and `computeHelper`. It then draws the form
+    with the style row as a select, and shows only Kitchen's rows for Kitchen (rules in
+    `common.ts`). If a later HA's form can't be taken, it shows HA's editor and says so.
+    Seen on the VM (HA 2026.11.1) in light and dark, in a commander's last place, and the
+    editor switching styles by real clicks.
+  - Buttons are `pills.css` chips in a CSS grid; a tap fires `hass-action`, so
     HA runs it. Its editor is ha-form's object selector with `multiple` and `fields`. Seen
     on the VM in the place at 1280 x 800 and 393 x 852; a real tap on a chip there
     navigated.

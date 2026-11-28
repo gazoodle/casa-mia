@@ -1,7 +1,11 @@
-// Casa Mia Clock: Home Assistant's own clock card, made to fill its place. HA makes the
-// card (its card helpers) from this card's config, so every option of HA's clock works
-// here, and its editor is HA's clock editor: a config from HA's clock works by changing
-// its type. Whatever HA adds to its clock later arrives by itself.
+// Casa Mia Clock: Home Assistant's own clock card, made to fill its place, and faces of
+// ours beside HA's digital and analog (clock_style: kitchen, kitchen.ts). HA makes its card
+// (its card helpers) from this card's config, so every option of HA's clock works here, and
+// a config from HA's clock works by changing its type. Whatever HA adds to its clock later
+// arrives by itself. The editor is HA's clock form with the style a select (editor.ts).
+//
+// For Kitchen, HA's analogue clock is still made, out of sight: its sizes in a Sections
+// view are the card's, as an analogue clock with the same options.
 //
 // HA draws its clock at fixed sizes (clock_size). This card scales the whole of it into
 // its place, as a camera picture is scaled: whole, centred, by one CSS transform. It is
@@ -11,11 +15,9 @@
 // The transform changes no layout, so measuring it again never loops.
 import { LitElement, css, html, nothing } from "lit";
 import type { CardConfig, Hass } from "../ha.ts";
+import { KITCHEN, forHa, fromB23, zoneOf } from "./common.ts";
 
 type Inner = HTMLElement & { hass?: Hass; getGridOptions?(): object; getCardSize?(): number };
-
-/** The time formats b23's own clock had, as HA names them. */
-const B23_FORMATS: Record<string, string | undefined> = { "12": "am_pm", "24": "twenty_four", auto: undefined };
 
 export class ClockCard extends LitElement {
   static properties = { hass: { attribute: false }, _config: { state: true }, _scale: { state: true }, _failed: { state: true } };
@@ -28,20 +30,15 @@ export class ClockCard extends LitElement {
   private made = ""; // the config `inner` was made for
   private sizes = new ResizeObserver(() => this.fit());
 
-  /** HA's own clock editor. */
-  static async getConfigElement() {
-    const helpers = await (window as any).loadCardHelpers();
-    helpers.createCardElement({ type: "clock" }); // defines hui-clock-card, lazily
-    await customElements.whenDefined("hui-clock-card");
-    return (customElements.get("hui-clock-card") as any).getConfigElement();
+  static getConfigElement() {
+    return document.createElement("casa-mia-clock-editor");
   }
   static getStubConfig() {
     return {};
   }
 
   setConfig(config: CardConfig) {
-    const format = config.time_format;
-    this._config = format in B23_FORMATS ? { ...config, time_format: B23_FORMATS[format] } : config;
+    this._config = fromB23(config);
   }
   getCardSize() {
     return this.inner?.getCardSize?.() ?? 2;
@@ -59,7 +56,7 @@ export class ClockCard extends LitElement {
   /** HA's clock for the config: made once for each config, given the states each draw.
    * The background is this card's own, so HA's is off. */
   private clock(): Inner | undefined {
-    const config = { ...this._config!, type: "clock", no_background: true };
+    const config = { ...forHa(this._config!), type: "clock", no_background: true };
     const key = JSON.stringify(config);
     if (key !== this.made) {
       this.made = key;
@@ -92,15 +89,25 @@ export class ClockCard extends LitElement {
     if (Math.abs(scale - this._scale) > 0.005) this._scale = scale;
   }
 
+  /** HA's clock, or ours. */
+  private face() {
+    const clock = this.clock(); // for Kitchen too: its sizes
+    const config = this._config!;
+    if (config.clock_style !== KITCHEN) return clock ?? nothing;
+    return html`<casa-mia-clock-kitchen .config=${config} .zone=${zoneOf(config, this.hass)} .language=${this.hass?.locale?.language ?? "en"}></casa-mia-clock-kitchen>`;
+  }
+
   updated() {
     for (const el of this.renderRoot.querySelectorAll(".fit, .clock")) this.sizes.observe(el);
   }
 
   render() {
     if (!this._config) return nothing;
-    if (this._failed) return html`<ha-card><p class="failed">Home Assistant's clock couldn't be made: ${this._failed}</p></ha-card>`;
+    // Kitchen is drawn without HA's clock, which gives it only its sizes (the failure is in
+    // the console, and the sizes are the defaults).
+    if (this._failed && this._config.clock_style !== KITCHEN) return html`<ha-card><p class="failed">Home Assistant's clock couldn't be made: ${this._failed}</p></ha-card>`;
     return html`<ha-card class=${this._config.no_background ? "bare" : ""}>
-      <div class="fit"><div class="clock" style="transform:scale(${this._scale})">${this.clock() ?? nothing}</div></div>
+      <div class="fit"><div class="clock" style="transform:scale(${this._scale})">${this.face()}</div></div>
     </ha-card>`;
   }
 

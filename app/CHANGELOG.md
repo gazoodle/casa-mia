@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026.11.16-b2
+
+- **Casa Mia Clock: a Kitchen face.** An open-frame iron wall clock: Roman numerals of flat
+  bars between two rings, spokes to a black hub, and brass spear hands, the minute hand
+  with a leaf-shaped counterweight, casting a soft shadow. It has the analogue clock's
+  options: ticks choose which hours have a numeral, the face style gives numbers or plain
+  bars in place of Roman numerals, and seconds, the date, a title and the time zone work
+  as on Home Assistant's clock. The frame is black on a light theme and light on a dark
+  one; the hands are brass on both. Like the other styles, it fills the place it is in.
+- **Casa Mia Clock: the clock style is a list** of Digital, Analogue and Kitchen, in place
+  of Home Assistant's two boxes. The rest of the editor is still Home Assistant's own
+  clock form, so options Home Assistant adds later still appear; for Kitchen it shows only
+  the options the Kitchen face uses.
+
 ## 2026.11.16-b1
 
 - **Jukebox: a Spotify song paused on an iPhone's lock screen plays again from the lock
