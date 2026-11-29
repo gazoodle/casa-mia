@@ -522,11 +522,18 @@ search, the party lock, sensors) and what was measured for it are in `BACKLOG.md
 - **Spotify's limit** (b7, owner 2026-11-29: a 429 for minutes on end): since 2026-07
   Spotify counts all of one developer account's apps together, so HA's Spotify
   integration (a 30 s poll) counted against Jukebox. b8 dropped Jukebox's use of it and
-  the guide says it can be removed (the owner installed it for Jukebox alone). After a
-  429, `find._asked` keeps `Retry-After` and Spotify's `reason` (`waiting`) and asks
-  nothing until then. Covers' answers are kept in `casa_mia_jukebox.covers` ("only do
-  it once": each restart had asked again). The browsers' `me/player/play` (`sound.ts`)
-  doesn't know the wait.
+  the guide says it can be removed (the owner installed it for Jukebox alone). Covers'
+  answers are kept in `casa_mia_jukebox.covers` ("only do it once": each restart had
+  asked again). Since 2026.11.17-b2 every Web API request goes through
+  `spotify.asked`, counted by kind (`KINDS`) in `spotify.Use`, which also holds the
+  waits; both are kept in `.storage/casa_mia_jukebox.spotify` (a restart had forgotten
+  the wait). A QUOTA_EXCEEDED holds back only the kind refused (`_TOGETHER`: search and
+  cover share `/search`): the same evening Spotify refused searches for the quota while
+  an iPad's player went on playing Spotify songs. A 429 with no reason holds back all. The Spotify device shows them (owner: entities, not the log, which is too
+  busy to search). A phone's play goes through `phone/play`, never from the browser.
+  Spotify publishes no quota figures: Last refusal's attributes from the first refusal
+  after b2 are how to learn them (the owner's box hit QUOTA_EXCEEDED on 2026-11-29,
+  wait until 09:08 the next day).
 - **Songs' pictures** (b21): a speaker lists every playlist song's picture as a path
   on itself (`/getaa?…`), for library, Spotify and other streamed songs alike (read
   from real speakers 2026-11-24, with title and album for all of them). `art.Pictures`
@@ -675,7 +682,8 @@ search, the party lock, sensors) and what was measured for it are in `BACKLOG.md
     search and a playlist's songs are asked through any Sonos room that answers.
   - **In the integration:** `phone.py` answers `phone/songs` (a thing's songs, as a
     phone can play them), `phone/address` (where one is fetched from, asked as each
-    song starts) and `phone/token` (Spotify). `playable.py` has the rules, with no Home
+    song starts), `phone/token` (Spotify's player) and `phone/play` (Spotify's player
+    told to play, through `spotify.asked`). `playable.py` has the rules, with no Home
     Assistant in it.
   - **A library song** is a signed link to the file among Home Assistant's media.
     `playable.placed` finds where a share is mounted by looking for the song's own path,

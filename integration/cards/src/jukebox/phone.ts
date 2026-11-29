@@ -100,6 +100,7 @@ class Phone {
         note: (text) => ((this._note = text), this._changed()),
       },
       () => this._spotifyToken(),
+      async (device, uri, start) => (await this._send({ type: `${DOMAIN}/phone/play`, device, uri, start })).played,
     );
   }
 

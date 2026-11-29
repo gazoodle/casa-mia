@@ -1202,30 +1202,34 @@ var _t = class {
 	async getCurrentState() {
 		return (await this._ask("GET_CURRENT_STATE")).state;
 	}
-}, vt = "https://api.spotify.com/v1/me/player/play", yt = 15e3, bt = 5e3, xt = "Waiting for Spotify's player. On an iPhone it sleeps while the phone is locked: unlock the phone to carry on.", St = 18e5, Ct = {
+}, vt = 15e3, yt = 5e3, bt = "Waiting for Spotify's player. On an iPhone it sleeps while the phone is locked: unlock the phone to carry on.", xt = 18e5, St = {
 	PLAYER_INIT_ERROR: "This browser can't run Spotify's player",
 	AUTH_ERROR: "Spotify refused Jukebox's sign-in",
 	ACCOUNT_ERROR: "Spotify plays in a page only for a Premium account"
 };
-function wt() {
+function Ct() {
 	let e = /* @__PURE__ */ new Uint8Array(844), t = new DataView(e.buffer), n = (e, n) => [...n].forEach((n, r) => t.setUint8(e + r, n.charCodeAt(0)));
 	return n(0, "RIFF"), t.setUint32(4, 836, !0), n(8, "WAVEfmt "), t.setUint32(16, 16, !0), t.setUint16(20, 1, !0), t.setUint16(22, 1, !0), t.setUint32(24, 8e3, !0), t.setUint32(28, 8e3, !0), t.setUint16(32, 1, !0), t.setUint16(34, 8, !0), n(36, "data"), t.setUint32(40, 800, !0), e.fill(128, 44), URL.createObjectURL(new Blob([e], { type: "audio/wav" }));
 }
-var Tt = class {
-	constructor(e, t) {
-		this.on = "", this._device = "", this._heard = !1, [this._hears, this._token] = [e, t];
+var wt = class {
+	constructor(e, t, n) {
+		this.on = "", this._device = "", this._heard = !1, [this._hears, this._token, this._play] = [
+			e,
+			t,
+			n
+		];
 	}
 	unlock() {
 		if (this._player?.activateElement(), this._audio) return;
 		let e = this._listen(new Audio());
-		e.src = this._silence ??= wt(), e.play().catch(() => void 0);
+		e.src = this._silence ??= Ct(), e.play().catch(() => void 0);
 	}
 	_keepAwake(e) {
 		if (clearTimeout(this._awakeEnds), !e) return void this._awake?.pause();
-		this._awake ??= Object.assign(new Audio(this._silence ??= wt()), { loop: !0 }), this._awake.play().catch(() => void 0), this._awakeEnds = setTimeout(() => this._keepAwake(!1), St);
+		this._awake ??= Object.assign(new Audio(this._silence ??= Ct()), { loop: !0 }), this._awake.play().catch(() => void 0), this._awakeEnds = setTimeout(() => this._keepAwake(!1), xt);
 	}
 	async _slow(e) {
-		let t = !1, n = setTimeout(() => (t = !0, this._hears.note(xt)), bt);
+		let t = !1, n = setTimeout(() => (t = !0, this._hears.note(bt)), yt);
 		try {
 			return await e;
 		} finally {
@@ -1278,7 +1282,7 @@ var Tt = class {
 		e.addListener("PLAYER_READY", (e) => {
 			this._device = e.device_id, this._wait?.done();
 		}), e.addListener("PLAYER_NOT_READY", () => this._device = "");
-		for (let t of Object.keys(Ct)) e.addListener(t, (e) => this._cant(/* @__PURE__ */ Error(`${Ct[t]} (${e.message})`)));
+		for (let t of Object.keys(St)) e.addListener(t, (e) => this._cant(/* @__PURE__ */ Error(`${St[t]} (${e.message})`)));
 		return e.addListener("PLAYBACK_ERROR", (e) => this.on === "spotify" && this._hears.failed(`Spotify says: ${e.message}`)), e.addListener("AUTOPLAY_FAILED", () => this.on === "spotify" && this._hears.lost("The browser starts sound only from a tap. Press play.")), e.addListener("PLAYER_STATE_CHANGED", (e) => this._spotifySaid(e)), e;
 	}
 	_connect(e = !1) {
@@ -1290,7 +1294,7 @@ var Tt = class {
 					this._wait = {
 						done: e,
 						failed: r
-					}, n = setTimeout(() => r(/* @__PURE__ */ Error("Spotify's player didn't connect in 15 seconds")), yt), t.connect().then((e) => e || r(/* @__PURE__ */ Error("Spotify's player wouldn't connect")), r);
+					}, n = setTimeout(() => r(/* @__PURE__ */ Error("Spotify's player didn't connect in 15 seconds")), vt), t.connect().then((e) => e || r(/* @__PURE__ */ Error("Spotify's player wouldn't connect")), r);
 				});
 			} finally {
 				clearTimeout(n), this._wait = void 0;
@@ -1302,22 +1306,11 @@ var Tt = class {
 		return this._connect();
 	}
 	async spotify(e, t = 0, n = !0) {
-		this._audio?.pause(), await this._connect(), [this.on, this._heard] = ["spotify", !1];
-		let r = await fetch(`${vt}?device_id=${this._device}`, {
-			method: "PUT",
-			headers: {
-				Authorization: `Bearer ${await this._token()}`,
-				"Content-Type": "application/json"
-			},
-			body: JSON.stringify({
-				uris: [e],
-				position_ms: Math.round(t * 1e3)
-			})
-		});
-		if (r.status === 404 && n) return this._hears.note("Connecting to Spotify again…"), await this._connect(!0), this.spotify(e, t, !1);
-		if (!r.ok) {
-			let e = await r.json().then((e) => e?.error?.message, () => void 0);
-			throw Error(`Spotify wouldn't play it (${e || r.status})`);
+		if (this._audio?.pause(), await this._connect(), [this.on, this._heard] = ["spotify", !1], !await this._play(this._device, e, t).catch((e) => {
+			throw Error(`Spotify wouldn't play it (${e?.message ?? e})`);
+		})) {
+			if (!n) throw Error("Spotify wouldn't play it (it has forgotten this page's player)");
+			return this._hears.note("Connecting to Spotify again…"), await this._connect(!0), this.spotify(e, t, !1);
 		}
 	}
 	_spotifySaid(e) {
@@ -1351,7 +1344,7 @@ var Tt = class {
 	stop() {
 		this._keepAwake(!1), this.on === "spotify" && this._player?.pause(), this.on = "", this._audio && (this._audio.pause(), this._audio.removeAttribute("src"), this._audio.load());
 	}
-}, j = "this_device", Et = "casa_mia_jukebox", Dt = "casa-mia-jukebox-phone", Ot = 3, kt = 3, At = {
+}, j = "this_device", Tt = "casa_mia_jukebox", Et = "casa-mia-jukebox-phone", Dt = 3, Ot = 3, kt = {
 	volume: "Use this device's own volume buttons",
 	group_volume: "Use this device's own volume buttons",
 	mute: "Use this device's own volume buttons",
@@ -1362,13 +1355,13 @@ var Tt = class {
 	party_open: "A party is for the Sonos rooms",
 	queue_save: "This device's queue can't be saved as a Sonos playlist"
 };
-function jt() {
+function At() {
 	let e = navigator.userAgent;
 	return /iPhone|iPod|Android.+Mobile/.test(e) ? "This phone" : /iPad|Android/.test(e) || /Macintosh/.test(e) && navigator.maxTouchPoints > 1 ? "This tablet" : "This computer";
 }
-function Mt() {
+function jt() {
 	try {
-		let e = JSON.parse(localStorage.getItem(Dt) ?? "null");
+		let e = JSON.parse(localStorage.getItem(Et) ?? "null");
 		if (Array.isArray(e?.line?.songs) && e.line.songs.every((e) => typeof e?.uri == "string") && typeof e.line.at == "number" && e.line.at < e.line.songs.length) return {
 			line: {
 				...ot,
@@ -1379,7 +1372,7 @@ function Mt() {
 	} catch {}
 	return { line: ot };
 }
-var Nt = (e) => e?.message ?? String(e), M = new class {
+var Mt = (e) => e?.message ?? String(e), M = new class {
 	constructor() {
 		this._told = {
 			playing: !1,
@@ -1393,7 +1386,7 @@ var Nt = (e) => e?.message ?? String(e), M = new class {
 				if (this._station) throw Error("A station has no next song");
 				return this._go(dt(this._line, !1));
 			},
-			previous: () => this._position() > kt ? this._seek(0) : this._go(ft(this._line)),
+			previous: () => this._position() > Ot ? this._seek(0) : this._go(ft(this._line)),
 			seek: (e) => this._seek(Number(e.value)),
 			shuffle: (e) => void (this._line = {
 				...this._line,
@@ -1444,13 +1437,18 @@ var Nt = (e) => e?.message ?? String(e), M = new class {
 					at: -1
 				}, void 0], this._rest();
 			}
-		}, {line: this._line, station: this._station} = Mt(), this._sound = new Tt({
+		}, {line: this._line, station: this._station} = jt(), this._sound = new wt({
 			told: (e) => this._heardTold(e),
 			ended: () => this._advance(!0),
 			failed: (e) => this._cant(e),
 			lost: (e) => this._lost(e),
 			note: (e) => (this._note = e, this._changed())
-		}, () => this._spotifyToken());
+		}, () => this._spotifyToken(), async (e, t, n) => (await this._send({
+			type: `${Tt}/phone/play`,
+			device: e,
+			uri: t,
+			start: n
+		})).played);
 	}
 	listen(e) {
 		return this._heard.add(e), () => void this._heard.delete(e);
@@ -1460,7 +1458,7 @@ var Nt = (e) => e?.message ?? String(e), M = new class {
 	}
 	_save() {
 		try {
-			localStorage.setItem(Dt, JSON.stringify({
+			localStorage.setItem(Et, JSON.stringify({
 				line: this._line,
 				station: this._station
 			}));
@@ -1473,7 +1471,7 @@ var Nt = (e) => e?.message ?? String(e), M = new class {
 		let n = {
 			...e.rooms,
 			[j]: {
-				name: jt(),
+				name: At(),
 				volume: null,
 				muted: !1,
 				available: !0
@@ -1541,7 +1539,7 @@ var Nt = (e) => e?.message ?? String(e), M = new class {
 	do(e, t, n = {}) {
 		this._hass = e, this._sound.unlock(), [this._trouble, this._fails] = ["", 0];
 		let r = this._acts[t];
-		return r ? Promise.resolve().then(() => r(n)).finally(() => (this._save(), this._changed())) : Promise.reject(Error(At[t] ?? "That can't be done on this device"));
+		return r ? Promise.resolve().then(() => r(n)).finally(() => (this._save(), this._changed())) : Promise.reject(Error(kt[t] ?? "That can't be done on this device"));
 	}
 	_keep() {
 		this._line.songs.length && (this._before = {
@@ -1558,7 +1556,7 @@ var Nt = (e) => e?.message ?? String(e), M = new class {
 		let r = this.speaker();
 		if (!r) throw Error("No Sonos speaker is answering, and the music is listed by one");
 		let i = this._seen.get(e.media_content_id), a = await this._send({
-			type: `${Et}/phone/songs`,
+			type: `${Tt}/phone/songs`,
 			entity_id: r,
 			media_content_id: e.media_content_id,
 			media_content_type: e.media_content_type,
@@ -1619,7 +1617,7 @@ var Nt = (e) => e?.message ?? String(e), M = new class {
 		}, this._save(), this._changed(), e.uri.startsWith("spotify:")) await this._sound.spotify(e.uri, t);
 		else {
 			let { url: r } = await this._send({
-				type: `${Et}/phone/address`,
+				type: `${Tt}/phone/address`,
 				uri: e.uri,
 				secure: location.protocol === "https:"
 			});
@@ -1649,18 +1647,18 @@ var Nt = (e) => e?.message ?? String(e), M = new class {
 	_advance(e) {
 		if (this._station) return this._lost("The station's stream ended. Press play to start it again.");
 		let t = dt(this._line, e);
-		Promise.resolve().then(() => this._go(t)).catch((e) => this._cant(Nt(e))).finally(() => (this._save(), this._changed()));
+		Promise.resolve().then(() => this._go(t)).catch((e) => this._cant(Mt(e))).finally(() => (this._save(), this._changed()));
 	}
 	_cant(e) {
 		let t = this._current();
 		if (!t || this._failed === this._serial) return;
 		if (this._retried !== this._serial && !t.uri.startsWith("spotify:") && this._told.position > 0) {
-			this._retried = this._serial + 1, this._start(t, t.live ? 0 : this._position()).catch((e) => this._cant(Nt(e)));
+			this._retried = this._serial + 1, this._start(t, t.live ? 0 : this._position()).catch((e) => this._cant(Mt(e)));
 			return;
 		}
 		this._failed = this._serial;
 		let n = t.title ? `“${t.title}”` : "This song";
-		if (this._trouble = `${n} couldn't be played: ${e.replace(/\.$/, "")}.`, t.live || ++this._fails >= Ot) return t.live || (this._trouble += ` Stopped, as ${Ot} songs in a row couldn't be played.`), this._sound.stop(), this._told = {
+		if (this._trouble = `${n} couldn't be played: ${e.replace(/\.$/, "")}.`, t.live || ++this._fails >= Dt) return t.live || (this._trouble += ` Stopped, as ${Dt} songs in a row couldn't be played.`), this._sound.stop(), this._told = {
 			...this._told,
 			playing: !1,
 			at: Date.now()
@@ -1685,7 +1683,7 @@ var Nt = (e) => e?.message ?? String(e), M = new class {
 			artwork: n
 		}), this._session) return;
 		this._session = !0;
-		let r = (e) => (t) => void this.do(this._hass, e, { value: t.seekTime }).catch((e) => this._lost(Nt(e)));
+		let r = (e) => (t) => void this.do(this._hass, e, { value: t.seekTime }).catch((e) => this._lost(Mt(e)));
 		for (let [e, n] of [
 			["play", "play"],
 			["pause", "pause"],
@@ -1699,24 +1697,24 @@ var Nt = (e) => e?.message ?? String(e), M = new class {
 	async _spotifyToken() {
 		let e = Date.now() / 1e3;
 		if (this._token && this._token.until > e + 60) return this._token.token;
-		let { token: t, expires: n } = await this._send({ type: `${Et}/phone/token` });
+		let { token: t, expires: n } = await this._send({ type: `${Tt}/phone/token` });
 		return this._token = {
 			token: t,
 			until: n
 		}, t;
 	}
-}(), Pt = "casa_mia_jukebox", Ft = new URL(import.meta.url).searchParams.get("v") || "dev", It = `${Pt}/cards`, N = (e) => e?.curates ?? e?.me === "host", Lt = (e, t) => !!t.party && e.me !== "host" && !(e.me === "screen" && t.party.open), Rt = 6e5;
-function zt(e, t) {
+}(), Nt = "casa_mia_jukebox", Pt = new URL(import.meta.url).searchParams.get("v") || "dev", Ft = `${Nt}/cards`, N = (e) => e?.curates ?? e?.me === "host", It = (e, t) => !!t.party && e.me !== "host" && !(e.me === "screen" && t.party.open), Lt = 6e5;
+function Rt(e, t) {
 	let n = e.love;
-	if (!n || !n.now && t - Date.parse(n.at) > Rt) return;
+	if (!n || !n.now && t - Date.parse(n.at) > Lt) return;
 	let r = n.did || "Changing this player", i = n.because ? `${r}, because ${n.because}.` : `${r}. ${n.why}.`;
 	return {
 		text: n.next ? `${i} ${n.next}.` : i,
 		over: !n.now
 	};
 }
-function Bt(e, t) {
-	let n, r = () => n && t(M.within(n)), i = e.subscribeMessage((e) => (n = e, r()), { type: `${Pt}/house` });
+function zt(e, t) {
+	let n, r = () => n && t(M.within(n)), i = e.subscribeMessage((e) => (n = e, r()), { type: `${Nt}/house` });
 	i.catch((e) => t(void 0, e?.code === "unknown_command" ? "Jukebox isn't set up in Home Assistant" : e?.message ?? String(e)));
 	let a = M.listen(r);
 	return () => (a(), void i.then((e) => e()).catch(() => void 0));
@@ -1725,40 +1723,40 @@ function P(e, t, n, r = {}) {
 	n === "this_device" && M.wake(e);
 	let i = n === "this_device" ? M.speaker() : n;
 	return i ? e.connection.sendMessagePromise({
-		type: `${Pt}/${t}`,
+		type: `${Nt}/${t}`,
 		entity_id: i,
 		...r
 	}) : Promise.reject(/* @__PURE__ */ Error("No Sonos speaker is answering, and the music is listed by one"));
 }
-var Vt = (e) => (M.seen(e), e);
+var Bt = (e) => (M.seen(e), e);
 function F(e, t, n, r = {}) {
 	return n === "this_device" && !t.startsWith("playlist_") ? M.do(e, t, r) : P(e, "do", n, {
 		action: t,
 		...r
 	});
 }
-function Ht(e, t) {
-	return P(e, "favourites", t).then(Vt);
+function Vt(e, t) {
+	return P(e, "favourites", t).then(Bt);
 }
-function Ut(e, t, n) {
+function Ht(e, t, n) {
 	return t === "this_device" && !n ? (M.wake(e), M.queue()) : P(e, "queue", t, n ? { playlist: n } : {});
 }
-function Wt(e, t, n) {
-	return P(e, "search", t, { query: n }).then((e) => (e.sources.forEach((e) => Vt(e.items)), e));
+function Ut(e, t, n) {
+	return P(e, "search", t, { query: n }).then((e) => (e.sources.forEach((e) => Bt(e.items)), e));
 }
-function Gt(e, t, n) {
+function Wt(e, t, n) {
 	return P(e, "browse", t, n ? {
 		media_content_type: n.media_content_type,
 		media_content_id: n.media_content_id
-	} : {}).then((e) => (Vt(e.items), e));
+	} : {}).then((e) => (Bt(e.items), e));
 }
-function Kt(e, t) {
+function Gt(e, t) {
 	return e.connection.sendMessagePromise({
-		type: `${Pt}/order`,
+		type: `${Nt}/order`,
 		rooms: t.filter((e) => e !== j)
 	});
 }
-function qt(e, t) {
+function Kt(e, t) {
 	let n = e?.casa_mia_jukebox;
 	if (n !== void 0) return typeof n?.room != "string" || !n.room ? "this button's action names no room: give casa_mia_jukebox a room, such as media_player.kitchen" : n.tab !== void 0 && !t.includes(n.tab) ? `this button's action asks for "${n.tab}", which isn't one of ${t.join(", ")}` : {
 		room: n.room,
@@ -1770,9 +1768,9 @@ function z(e, t) {
 	let n = t.rooms.map((t) => e.rooms[t]?.volume).filter((e) => typeof e == "number");
 	return n.length ? Math.round(n.reduce((e, t) => e + t, 0) / n.length) : 0;
 }
-var Jt = (e, t) => t.rooms.some((t) => typeof e.rooms[t]?.volume == "number"), Yt = (e, t) => t.rooms.length > 0 && t.rooms.every((t) => e.rooms[t]?.muted);
-function Xt(e, t, n) {
-	return !n || t.trouble ? "trouble" : t.quiet || t.kind === "nothing" ? "quiet" : t.state === "playing" ? Yt(e, t) ? "muted" : "playing" : "paused";
+var qt = (e, t) => t.rooms.some((t) => typeof e.rooms[t]?.volume == "number"), Jt = (e, t) => t.rooms.length > 0 && t.rooms.every((t) => e.rooms[t]?.muted);
+function Yt(e, t, n) {
+	return !n || t.trouble ? "trouble" : t.quiet || t.kind === "nothing" ? "quiet" : t.state === "playing" ? Jt(e, t) ? "muted" : "playing" : "paused";
 }
 function B(e) {
 	let t = {
@@ -1791,7 +1789,7 @@ function B(e) {
 		by: e.artist
 	};
 }
-function Zt(e, t) {
+function Xt(e, t) {
 	if (typeof e.position != "number" || !e.duration) return null;
 	let n = e.state === "playing" && e.position_at ? Math.max(0, (t - Date.parse(e.position_at)) / 1e3) : 0;
 	return Math.min(e.duration, Math.floor(e.position + n));
@@ -1807,8 +1805,8 @@ function U(e) {
 	let n = t % 360;
 	return [`hsl(${n} 72% 56%)`, `hsl(${(n + 70) % 360} 62% 30%)`];
 }
-var Qt = (e) => e.split(/\s+/).slice(0, 2).map((e) => e[0] ?? "").join("").toUpperCase();
-function $t(e, t) {
+var Zt = (e) => e.split(/\s+/).slice(0, 2).map((e) => e[0] ?? "").join("").toUpperCase();
+function Qt(e, t) {
 	let n = !1, r, i = (a) => {
 		if (n) return void (r = { value: a });
 		n = !0, e(a).catch(t).finally(() => {
@@ -1821,8 +1819,8 @@ function $t(e, t) {
 }
 //#endregion
 //#region src/jukebox/pick.ts
-var en = "casa-mia-jukebox-last-playlist";
-async function tn(e, t, n, r, i) {
+var $t = "casa-mia-jukebox-last-playlist";
+async function en(e, t, n, r, i) {
 	let a = await e({
 		...t,
 		again: !1
@@ -1844,7 +1842,7 @@ async function tn(e, t, n, r, i) {
 		});
 	}
 }
-function nn(e, t) {
+function tn(e, t) {
 	let n = e.tone ?? "danger";
 	return x`<div class="sheet" role="alertdialog" aria-label=${e.warn}>
     <p class="warn ${n}">${e.warn}</p>
@@ -1855,7 +1853,7 @@ function nn(e, t) {
     </div>
   </div>`;
 }
-async function rn(e, t, n) {
+async function nn(e, t, n) {
 	let r = {
 		folder: "Playlists",
 		title: n,
@@ -1865,9 +1863,9 @@ async function rn(e, t, n) {
 		media_content_id: (await F(e, "playlist_new", t, { name: n })).playlist,
 		media_content_type: "favorite_item_id"
 	};
-	return sn(r), r;
+	return on(r), r;
 }
-function an(e, t, n, r) {
+function rn(e, t, n, r) {
 	let i = n.title || "This song", [a, o, s] = r ? [
 		"playlist_copy",
 		"Copied",
@@ -1897,34 +1895,34 @@ function an(e, t, n, r) {
 		}
 	};
 }
-function on() {
+function an() {
 	try {
-		return localStorage.getItem(en);
+		return localStorage.getItem($t);
 	} catch {
 		return null;
 	}
 }
-function sn(e) {
+function on(e) {
 	try {
-		localStorage.setItem(en, e.media_content_id);
+		localStorage.setItem($t, e.media_content_id);
 	} catch {}
 }
-function cn(e, t, n) {
+function sn(e, t, n) {
 	let r = e.filter((e) => e.playlist && e.media_content_id !== n);
 	return [...r.filter((e) => e.media_content_id === t), ...r.filter((e) => e.media_content_id !== t)];
 }
-function ln(e, t, n, r) {
+function cn(e, t, n, r) {
 	let i = (e) => {
 		e.preventDefault();
 		let t = String(new FormData(e.target).get("name") ?? "").trim();
 		t && r(t);
-	}, a = on(), o = Array.isArray(e) ? cn(e, a, t.except) : [], s = e === void 0 ? x`<p>Fetching the playlists you have…</p>` : typeof e == "string" ? x`<p class="lost">The playlists couldn't be fetched: ${e}</p>` : o.length ? C : x`<p>There is no ${t.except ? "other " : ""}playlist yet. Name a new one below.</p>`;
+	}, a = an(), o = Array.isArray(e) ? sn(e, a, t.except) : [], s = e === void 0 ? x`<p>Fetching the playlists you have…</p>` : typeof e == "string" ? x`<p class="lost">The playlists couldn't be fetched: ${e}</p>` : o.length ? C : x`<p>There is no ${t.except ? "other " : ""}playlist yet. Name a new one below.</p>`;
 	return x`<div class="sheet" role="dialog" aria-label=${t.title}>
     <h4>${t.title}</h4>
     <p>${t.text}</p>
     ${s}
     <div class="acts picks">
-      ${o.map((e) => x`<button class=${e.media_content_id === a ? "main" : ""} @click=${() => (sn(e), t.pick(e))}>${e.title}</button>`)}
+      ${o.map((e) => x`<button class=${e.media_content_id === a ? "main" : ""} @click=${() => (on(e), t.pick(e))}>${e.title}</button>`)}
     </div>
     <form class="new" @submit=${i}>
       <input name="name" maxlength="60" required autocomplete="off" placeholder="Or name a new playlist" aria-label="A name for a new playlist" />
@@ -1933,7 +1931,7 @@ function ln(e, t, n, r) {
     <div class="acts"><button class="sep" @click=${n}>Cancel</button></div>
   </div>`;
 }
-var un = o`
+var ln = o`
   .sheet .warn { margin: 0 0 10px; color: #ff6b5e; font-size: 30px; font-weight: 900; line-height: 1.05; text-transform: uppercase; }
   .sheet .warn.caution { color: #ffb648; }
   .sheet .warn.ask { margin-bottom: 4px; color: #fff; font-size: 18px; font-weight: 700; text-transform: none; }
@@ -1945,7 +1943,7 @@ var un = o`
   .sheet .new { display: flex; gap: 8px; margin-top: 10px; }
   .sheet .new input { flex: 1; min-width: 0; margin: 0; padding: 13px 14px; border: 1px solid rgb(255 255 255 / 14%); border-radius: 14px; background: rgb(255 255 255 / 8%); color: #fff; font: inherit; font-size: 16px; }
   .sheet .new button { flex: none; padding: 0 16px; border-radius: 14px; background: rgb(255 255 255 / 10%); font-weight: 700; }
-`, dn = {
+`, un = {
 	play: "M8 5v14l11-7z",
 	reset: "M12 5V2L8 6l4 4V7c3.31 0 6 2.69 6 6 0 2.97-2.17 5.43-5 5.91v2.02c3.95-.49 7-3.85 7-7.93 0-4.42-3.58-8-8-8zm-6 8c0-1.65.67-3.15 1.76-4.24L6.34 7.34C4.9 8.79 4 10.79 4 13c0 4.08 3.05 7.44 7 7.93v-2.02c-2.83-.48-5-2.94-5-5.91z",
 	pause: "M6 5h4v14H6zM14 5h4v14h-4z",
@@ -1973,32 +1971,32 @@ var un = o`
 	menu: "M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z",
 	back: "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z",
 	home: "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"
-}, W = (e) => x`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${dn[e]}></path></svg>`, G = (e, t) => /^https?:/.test(t) ? t : e?.hassUrl?.(t) ?? t, K = (e) => e.target.remove();
+}, W = (e) => x`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${un[e]}></path></svg>`, G = (e, t) => /^https?:/.test(t) ? t : e?.hassUrl?.(t) ?? t, K = (e) => e.target.remove();
 function q(e, t, n) {
 	let [r, i] = U(n);
-	return x`<span class="art" style="--a:${r};--b:${i}"><i>${Qt(n)}</i>${t ? x`<img src=${G(e, t)} alt="" loading="lazy" @error=${K} />` : C}</span>`;
+	return x`<span class="art" style="--a:${r};--b:${i}"><i>${Zt(n)}</i>${t ? x`<img src=${G(e, t)} alt="" loading="lazy" @error=${K} />` : C}</span>`;
 }
-function fn(e, t, n) {
+function dn(e, t, n) {
 	if (!t.cover) return q(e, t.picture, n);
 	let [r, i] = U(n);
-	return x`<span class="art" style="--a:${r};--b:${i}"><i>${Qt(n)}</i><img src=${G(e, t.cover)} alt="" @error=${K} />${t.picture ? x`<img class="badge" src=${G(e, t.picture)} alt="" @error=${K} />` : C}</span>`;
+	return x`<span class="art" style="--a:${r};--b:${i}"><i>${Zt(n)}</i><img src=${G(e, t.cover)} alt="" @error=${K} />${t.picture ? x`<img class="badge" src=${G(e, t.picture)} alt="" @error=${K} />` : C}</span>`;
 }
-function pn(e, t, n, r) {
+function fn(e, t, n, r) {
 	let [i, a] = U(t);
 	return x`<span class="art plate" style="--a:${i};--b:${a}">${r ? x`<img src=${G(e, r)} alt="" @error=${K} />` : C}<span class="sign">${n}</span></span>`;
 }
-function mn(e, t, n, r) {
+function pn(e, t, n, r) {
 	if (!t || t.length < 4) return q(e, t?.[0] ?? n, r);
 	let [i, a] = U(r);
-	return x`<span class="art four" style="--a:${i};--b:${a}"><i>${Qt(r)}</i>${t.slice(0, 4).map((t) => x`<img src=${G(e, t)} alt="" loading="lazy" @error=${K} />`)}</span>`;
+	return x`<span class="art four" style="--a:${i};--b:${a}"><i>${Zt(r)}</i>${t.slice(0, 4).map((t) => x`<img src=${G(e, t)} alt="" loading="lazy" @error=${K} />`)}</span>`;
 }
-var hn = 450, gn = 10, _n = class {
+var mn = 450, hn = 10, gn = class {
 	start(e, t) {
 		this.drop();
 		let n = setTimeout(() => {
 			let { x: e, y: n } = this.at;
 			this.at = void 0, t(e, n);
-		}, hn);
+		}, mn);
 		this.at = {
 			x: e.clientX,
 			y: e.clientY,
@@ -2006,12 +2004,12 @@ var hn = 450, gn = 10, _n = class {
 		};
 	}
 	moved(e) {
-		this.at && Math.hypot(e.clientX - this.at.x, e.clientY - this.at.y) > gn && this.drop();
+		this.at && Math.hypot(e.clientX - this.at.x, e.clientY - this.at.y) > hn && this.drop();
 	}
 	drop() {
 		clearTimeout(this.at?.timer), this.at = void 0;
 	}
-}, vn = class {
+}, _n = class {
 	constructor(e, t, n) {
 		this.host = e, this.key = t, this.first = n, this.drag = (e, t) => {
 			let n = e.currentTarget;
@@ -2044,13 +2042,13 @@ var hn = 450, gn = 10, _n = class {
       ${this.moved ? x`<button @pointerdown=${(e) => e.stopPropagation()} @click=${this.reset} aria-label="Put the panels back to the width they came with">${W("reset")}</button>` : C}
     </div>`;
 	}
-}, yn = o`
+}, vn = o`
   .grip { position: relative; display: grid; place-items: center; width: 14px; cursor: col-resize; touch-action: none; }
   .grip::before { content: ""; width: 4px; height: 56px; border-radius: 2px; background: rgb(255 255 255 / 22%); }
   .grip:hover::before, .grip:active::before { background: rgb(255 255 255 / 60%); }
   .grip button { position: absolute; top: calc(50% + 40px); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #3a3630; color: #fff; box-shadow: 0 4px 14px rgb(0 0 0 / 50%); z-index: 2; }
   .grip button svg { width: 18px; height: 18px; }
-`, bn = class {
+`, yn = class {
 	constructor(e) {
 		this.host = e, e.addController(this);
 	}
@@ -2084,7 +2082,7 @@ var J = class {
 	on(e) {
 		return this.waiting.get(e) ? "busy" : "";
 	}
-}, xn = "casa-mia-jukebox-slider", Sn = 16, Cn = 22, wn = class extends E {
+}, bn = "casa-mia-jukebox-slider", xn = 16, Sn = 22, Cn = class extends E {
 	static {
 		this.properties = {
 			value: { type: Number },
@@ -2096,8 +2094,8 @@ var J = class {
 	constructor() {
 		super(), this.value = 0, this.max = 100, this.label = "", this._down = (e) => {
 			if (e.button) return;
-			let t = this.getBoundingClientRect(), n = this._held ?? this.value, r = t.width - Sn, i = t.left + Sn / 2 + (this.max ? n / this.max : 0) * r;
-			Math.abs(e.clientX - i) > Cn || (this.setPointerCapture(e.pointerId), this._drag = {
+			let t = this.getBoundingClientRect(), n = this._held ?? this.value, r = t.width - xn, i = t.left + xn / 2 + (this.max ? n / this.max : 0) * r;
+			Math.abs(e.clientX - i) > Sn || (this.setPointerCapture(e.pointerId), this._drag = {
 				x: e.clientX,
 				from: n,
 				travel: r,
@@ -2148,7 +2146,7 @@ var J = class {
     input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--jb-fill, currentColor); box-shadow: 0 1px 4px rgb(0 0 0 / 40%); }
   `;
 	}
-}, Tn = "casa-mia-jukebox-marquee", En = class extends E {
+}, wn = "casa-mia-jukebox-marquee", Tn = class extends E {
 	constructor(...e) {
 		super(...e), this.text = "", this._over = 0, this._space = new ResizeObserver(() => this._measure());
 	}
@@ -2187,7 +2185,7 @@ var J = class {
     }
   `;
 	}
-}, Dn = a(320), Y = o`
+}, En = a(320), Y = o`
   * { box-sizing: border-box; }
   button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: inherit; }
   button:disabled { opacity: 0.4; cursor: default; }
@@ -2221,11 +2219,11 @@ var J = class {
   .art.four img:nth-of-type(2) { top: 0; left: 50%; }
   .art.four img:nth-of-type(3) { top: 50%; left: 0; }
   .art.four img:nth-of-type(4) { top: 50%; left: 50%; }
-`, On = "casa-mia-jukebox-editor", kn = {
+`, Dn = "casa-mia-jukebox-editor", On = {
 	library: "Music library",
 	spotify: "Spotify",
 	streamed: "A streaming service"
-}, An = [
+}, kn = [
 	[
 		"title",
 		"By title",
@@ -2242,17 +2240,17 @@ var J = class {
 		"album"
 	]
 ];
-function jn(e, t, n, r) {
-	document.querySelector(On)?.remove(), document.body.append(Object.assign(document.createElement(On), {
+function An(e, t, n, r) {
+	document.querySelector(Dn)?.remove(), document.body.append(Object.assign(document.createElement(Dn), {
 		hass: e,
 		room: t,
 		playlist: n,
 		done: r
 	}));
 }
-var Mn = class extends E {
+var jn = class extends E {
 	constructor(...e) {
-		super(...e), this.room = "", this.done = () => {}, this._songs = [], this._stamp = 0, this._toast = "", this._sorting = !1, this._unsort = !1, this._zoom = !1, this._frame = 0, this._busy = new J(this), this._split = new vn(this, "casa-mia-jukebox-split-editor", 50), this._key = (e) => {
+		super(...e), this.room = "", this.done = () => {}, this._songs = [], this._stamp = 0, this._toast = "", this._sorting = !1, this._unsort = !1, this._zoom = !1, this._frame = 0, this._busy = new J(this), this._split = new _n(this, "casa-mia-jukebox-split-editor", 50), this._key = (e) => {
 			e.key === "Escape" && (e.stopImmediatePropagation(), this._zoom || this._menu || this._sorting || this._confirm || this._putting ? [this._zoom, this._menu, this._sorting, this._confirm, this._putting] = [
 				!1,
 				void 0,
@@ -2268,7 +2266,7 @@ var Mn = class extends E {
 		}, this._new = async (e) => {
 			let t = this._putting;
 			if (t) try {
-				t.pick(await this._busy.during("new", rn(this.hass, this.room, e)));
+				t.pick(await this._busy.during("new", nn(this.hass, this.room, e)));
 			} catch (e) {
 				this._say(I(e));
 			}
@@ -2316,7 +2314,7 @@ var Mn = class extends E {
 		};
 	}
 	connectedCallback() {
-		super.connectedCallback(), this._off = Bt(this.hass.connection, (e, t) => [this._house, this._why] = [e, t]), window.addEventListener("keydown", this._key), this.addEventListener("touchmove", this._touch, { passive: !1 });
+		super.connectedCallback(), this._off = zt(this.hass.connection, (e, t) => [this._house, this._why] = [e, t]), window.addEventListener("keydown", this._key), this.addEventListener("touchmove", this._touch, { passive: !1 });
 	}
 	disconnectedCallback() {
 		super.disconnectedCallback(), this._off?.(), window.removeEventListener("keydown", this._key), this.removeEventListener("touchmove", this._touch), clearTimeout(this._fade), cancelAnimationFrame(this._frame), this.done();
@@ -2365,10 +2363,10 @@ var Mn = class extends E {
 		});
 	}
 	_send(e, t, n) {
-		let r = this.playlist, i = an(r, e, t, n), a = (e) => {
-			this._putting = void 0, tn((e) => this._run(i.action, e), i.data(e), i.already(e), (e) => this._confirm = e, () => this._say(i.said(e)));
+		let r = this.playlist, i = rn(r, e, t, n), a = (e) => {
+			this._putting = void 0, en((e) => this._run(i.action, e), i.data(e), i.already(e), (e) => this._confirm = e, () => this._say(i.said(e)));
 		};
-		this._lists = void 0, Ht(this.hass, this.room).then((e) => this._lists = e, (e) => this._lists = I(e)), this._putting = {
+		this._lists = void 0, Vt(this.hass, this.room).then((e) => this._lists = e, (e) => this._lists = I(e)), this._putting = {
 			...i.pick,
 			pick: a
 		};
@@ -2425,7 +2423,7 @@ var Mn = class extends E {
 		if (e === void 0 || !t) return x`<p class="pane none">Tap a song to see it here, and to choose where the next thing you add goes.</p>`;
 		let n = this._total ?? this._songs.length, r = [
 			t.duration ? H(t.duration) : "",
-			kn[t.source ?? ""] ?? "",
+			On[t.source ?? ""] ?? "",
 			`Number ${e + 1} of ${n}`
 		].filter(Boolean);
 		return x`<div class="pane">
@@ -2456,7 +2454,7 @@ var Mn = class extends E {
 			this._menu,
 			this._sel === void 0 ? void 0 : this._songs[this._sel]
 		], r = (e, t) => x`<div class="veil" @click=${(e) => e.target === e.currentTarget && t()}>${e}</div>`;
-		if (e) return r(nn(e, () => this._confirm = void 0), () => this._confirm = void 0);
+		if (e) return r(tn(e, () => this._confirm = void 0), () => this._confirm = void 0);
 		if (t && n && this._sel !== void 0) {
 			let [e, i] = [this._sel, n.title || "the chosen song"];
 			return r(x`<div class="sheet" role="dialog" aria-label="Where to add ${t.title}">
@@ -2472,13 +2470,13 @@ var Mn = class extends E {
 		}
 		if (this._putting) {
 			let e = () => this._putting = void 0;
-			return r(ln(this._lists, this._putting, e, this._new), e);
+			return r(cn(this._lists, this._putting, e, this._new), e);
 		}
 		return this._sorting ? r(x`<div class="sheet" role="dialog" aria-label="Sort this playlist">
           <h4>Sort this playlist</h4>
           <p>The songs are moved into that order in Sonos. Put it back returns the order it had, until you change the playlist or close this editor.</p>
           <div class="acts">
-            ${An.map(([e, t, n]) => x`<button @click=${() => this._sort(e, n)}>${t}</button>`)}
+            ${kn.map(([e, t, n]) => x`<button @click=${() => this._sort(e, n)}>${t}</button>`)}
             <button class="sep" @click=${() => this._sorting = !1}>Cancel</button>
           </div>
         </div>`, () => this._sorting = !1) : this._zoom && n ? r(x`<div class="large">${q(this.hass, n.picture, n.title || n.album || "?")}</div>`, () => this._zoom = !1) : C;
@@ -2520,7 +2518,7 @@ var Mn = class extends E {
 	static {
 		this.styles = [
 			Y,
-			yn,
+			vn,
 			at,
 			o`
       :host { position: fixed; inset: 0; z-index: 1001; font: 14px/1.4 var(--ha-font-family-body, Roboto, system-ui, sans-serif); color: #fff; --line: rgb(255 255 255 / 14%); --muted: rgb(255 255 255 / 60%); }
@@ -2569,35 +2567,35 @@ var Mn = class extends E {
       .large .art { border-radius: 18px; box-shadow: 0 20px 60px rgb(0 0 0 / 60%); }
       .toast { position: fixed; left: 50%; bottom: 26px; z-index: 8; transform: translateX(-50%); max-width: min(90vw, 520px); padding: 12px 18px; border-radius: 14px; background: #fff; color: #111; font-weight: 600; overflow-wrap: anywhere; }
     `,
-			un
+			ln
 		];
 	}
-}, Nn = "casa-mia-jukebox-big", Pn = [
+}, Mn = "casa-mia-jukebox-big", Nn = [
 	["queue", "Queue"],
 	["rooms", "Rooms"],
 	["favourites", "Favourites"],
 	["search", "Search"]
-], Fn = {
+], Pn = {
 	off: "all",
 	all: "one",
 	one: "off"
-}, In = 15e3, Ln = "casa-mia-jukebox-folded";
-function Rn() {
+}, Fn = 15e3, In = "casa-mia-jukebox-folded";
+function Ln() {
 	try {
-		let e = JSON.parse(localStorage.getItem(Ln) ?? "[]");
+		let e = JSON.parse(localStorage.getItem(In) ?? "[]");
 		return Array.isArray(e) ? e.filter((e) => typeof e == "string") : [];
 	} catch {
 		return [];
 	}
 }
 function X(e, t, n) {
-	document.querySelector(Nn)?.remove(), document.body.append(Object.assign(document.createElement(Nn), {
+	document.querySelector(Mn)?.remove(), document.body.append(Object.assign(document.createElement(Mn), {
 		hass: e,
 		room: t,
 		tab: n
 	}));
 }
-var zn = class extends E {
+var Rn = class extends E {
 	static {
 		this.properties = {
 			room: {},
@@ -2626,7 +2624,7 @@ var zn = class extends E {
 		};
 	}
 	constructor() {
-		super(), this.room = "", this._fresh = 0, this._split = new vn(this, "casa-mia-jukebox-split-big", 460), this._settling = !1, this._folded = Rn(), this._naming = !1, this._dirty = !1, this.inline = !1, this._stamp = 0, this._partying = !1, this._toast = "", this._sliders = /* @__PURE__ */ new Map(), this._busy = new J(this), this._key = (e) => {
+		super(), this.room = "", this._fresh = 0, this._split = new _n(this, "casa-mia-jukebox-split-big", 460), this._settling = !1, this._folded = Ln(), this._naming = !1, this._dirty = !1, this.inline = !1, this._stamp = 0, this._partying = !1, this._toast = "", this._sliders = /* @__PURE__ */ new Map(), this._busy = new J(this), this._key = (e) => {
 			e.key === "Escape" && !this.inline && !document.querySelector("casa-mia-jukebox-editor") && this.remove();
 		}, this._putBack = async () => {
 			let e = this._undo ?? "";
@@ -2641,15 +2639,15 @@ var zn = class extends E {
 		}, this._new = async (e) => {
 			let t = this._putting;
 			if (t) try {
-				let n = await this._busy.during("new", rn(this.hass, this.room, e));
+				let n = await this._busy.during("new", nn(this.hass, this.room, e));
 				this._dirty = !0, t.pick(n);
 			} catch (e) {
 				this._say(I(e));
 			}
-		}, this._waiting = (e) => this._busy.on(e), new bn(this);
+		}, this._waiting = (e) => this._busy.on(e), new yn(this);
 	}
 	connectedCallback() {
-		super.connectedCallback(), this._off = Bt(this.hass.connection, (e, t) => [this._house, this._why] = [e, t]), window.addEventListener("keydown", this._key);
+		super.connectedCallback(), this._off = zt(this.hass.connection, (e, t) => [this._house, this._why] = [e, t]), window.addEventListener("keydown", this._key);
 	}
 	disconnectedCallback() {
 		super.disconnectedCallback(), this._off?.(), window.removeEventListener("keydown", this._key), clearTimeout(this._fade);
@@ -2659,7 +2657,7 @@ var zn = class extends E {
 			let e = L(this._house, this.room)?.party?.undone[0];
 			e && this._said !== void 0 && e.at !== this._said && this._say(e.failed ? e.what : `Put back: ${e.what.replace(/^Someone/, "someone")}`), this._said = e?.at ?? "";
 		}
-		this._dirty && !this._viewing && ([this._dirty, this._favourites] = [!1, void 0]), (e.has("tab") || e.has("_favourites") || e.has("_naming") || e.has("_putting")) && (this.tab === "favourites" || this._naming || this._putting) && this._favourites === void 0 && Ht(this.hass, this.room).then((e) => this._favourites = e, (e) => this._favourites = I(e));
+		this._dirty && !this._viewing && ([this._dirty, this._favourites] = [!1, void 0]), (e.has("tab") || e.has("_favourites") || e.has("_naming") || e.has("_putting")) && (this.tab === "favourites" || this._naming || this._putting) && this._favourites === void 0 && Vt(this.hass, this.room).then((e) => this._favourites = e, (e) => this._favourites = I(e));
 	}
 	_shut() {
 		return this.inline ? x`<span class="ib"></span>` : x`<button class="ib" @click=${() => this.remove()} aria-label="Close the player">${W("down")}</button>`;
@@ -2668,7 +2666,7 @@ var zn = class extends E {
 		this._toast = e, clearTimeout(this._fade), this._fade = setTimeout(() => this._toast = "", 3500);
 	}
 	_offer(e) {
-		this._undo = e, clearTimeout(this._offered), this._offered = setTimeout(() => this._undo = void 0, In);
+		this._undo = e, clearTimeout(this._offered), this._offered = setTimeout(() => this._undo = void 0, Fn);
 	}
 	_do(e, t = {}, n = e) {
 		return this._told(e, t, n).then((e) => !!e);
@@ -2678,7 +2676,7 @@ var zn = class extends E {
 	}
 	_slide(e, t) {
 		let n = `${e} ${t}`;
-		return this._sliders.has(n) || this._sliders.set(n, $t((n) => F(this.hass, e, t, { value: n }), (e) => this._say(I(e)))), (e) => this._sliders.get(n)(e.detail.value);
+		return this._sliders.has(n) || this._sliders.set(n, Qt((n) => F(this.hass, e, t, { value: n }), (e) => this._say(I(e)))), (e) => this._sliders.get(n)(e.detail.value);
 	}
 	_slid(e, t, n) {
 		[this._vol, this._settling] = [t.detail.value, n], this._slide("group_volume", e.id)(t);
@@ -2704,7 +2702,7 @@ var zn = class extends E {
 	_fold(e) {
 		this._folded = this._folded.includes(e) ? this._folded.filter((t) => t !== e) : [...this._folded, e];
 		try {
-			localStorage.setItem(Ln, JSON.stringify(this._folded));
+			localStorage.setItem(In, JSON.stringify(this._folded));
 		} catch {}
 	}
 	_add(e) {
@@ -2723,7 +2721,7 @@ var zn = class extends E {
 	_tabs(e) {
 		let t = this.tab ?? "rooms";
 		return x`<div class="tabs">
-      ${Pn.map(([n, r]) => x`<button class=${this.tab === n ? "up" : t === n ? "shown" : ""} @click=${() => [this._adding, this._viewing, this.tab] = [
+      ${Nn.map(([n, r]) => x`<button class=${this.tab === n ? "up" : t === n ? "shown" : ""} @click=${() => [this._adding, this._viewing, this.tab] = [
 			void 0,
 			void 0,
 			this.tab === n ? void 0 : n
@@ -2733,7 +2731,7 @@ var zn = class extends E {
     </div>`;
 	}
 	_now(e, t) {
-		let { title: n, by: r } = B(t), i = Zt(t, Date.now()), a = t.state === "playing", o = Yt(e, t), s = t.kind === "queue", c = e.me === "host", l = zt(t, Date.now());
+		let { title: n, by: r } = B(t), i = Xt(t, Date.now()), a = t.state === "playing", o = Jt(e, t), s = t.kind === "queue", c = e.me === "host", l = Rt(t, Date.now());
 		return x`<div class="now">
       <div class="bar">
         ${this._shut()}
@@ -2742,9 +2740,9 @@ var zn = class extends E {
               ${W("lock")}${t.party ? `Party on${c && t.party.undone.length ? ` · ${t.party.undone.length}` : ""}` : "Party"}
             </button>` : C}
       </div>
-      ${Lt(e, t) ? x`<p class="barred">A party is on: the music can't be changed from this screen.</p>` : C}
+      ${It(e, t) ? x`<p class="barred">A party is on: the music can't be changed from this screen.</p>` : C}
       ${t.trouble ? x`<p class="barred" role="status">${t.trouble}</p>` : C}
-      <div class="cover">${fn(this.hass, t, n)}</div>
+      <div class="cover">${dn(this.hass, t, n)}</div>
       <div class="title">
         <b>${n}</b><span>${r}</span>
         <!-- Love it or Loathe it's own thumbs, where it is installed: its bundle defines the
@@ -2763,12 +2761,12 @@ var zn = class extends E {
         ${s ? x`<button class="ib ${this._busy.on("previous")}" @click=${() => this._do("previous")} aria-label="Previous song">${W("previous")}</button>` : C}
         <button class="ib play ${this._busy.on("play")}" ?disabled=${t.kind === "nothing"} @click=${() => this._do(a ? "pause" : "play", {}, "play")} aria-label=${a ? "Pause" : "Play"}>${W(a ? "pause" : "play")}</button>
         ${s ? x`<button class="ib ${this._busy.on("next")}" @click=${() => this._do("next")} aria-label="Next song">${W("next")}</button>` : C}
-        ${s ? x`<button class="ib sm ${t.repeat === "off" ? "" : "on"} ${this._busy.on("repeat")}" @click=${() => this._do("repeat", { mode: Fn[t.repeat] })} aria-label="Repeat">
+        ${s ? x`<button class="ib sm ${t.repeat === "off" ? "" : "on"} ${this._busy.on("repeat")}" @click=${() => this._do("repeat", { mode: Pn[t.repeat] })} aria-label="Repeat">
               ${W("repeat")}${t.repeat === "one" ? x`<sup>1</sup>` : C}
             </button>` : C}
       </div>
       <div class="gvol ${o ? "hush" : ""}">
-        ${Jt(e, t) ? x`<button class="ib ${this._busy.on("group_mute")}" @click=${() => this._do("group_mute", { on: !o })} aria-label=${o ? "Unmute" : "Mute"} aria-pressed=${o}>${W(o ? "muted" : "volume")}</button>
+        ${qt(e, t) ? x`<button class="ib ${this._busy.on("group_mute")}" @click=${() => this._do("group_mute", { on: !o })} aria-label=${o ? "Unmute" : "Mute"} aria-pressed=${o}>${W(o ? "muted" : "volume")}</button>
               <casa-mia-jukebox-slider .value=${z(e, t)} label="Volume" @jb-slide=${(e) => this._slid(t, e, !1)} @jb-set=${(e) => this._slid(t, e, !0)}></casa-mia-jukebox-slider>
               <output aria-hidden="true">${this._vol ?? z(e, t)}%</output>` : x`<span class="own">Its own volume buttons set how loud it is</span>`}
         <button class="ib ${this._busy.on("stop")}" @click=${() => this._stop(e, t)} aria-label="Stop the music here and clear the player">${W("stop")}</button>
@@ -2815,7 +2813,7 @@ var zn = class extends E {
 	}
 	async _over(e) {
 		this._naming = !1;
-		let t = (e) => e === 1 ? "1 song" : `${e} songs`, n = await Ut(this.hass, this.room, e.media_content_id).then((e) => e.total, () => void 0), r = async () => await this._do("queue_save", { playlist: e.media_content_id }) && this._say(`Saved over the playlist: ${e.title}`), i = n === void 0 ? "" : ` holds ${t(n)} now. It`, a = this._queued ? t(this._queued) : "songs";
+		let t = (e) => e === 1 ? "1 song" : `${e} songs`, n = await Ht(this.hass, this.room, e.media_content_id).then((e) => e.total, () => void 0), r = async () => await this._do("queue_save", { playlist: e.media_content_id }) && this._say(`Saved over the playlist: ${e.title}`), i = n === void 0 ? "" : ` holds ${t(n)} now. It`, a = this._queued ? t(this._queued) : "songs";
 		this._confirm = {
 			warn: "This replaces the playlist",
 			text: `"${e.title}"${i} will hold the queue's ${a} instead, and what it held can't be got back.`,
@@ -2831,7 +2829,7 @@ var zn = class extends E {
       <div class="acts over">${n.map((e) => x`<button type="button" @click=${() => this._over(e)}>${t(e) ? x`Save back to <strong>${e.title}</strong>` : e.title}</button>`)}</div>` : C;
 	}
 	_edit(e) {
-		jn(this.hass, this.room, e, () => (this._dirty ||= !!e, this._stamp++));
+		An(this.hass, this.room, e, () => (this._dirty ||= !!e, this._stamp++));
 	}
 	async _keep(e) {
 		let t = e.found;
@@ -2841,7 +2839,7 @@ var zn = class extends E {
 			return;
 		}
 		let n = (e) => {
-			this._putting = void 0, tn((e) => this._told("playlist_add", e, "keep"), {
+			this._putting = void 0, en((e) => this._told("playlist_add", e, "keep"), {
 				playlist: e.media_content_id,
 				media_content_id: t.uri,
 				name: t.title.slice(0, 60)
@@ -2858,8 +2856,8 @@ var zn = class extends E {
 	}
 	_send(e, t, n, r) {
 		this._tapped = void 0;
-		let i = an(e, t, n, r), a = (e) => {
-			this._putting = void 0, tn((e) => this._told(i.action, e, `row:${t}`), i.data(e), i.already(e), (e) => this._confirm = e, () => {
+		let i = rn(e, t, n, r), a = (e) => {
+			this._putting = void 0, en((e) => this._told(i.action, e, `row:${t}`), i.data(e), i.already(e), (e) => this._confirm = e, () => {
 				this._say(i.said(e)), this._stamp++;
 			});
 		};
@@ -2912,7 +2910,7 @@ var zn = class extends E {
       <div class="scroll">${[...t.rooms, ...n].map(r)}</div>`;
 	}
 	_favouritesPanel(e) {
-		let t = this._favourites, n = Array.isArray(t) ? [...new Set(t.map((e) => e.folder))] : [], r = (t) => x`<button class=${this._busy.on(`fav:${t.media_content_id}`)} @click=${() => this._choose(e, t)}>${mn(this.hass, t.pictures, t.picture, t.title)}<b>${t.title}</b></button>`, i = this._viewing;
+		let t = this._favourites, n = Array.isArray(t) ? [...new Set(t.map((e) => e.folder))] : [], r = (t) => x`<button class=${this._busy.on(`fav:${t.media_content_id}`)} @click=${() => this._choose(e, t)}>${pn(this.hass, t.pictures, t.picture, t.title)}<b>${t.title}</b></button>`, i = this._viewing;
 		if (i) {
 			let t = N(this._house);
 			return x`${this._head(i.title, t ? "Drag a song by its handle to move it, or take it out with the cross. Tap one to move or copy it to another playlist." : "The songs in this playlist.")}
@@ -2934,10 +2932,10 @@ var zn = class extends E {
 	}
 	_sheets(e, t) {
 		let { _menu: n, _confirm: r } = this;
-		if (r) return x`<div class="veil">${nn(r, () => this._confirm = void 0)}</div>`;
+		if (r) return x`<div class="veil">${tn(r, () => this._confirm = void 0)}</div>`;
 		if (this._putting) {
 			let e = () => this._putting = void 0;
-			return x`<div class="veil" @click=${(t) => t.target === t.currentTarget && e()}>${ln(this._favourites, this._putting, e, this._new)}</div>`;
+			return x`<div class="veil" @click=${(t) => t.target === t.currentTarget && e()}>${cn(this._favourites, this._putting, e, this._new)}</div>`;
 		}
 		let [i, a] = [this._tapped, this._viewing];
 		if (i && a) {
@@ -2968,7 +2966,7 @@ var zn = class extends E {
                 <div class="acts">
                   <button class="main" @click=${() => this._partying = !1}>Keep the party going</button>
                   <button @click=${() => this._party(!1)}>End the party</button>
-                </div>` : x`<p>${Lt(e, t) ? "The music can't be changed from this screen." : "This screen has been let to change the music."} Only the people who run the party can end it.</p>
+                </div>` : x`<p>${It(e, t) ? "The music can't be changed from this screen." : "This screen has been let to change the music."} Only the people who run the party can end it.</p>
                 <div class="acts"><button class="main" @click=${() => this._partying = !1}>Close</button></div>`}
         </div>
       </div>`;
@@ -3022,12 +3020,12 @@ var zn = class extends E {
 	static {
 		this.styles = [
 			Y,
-			yn,
+			vn,
 			it,
-			un
+			ln
 		];
 	}
-}, Bn = "casa-mia-jukebox-page", Z = class extends E {
+}, zn = "casa-mia-jukebox-page", Z = class extends E {
 	constructor(...e) {
 		super(...e), this.narrow = !1, this._connected = !0;
 	}
@@ -3050,19 +3048,19 @@ var zn = class extends E {
 		super.disconnectedCallback(), this._off?.(), this._off = void 0;
 	}
 	_follow() {
-		!this._off && this.isConnected && this._hass?.connection && (this._off = Bt(this._hass.connection, (e, t) => [this._house, this._why] = [e, t]));
+		!this._off && this.isConnected && this._hass?.connection && (this._off = zt(this._hass.connection, (e, t) => [this._house, this._why] = [e, t]));
 	}
 	get _trouble() {
 		return this._connected ? this._house ? void 0 : this._why ?? "Asking Home Assistant what is playing…" : "No connection to Home Assistant. What is shown may be out of date.";
 	}
 };
-function Vn(e) {
+function Bn(e) {
 	for (let t = e; t; t = t.parentNode ?? t.host) if (t instanceof Element && t.scrollHeight > t.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(t).overflowY)) return t;
 	return document.scrollingElement ?? document.documentElement;
 }
-var Hn = class extends Z {
+var Vn = class extends Z {
 	constructor(...e) {
-		super(...e), this._hold = new _n(), this._at = {
+		super(...e), this._hold = new gn(), this._at = {
 			x: 0,
 			y: 0
 		}, this._frame = 0, this._dragged = !1, this._touch = (e) => {
@@ -3088,7 +3086,7 @@ var Hn = class extends Z {
 				...t.groups.flatMap((e) => e.rooms),
 				...Object.keys(t.rooms)
 			])];
-			Kt(this._hass, r).then(() => this._failed = void 0, (e) => this._failed = `The order couldn't be kept: ${I(e)}`);
+			Gt(this._hass, r).then(() => this._failed = void 0, (e) => this._failed = `The order couldn't be kept: ${I(e)}`);
 		}, this._tap = {
 			capture: !0,
 			handleEvent: (e) => {
@@ -3113,7 +3111,7 @@ var Hn = class extends Z {
 		if (e.button || e.composedPath().some((e) => e.localName === "casa-mia-jukebox-slider")) return;
 		let [n, r] = [e.currentTarget, e.pointerId];
 		this._drop(), this._dragged = !1, this._hold.start(e, (e, i) => {
-			n.setPointerCapture(r), this._scroller = Vn(this), this._at = {
+			n.setPointerCapture(r), this._scroller = Bn(this), this._at = {
 				x: e,
 				y: i
 			};
@@ -3164,12 +3162,12 @@ var Hn = class extends Z {
         <casa-mia-jukebox-mini .hass=${t} .house=${n} .group=${e}></casa-mia-jukebox-mini>
       </div>`);
 	}
-}, Un = o`
+}, Hn = o`
   .slot { position: relative; min-width: 0; border-radius: 18px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .slot.held { z-index: 2; box-shadow: 0 16px 40px rgb(0 0 0 / 45%); cursor: grabbing; }
   .slot.here { outline: 2px dashed var(--primary-color); outline-offset: 3px; }
   .hint { margin: 10px 2px 0; font-size: 12px; color: var(--secondary-text-color); }
-`, Wn = "To move a player, rest a finger on it until it lifts, then drag it.", Gn = class extends Hn {
+`, Un = "To move a player, rest a finger on it until it lifts, then drag it.", Wn = class extends Vn {
 	render() {
 		let e = this._hass;
 		if (!e) return C;
@@ -3185,7 +3183,7 @@ var Hn = class extends Z {
       <div class="minis">
         ${this._minis(n)}
       </div>
-      ${n.length > 1 ? x`<p class="hint">${Wn}</p>` : C}
+      ${n.length > 1 ? x`<p class="hint">${Un}</p>` : C}
       ${t && !n.length ? x`<p class="none">Nothing is playing anywhere.</p>` : C}
       <casa-mia-jukebox-rooms class="rooms" .hass=${e} .house=${t}></casa-mia-jukebox-rooms>
     </div>`;
@@ -3193,24 +3191,24 @@ var Hn = class extends Z {
 	static {
 		this.styles = [
 			Y,
-			Un,
+			Hn,
 			o`
       :host { display: block; min-height: 100vh; background: var(--primary-background-color); color: var(--primary-text-color); font: 14px/1.4 var(--ha-font-family-body, Roboto, system-ui, sans-serif); }
       .page { max-width: 1240px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 16px 32px; }
       .nav { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
       .nav h1 { flex: 1; margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
       .nav .ib { background: var(--card-background-color); border: 1px solid var(--divider-color); }
-      .minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, ${Dn}px), 1fr)); gap: 12px; }
+      .minis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, ${En}px), 1fr)); gap: 12px; }
       .rooms { margin-top: 22px; }
       .none { margin: 0; color: var(--secondary-text-color); overflow-wrap: anywhere; }
       .trouble { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--error-color, #db4437) 16%, transparent); overflow-wrap: anywhere; }
     `
 		];
 	}
-}, Kn = "casa-mia-jukebox", qn = class extends Hn {
+}, Gn = "casa-mia-jukebox", Kn = class extends Vn {
 	static {
 		this.properties = {
-			...Hn.properties,
+			...Vn.properties,
 			_config: { state: !0 }
 		};
 	}
@@ -3248,29 +3246,29 @@ var Hn = class extends Z {
 		let n = this._config.entity, r = n ? L(t, n) : void 0, i = n ? r ? [r] : [] : t.groups.filter((e) => !e.quiet), a = this._trouble ?? this._failed;
 		return x`${a ? x`<p class="note">${a}</p>` : C}
       ${n ? i.map((n) => x`<casa-mia-jukebox-mini .hass=${e} .house=${t} .group=${n}></casa-mia-jukebox-mini>`) : this._minis(i)}
-      ${!n && i.length > 1 ? x`<p class="hint">${Wn}</p>` : C}
+      ${!n && i.length > 1 ? x`<p class="hint">${Un}</p>` : C}
       ${i.length ? C : x`<p class="note">${n ? `${t.rooms[n]?.name ?? n} isn't answering` : "Nothing is playing"}</p>`}`;
 	}
 	static {
 		this.styles = [
 			Y,
-			Un,
+			Hn,
 			o`
       /* As many players across as fit the width the dashboard gives the card, each at least
          COLUMN wide: one on a phone, two or three on a tablet (owner, 2026-11-24: a card
          the width of an iPad showed one long player to a row). A player alone keeps a
          column's width; it isn't stretched across the card. */
-      :host { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, ${Dn}px), 1fr)); gap: 12px; }
+      :host { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, ${En}px), 1fr)); gap: 12px; }
       .hint { grid-column: 1 / -1; margin: 0 2px; }
       .note { grid-column: 1 / -1; margin: 0; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--secondary-text-color); overflow-wrap: anywhere; }
     `
 		];
 	}
-}, Jn = "casa-mia-jukebox-micro", Yn = `${Jn}-editor`, Xn = {
+}, qn = "casa-mia-jukebox-micro", Jn = `${qn}-editor`, Yn = {
 	size: "small",
 	anchor: "center",
 	picture_only: !1
-}, Zn = 8, Q = {
+}, Xn = 8, Q = {
 	small: {
 		px: 120,
 		rows: 2,
@@ -3286,15 +3284,15 @@ var Hn = class extends Z {
 		rows: 4,
 		columns: 6
 	}
-}, Qn = x`<span class="mark eq"><i></i><i></i><i></i></span>`, $n = {
-	playing: Qn,
-	paused: Qn,
+}, Zn = x`<span class="mark eq"><i></i><i></i><i></i></span>`, Qn = {
+	playing: Zn,
+	paused: Zn,
 	muted: x`<span class="mark">${W("muted")}</span>`,
 	trouble: x`<span class="mark warn">${W("warn")}</span>`
-}, er = {
+}, $n = {
 	paused: ", paused",
 	muted: ", muted"
-}, tr = class extends Z {
+}, er = class extends Z {
 	static {
 		this.properties = {
 			...Z.properties,
@@ -3302,22 +3300,22 @@ var Hn = class extends Z {
 		};
 	}
 	constructor() {
-		super(), this._page = () => Ue("/jukebox"), new bn(this);
+		super(), this._page = () => Ue("/jukebox"), new yn(this);
 	}
 	static getStubConfig(e) {
 		let t = Object.keys(e.states).filter((t) => t.startsWith("media_player.") && e.entities?.[t]?.platform === "sonos"), n = t.find((t) => e.states[t].state === "playing") ?? t[0];
 		return n ? { entity: n } : {};
 	}
 	static getConfigElement() {
-		return document.createElement(Yn);
+		return document.createElement(Jn);
 	}
 	setConfig(e) {
 		this._config = { ...e };
-		let t = Ve(e.anchor ?? Xn.anchor);
+		let t = Ve(e.anchor ?? Yn.anchor);
 		this.style.setProperty("--jb-size", `${this._size.px - (e.picture_only ? 0 : 16)}px`), this.style.setProperty("--jb-justify", t.justify), this.style.setProperty("--jb-align", t.align);
 	}
 	get _size() {
-		return Q[this._config?.size ?? Xn.size] ?? Q.small;
+		return Q[this._config?.size ?? Yn.size] ?? Q.small;
 	}
 	getCardSize() {
 		return Math.ceil(this._size.px / 50);
@@ -3346,7 +3344,7 @@ var Hn = class extends Z {
 	}
 	_plate(e) {
 		let { quiet_icon: t, quiet_image: n } = this._config;
-		return pn(this._hass, e, t ? x`<ha-icon .icon=${t}></ha-icon>` : W("rooms"), n);
+		return fn(this._hass, e, t ? x`<ha-icon .icon=${t}></ha-icon>` : W("rooms"), n);
 	}
 	_unknown(e) {
 		let t = this._hass, n = e ? t.states[e]?.attributes.friendly_name ?? e : "Jukebox", r = this._connected && !this._why;
@@ -3359,9 +3357,9 @@ var Hn = class extends Z {
 		};
 	}
 	_group(e, t, n) {
-		let r = this._hass, i = Xt(e, t, this._connected), { title: a, by: o } = B(t), s = R(e, t), c = i === "quiet" ? "nothing playing" : `${a}${o ? ` by ${o}` : ""}${er[i] ?? ""}`, l = i === "trouble" ? `. ${t.trouble ?? this._trouble}` : "", u = i === "trouble" || i === "quiet" ? null : Zt(t, Date.now());
+		let r = this._hass, i = Yt(e, t, this._connected), { title: a, by: o } = B(t), s = R(e, t), c = i === "quiet" ? "nothing playing" : `${a}${o ? ` by ${o}` : ""}${$n[i] ?? ""}`, l = i === "trouble" ? `. ${t.trouble ?? this._trouble}` : "", u = i === "trouble" || i === "quiet" ? null : Xt(t, Date.now());
 		return {
-			picture: i === "quiet" ? this._plate(s) : fn(r, t, a),
+			picture: i === "quiet" ? this._plate(s) : dn(r, t, a),
 			state: i,
 			says: `${s}: ${c}${l}`,
 			tap: () => X(r, n ?? t.id, i === "quiet" ? "favourites" : void 0),
@@ -3401,7 +3399,7 @@ var Hn = class extends Z {
 		];
 		if (!e || !n) return C;
 		let r = (t ? this._tiles(t, n.entity) : [this._unknown(n.entity)]).map(({ picture: e, state: t, says: n, tap: r, part: i, room: a }) => x`<button class="tile ${t} ${t !== "playing" && t !== "muted" ? "still" : ""}" title=${n} aria-label=${n} @click=${this._tap(a, r)}>
-        ${e} ${$n[t] ?? C}
+        ${e} ${Qn[t] ?? C}
         ${i === void 0 ? C : x`<i class="prog" style="width:${100 * i}%"></i>`}
       </button>`);
 		return x`<ha-card class=${n.picture_only ? "picture-only" : ""}>${r}</ha-card>`;
@@ -3411,7 +3409,7 @@ var Hn = class extends Z {
       /* The pictures in a row that wraps, placed in the card as the nine places say: across
          by justify, and down (in a card taller than they are) by align. */
       :host { display: block; height: 100%; }
-      ha-card { display: flex; flex-wrap: wrap; gap: 8px; height: 100%; padding: ${Zn}px; justify-content: var(--jb-justify, center); align-content: var(--jb-align, center); }
+      ha-card { display: flex; flex-wrap: wrap; gap: 8px; height: 100%; padding: ${Xn}px; justify-content: var(--jb-justify, center); align-content: var(--jb-align, center); }
       /* The picture alone: what Home Assistant's Markdown card takes off for text only. */
       ha-card.picture-only { padding: 0; background: none; border: none; box-shadow: none; backdrop-filter: none; }
       /* No border, no raised edge and no hover: it is a picture that can be tapped, not a
@@ -3455,15 +3453,15 @@ var Hn = class extends Z {
       .prog { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--primary-color, #c4552d); }
     `];
 	}
-}, nr = { entity: { filter: {
+}, tr = { entity: { filter: {
 	integration: "sonos",
 	domain: "media_player"
-} } }, rr = o`
+} } }, nr = o`
   .note { margin: 0; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--secondary-text-color); overflow-wrap: anywhere; }
-`, ir = "casa-mia-jukebox-quiet", ar = {
+`, rr = "casa-mia-jukebox-quiet", ir = {
 	heading: "Show the heading over the rooms",
 	silent: "List the speakers that aren't answering"
-}, or = class extends Z {
+}, ar = class extends Z {
 	constructor(...e) {
 		super(...e), this._config = {};
 	}
@@ -3488,7 +3486,7 @@ var Hn = class extends Z {
 				name: "silent",
 				selector: { boolean: {} }
 			}],
-			computeLabel: (e) => ar[e.name]
+			computeLabel: (e) => ir[e.name]
 		};
 	}
 	setConfig(e) {
@@ -3514,17 +3512,17 @@ var Hn = class extends Z {
 	static {
 		this.styles = [
 			Y,
-			rr,
+			nr,
 			o`:host { display: grid; gap: 12px; }`
 		];
 	}
-}, sr = "casa-mia-jukebox-shortcut", cr = {
+}, or = "casa-mia-jukebox-shortcut", sr = {
 	favourite: "Favourite or Sonos playlist, by its name",
 	rooms: "Rooms (the first leads, the others join it)",
 	name: "What the button says (leave empty for the favourite's name)",
 	icon: "Icon",
 	enqueue: "Where in the queue (leave empty to play now)"
-}, lr = class extends E {
+}, cr = class extends E {
 	constructor(...e) {
 		super(...e), this._busy = new J(this);
 	}
@@ -3553,7 +3551,7 @@ var Hn = class extends Z {
 					name: "rooms",
 					required: !0,
 					selector: { entity: {
-						...nr.entity,
+						...tr.entity,
 						multiple: !0
 					} }
 				},
@@ -3576,7 +3574,7 @@ var Hn = class extends Z {
 					}] } }
 				}
 			],
-			computeLabel: (e) => cr[e.name]
+			computeLabel: (e) => sr[e.name]
 		};
 	}
 	setConfig(e) {
@@ -3614,7 +3612,7 @@ var Hn = class extends Z {
 	static {
 		this.styles = [
 			Y,
-			rr,
+			nr,
 			o`
       :host { display: block; height: 100%; --jb-glow: var(--primary-color, #c4552d); font: 14px/1.3 var(--ha-font-family-body, Roboto, system-ui, sans-serif); }
       .short { display: flex; align-items: center; gap: 12px; width: 100%; height: 100%; min-height: 56px; padding: 8px 16px 8px 12px; border-radius: 18px; border: 1px solid var(--divider-color); background: var(--card-background-color); color: var(--primary-text-color); }
@@ -3626,7 +3624,7 @@ var Hn = class extends Z {
     `
 		];
 	}
-}, ur = "casa-mia-jukebox-now", dr = class extends E {
+}, lr = "casa-mia-jukebox-now", ur = class extends E {
 	static {
 		this.properties = { _config: { state: !0 } };
 	}
@@ -3642,7 +3640,7 @@ var Hn = class extends Z {
 			schema: [{
 				name: "entity",
 				required: !0,
-				selector: nr
+				selector: tr
 			}],
 			computeLabel: () => "Room"
 		};
@@ -3668,14 +3666,14 @@ var Hn = class extends Z {
 	static {
 		this.styles = [
 			Y,
-			rr,
+			nr,
 			o`:host { display: block; height: 100%; }`
 		];
 	}
-}, fr = "casa-mia-jukebox-anchors", pr = (e) => `${e} rows of a section`, mr = [
+}, dr = "casa-mia-jukebox-anchors", fr = (e) => `${e} rows of a section`, pr = [
 	{
 		name: "entity",
-		selector: nr
+		selector: tr
 	},
 	{
 		name: "size",
@@ -3684,15 +3682,15 @@ var Hn = class extends Z {
 			options: [
 				{
 					value: "small",
-					label: `Small: ${Q.small.px} px, ${pr(Q.small.rows)}`
+					label: `Small: ${Q.small.px} px, ${fr(Q.small.rows)}`
 				},
 				{
 					value: "medium",
-					label: `Medium: ${Q.medium.px} px, ${pr(Q.medium.rows)}`
+					label: `Medium: ${Q.medium.px} px, ${fr(Q.medium.rows)}`
 				},
 				{
 					value: "large",
-					label: `Large: ${Q.large.px} px, ${pr(Q.large.rows)}`
+					label: `Large: ${Q.large.px} px, ${fr(Q.large.rows)}`
 				}
 			]
 		} }
@@ -3718,21 +3716,21 @@ var Hn = class extends Z {
 			selector: { text: {} }
 		}]
 	}
-], hr = {
+], mr = {
 	entity: "Room",
 	size: "Size",
 	picture_only: "The picture alone, with no card round it",
 	tap_action: "Tap action",
 	quiet_icon: "Icon",
 	quiet_image: "Or a picture, by its address"
-}, gr = {
+}, hr = {
 	entity: "Leave empty for a picture of everything that is playing.",
 	size: "The height of the card. In a card with a border the picture is 16 px smaller, so the card still fills whole rows.",
 	picture_only: "Off: the card has the background and border of Home Assistant's own cards. On: only the picture shows, as the Markdown card's text only does for words.",
 	quiet_icon: "Shown in the picture's place while the room plays nothing. Empty: a speaker.",
 	quiet_image: "Such as /local/quiet.png, for a file in Home Assistant's www folder. It is shown whole, in the icon's place, at the size chosen above.",
 	tap_action: "Left at its default, a tap opens the big player. For Jukebox's page instead, choose Navigate and /jukebox."
-}, _r = class extends E {
+}, gr = class extends E {
 	constructor(...e) {
 		super(...e), this._ready = !1;
 	}
@@ -3752,20 +3750,20 @@ var Hn = class extends Z {
 	_save(e) {
 		this._config = e;
 		let t = Object.fromEntries(Object.entries(e).filter(([, e]) => e !== void 0 && e !== ""));
-		D(this, "config-changed", { config: Je(t, Xn) });
+		D(this, "config-changed", { config: Je(t, Yn) });
 	}
 	render() {
 		if (!this.hass || !this._config || !this._ready) return C;
 		let e = {
-			...Xn,
+			...Yn,
 			...this._config
 		};
 		return x`<ha-form
         .hass=${this.hass}
         .data=${e}
-        .schema=${mr}
-        .computeLabel=${(e) => hr[e.name] ?? e.name}
-        .computeHelper=${(e) => gr[e.name]}
+        .schema=${pr}
+        .computeLabel=${(e) => mr[e.name] ?? e.name}
+        .computeHelper=${(e) => hr[e.name]}
         @value-changed=${(e) => {
 			e.stopPropagation(), this._save({
 				...this._config,
@@ -3795,7 +3793,7 @@ var Hn = class extends Z {
     .note { flex: 1; margin: 0; color: var(--secondary-text-color); font-size: 13px; overflow-wrap: anywhere; }
   `;
 	}
-}, vr = "casa-mia-jukebox-mini", yr = class extends E {
+}, _r = "casa-mia-jukebox-mini", vr = class extends E {
 	static {
 		this.properties = {
 			hass: { attribute: !1 },
@@ -3812,7 +3810,7 @@ var Hn = class extends Z {
 		[this._vol, this._settling] = [e.detail.value, t], this._volume(e.detail.value);
 	}
 	constructor() {
-		super(), this._stopping = !1, this._settling = !1, this._volume = $t((e) => F(this.hass, "group_volume", this.group.id, { value: e }), (e) => this._failed(e)), this._busy = new J(this), new bn(this);
+		super(), this._stopping = !1, this._settling = !1, this._volume = Qt((e) => F(this.hass, "group_volume", this.group.id, { value: e }), (e) => this._failed(e)), this._busy = new J(this), new yn(this);
 	}
 	_failed(e) {
 		D(this, "hass-notification", { message: `Jukebox: ${I(e)}` });
@@ -3829,16 +3827,16 @@ var Hn = class extends Z {
 	render() {
 		let { hass: e, house: t, group: n } = this;
 		if (!e || !t || !n) return C;
-		let { title: r, by: i } = B(n), a = Zt(n, Date.now()), o = n.state === "playing", s = Yt(t, n), c = () => X(e, n.id);
+		let { title: r, by: i } = B(n), a = Xt(n, Date.now()), o = n.state === "playing", s = Jt(t, n), c = () => X(e, n.id);
 		return this._stopping ? x`<div class="mini" style="--a:${U(r)[0]}">
-        <span class="pic">${fn(e, n, r)}</span>
+        <span class="pic">${dn(e, n, r)}</span>
         <span class="meta"><b>Stop and clear?</b><span>Empties the queue</span><small>${R(t, n)}</small></span>
         <span class="tp">
           <button class="say" @click=${() => this._sure(!1)}>Keep</button>
           <button class="say stop" @click=${() => (this._sure(!1), this._ask("stop"))}>Stop</button>
         </span>
       </div>` : x`<div class="mini" style="--a:${U(r)[0]}">
-      <button class="pic" @click=${c} aria-label="Open the player">${fn(e, n, r)}</button>
+      <button class="pic" @click=${c} aria-label="Open the player">${dn(e, n, r)}</button>
       <button class="meta" @click=${c}>
         <b><casa-mia-jukebox-marquee .text=${r}></casa-mia-jukebox-marquee></b>
         <span><casa-mia-jukebox-marquee .text=${i}></casa-mia-jukebox-marquee></span>
@@ -3848,7 +3846,7 @@ var Hn = class extends Z {
         <button class="ib ${this._busy.on("play")}" ?disabled=${n.kind === "nothing"} @click=${() => this._ask(o ? "pause" : "play", "play")} aria-label=${o ? "Pause" : "Play"}>${W(o ? "pause" : "play")}</button>
         ${o && n.kind === "queue" ? x`<button class="ib ${this._busy.on("next")}" @click=${() => this._ask("next")} aria-label="Next song">${W("next")}</button>` : x`<button class="ib ${this._busy.on("stop")}" @click=${() => this._sure(!0)} aria-label="Stop the music here and clear the player">${W("stop")}</button>`}
       </span>
-      ${Jt(t, n) ? x`<div class="vol ${s ? "hush" : ""}">
+      ${qt(t, n) ? x`<div class="vol ${s ? "hush" : ""}">
             <button class=${this._busy.on("mute")} @click=${() => this._ask("group_mute", "mute", { on: !s })} aria-label=${s ? "Unmute" : "Mute"} aria-pressed=${s}>${W(s ? "muted" : "volume")}</button>
             <casa-mia-jukebox-slider .value=${z(t, n)} label="Volume" @jb-slide=${(e) => this._slid(e, !1)} @jb-set=${(e) => this._slid(e, !0)}></casa-mia-jukebox-slider>
             <output aria-hidden="true">${this._vol ?? z(t, n)}%</output>
@@ -3881,11 +3879,11 @@ var Hn = class extends Z {
       .prog { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--a); }
     `];
 	}
-}, br = "casaMiaJukeboxListening";
-function xr() {
+}, yr = "casaMiaJukeboxListening";
+function br() {
 	let e = window;
-	e[br] || (e[br] = !0, window.addEventListener("ll-custom", (e) => {
-		let t = qt(e.detail, Pn.map(([e]) => e));
+	e[yr] || (e[yr] = !0, window.addEventListener("ll-custom", (e) => {
+		let t = Kt(e.detail, Nn.map(([e]) => e));
 		if (t === void 0) return;
 		let n = document.querySelector("home-assistant");
 		if (typeof t == "string" || !n?.hass) {
@@ -3898,7 +3896,7 @@ function xr() {
 }
 //#endregion
 //#region src/jukebox/queue.ts
-var Sr = "casa-mia-jukebox-queue", $ = 56, Cr = class extends E {
+var xr = "casa-mia-jukebox-queue", $ = 56, Sr = class extends E {
 	constructor(...e) {
 		super(...e), this.locked = !1, this.stamp = 0, this.picks = !1, this._total = 0, this._asked = 0, this._busy = new J(this), this._moved = (e) => {
 			let t = this._drag;
@@ -3941,7 +3939,7 @@ var Sr = "casa-mia-jukebox-queue", $ = 56, Cr = class extends E {
 	}
 	_fetch() {
 		let e = ++this._asked;
-		Ut(this.hass, this.group.id, this.playlist).then((t) => {
+		Ht(this.hass, this.group.id, this.playlist).then((t) => {
 			e !== this._asked || this._drag || ([this._songs, this._total, this._why] = [
 				t.songs,
 				t.total,
@@ -4018,9 +4016,9 @@ var Sr = "casa-mia-jukebox-queue", $ = 56, Cr = class extends E {
       .ib { color: var(--muted); }
     `];
 	}
-}, wr = "casa-mia-jukebox-find", Tr = 400, Er = new Intl.ListFormat("en-GB", { type: "conjunction" }), Dr = class extends E {
+}, Cr = "casa-mia-jukebox-find", wr = 400, Tr = new Intl.ListFormat("en-GB", { type: "conjunction" }), Er = class extends E {
 	constructor(...e) {
-		super(...e), this.room = "", this.waiting = () => "", this.changes = 0, this.fresh = 0, this.carry = !1, this._hold = new _n(), this._dropped = !1, this._query = "", this._unknown = null, this._trail = [], this._asked = 0, this._moved = (e) => {
+		super(...e), this.room = "", this.waiting = () => "", this.changes = 0, this.fresh = 0, this.carry = !1, this._hold = new gn(), this._dropped = !1, this._query = "", this._unknown = null, this._trail = [], this._asked = 0, this._moved = (e) => {
 			this._hold.moved(e), this._carried && D(this, "jb-carry", {
 				x: e.clientX,
 				y: e.clientY
@@ -4079,7 +4077,7 @@ var Sr = "casa-mia-jukebox-queue", $ = 56, Cr = class extends E {
 		let t = { title: e?.title ?? "Browse" };
 		this._trail = [...this._trail, t];
 		let n = (e) => this._trail = this._trail.map((n) => n === t ? Object.assign(t, e) : n);
-		Gt(this.hass, this.room, e).then((e) => n({ items: e.items }), (e) => n({ why: I(e) }));
+		Wt(this.hass, this.room, e).then((e) => n({ items: e.items }), (e) => n({ why: I(e) }));
 	}
 	_type(e) {
 		this._query = e.target.value, this._trail = this._trail.slice(0, 1), clearTimeout(this._typed), [this._found, this._why, this._unknown] = [
@@ -4088,7 +4086,7 @@ var Sr = "casa-mia-jukebox-queue", $ = 56, Cr = class extends E {
 			null
 		];
 		let t = ++this._asked, n = this._query.trim();
-		n && (this._typed = setTimeout(() => Wt(this.hass, this.room, n).then((e) => t === this._asked && ([this._found, this._unknown] = [e.sources, e.playlists_unknown]), (e) => t === this._asked && (this._why = I(e))), Tr));
+		n && (this._typed = setTimeout(() => Ut(this.hass, this.room, n).then((e) => t === this._asked && ([this._found, this._unknown] = [e.sources, e.playlists_unknown]), (e) => t === this._asked && (this._why = I(e))), wr));
 	}
 	_clear() {
 		let e = this.renderRoot.querySelector("input");
@@ -4113,7 +4111,7 @@ var Sr = "casa-mia-jukebox-queue", $ = 56, Cr = class extends E {
 		return x`
       <button class="t" ?disabled=${!n && !e.can_play} @click=${() => n ? this._open(e) : t()}>
         ${q(this.hass, e.picture, e.title)}
-        <span><b>${e.title}</b>${e.by ? x`<small>${e.by}</small>` : C}${e.in?.length ? x`<small>In ${Er.format(e.in)}</small>` : C}</span>
+        <span><b>${e.title}</b>${e.by ? x`<small>${e.by}</small>` : C}${e.in?.length ? x`<small>In ${Tr.format(e.in)}</small>` : C}</span>
         ${n ? W("chevron") : C}
       </button>
       ${e.can_play ? x`<button class="ib" @click=${t} aria-label="Play ${e.title}, or add it to the queue">${W("plus")}</button>` : C}`;
@@ -4169,7 +4167,7 @@ var Sr = "casa-mia-jukebox-queue", $ = 56, Cr = class extends E {
       .row.lifted { opacity: 0.35; }
     `];
 	}
-}, Or = "casa-mia-jukebox-rooms", kr = class extends E {
+}, Dr = "casa-mia-jukebox-rooms", Or = class extends E {
 	constructor(...e) {
 		super(...e), this.heading = !0, this.silent = !0;
 	}
@@ -4201,5 +4199,5 @@ var Sr = "casa-mia-jukebox-queue", $ = 56, Cr = class extends E {
     `];
 	}
 };
-O(xn, wn), O(Tn, En), O(vr, yr), O(Sr, Cr), O(wr, Dr), O(Or, kr), O(Nn, zn), O(On, Mn), O(Bn, Gn), O(Kn, qn), O(ir, or), O(sr, lr), O(ur, dr), O(Jn, tr), O(Yn, _r), O(fr, Ye), k(Kn, "Casa Mia Jukebox: players", "What is playing on the Sonos speakers, with pause, skip and volume. A tap opens the big player."), k(Jn, "Casa Mia Jukebox: micro player", "Only the picture of what a room is playing, small enough for a sidebar, marked when it is playing, paused or muted. A tap opens the big player."), k(ir, "Casa Mia Jukebox: quiet rooms", "The rooms that are playing nothing, each a tap from its favourites."), k(sr, "Casa Mia Jukebox: shortcut", "A button that plays one favourite in the rooms you choose."), k(ur, "Casa Mia Jukebox: now playing", "The whole player for one room, in place: artwork, controls, queue, rooms, favourites and search."), xr(), tt("Jukebox", It, Ft);
+O(bn, Cn), O(wn, Tn), O(_r, vr), O(xr, Sr), O(Cr, Er), O(Dr, Or), O(Mn, Rn), O(Dn, jn), O(zn, Wn), O(Gn, Kn), O(rr, ar), O(or, cr), O(lr, ur), O(qn, er), O(Jn, gr), O(dr, Ye), k(Gn, "Casa Mia Jukebox: players", "What is playing on the Sonos speakers, with pause, skip and volume. A tap opens the big player."), k(qn, "Casa Mia Jukebox: micro player", "Only the picture of what a room is playing, small enough for a sidebar, marked when it is playing, paused or muted. A tap opens the big player."), k(rr, "Casa Mia Jukebox: quiet rooms", "The rooms that are playing nothing, each a tap from its favourites."), k(or, "Casa Mia Jukebox: shortcut", "A button that plays one favourite in the rooms you choose."), k(lr, "Casa Mia Jukebox: now playing", "The whole player for one room, in place: artwork, controls, queue, rooms, favourites and search."), br(), tt("Jukebox", Ft, Pt);
 //#endregion

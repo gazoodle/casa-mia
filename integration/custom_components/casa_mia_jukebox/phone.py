@@ -8,7 +8,10 @@ do by itself is asked for here:
 - `address`: where the page fetches one of them from, asked as each song starts, since
   a link to a file runs out and a station's address is looked up;
 - `token`: Jukebox's own sign-in to Spotify (config_flow.py), for Spotify's player in
-  the page.
+  the page;
+- `play`: Spotify's player in the page told to play a song. Asked of Spotify here, not
+  by the page, so that it is counted and held back during a wait as every request of
+  Jukebox's is (spotify.py).
 
 A library song is a link to the file among Home Assistant's media, signed for this
 login. A station is its own web address; a page reached over https can't play one that
@@ -38,7 +41,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from . import find, may, playable, upnp
+from . import find, may, playable, spotify, upnp
 from .announce import address
 from .const import DOMAIN
 from .feed import FAVOURITE, Feed, Refused
@@ -50,6 +53,7 @@ PHONE = f"{DOMAIN}_phone"  # hass.data
 SONGS = f"{DOMAIN}/phone/songs"
 ADDRESS = f"{DOMAIN}/phone/address"
 TOKEN = f"{DOMAIN}/phone/token"
+PLAY = f"{DOMAIN}/phone/play"
 STREAM = f"/api/{DOMAIN}/stream"
 TUNEIN = "https://opml.radiotime.com/Tune.ashx"
 # What Spotify's player in a page needs leave for: to play, to be told what to play,
@@ -91,6 +95,17 @@ def _playable(
     ]
     at = next((i for i, (number, _) in enumerate(kept) if number >= start), 0)
     return [song for _, song in kept], len(listed) - len(kept), at
+
+
+def _spotify_player(who: Who) -> None:
+    """Spotify's player in a page is for administrators only: the page holds the key to
+    the house's one Spotify account, and whoever has it can act as it
+    (hacs/default#14999)."""
+    if not who.admin:
+        raise Refused(
+            "Only an administrator can listen to Spotify on a device of their "
+            "own: the page is given the key to the house's Spotify account"
+        )
 
 
 class Phone:
@@ -150,9 +165,10 @@ class Phone:
                 entity, song["picture"] or picture, song["artist"], song["album"]
             )
         _LOGGER.info(
-            "%s: %d songs to play on their own device%s",
+            "%s: %d song%s to play on their own device%s",
             who,
             len(found),
+            "" if len(found) == 1 else "s",
             f", and {left} left out that a phone can't play" if left else "",
         )
         return {"songs": found, "left_out": left, "start": at}
@@ -303,17 +319,34 @@ class Phone:
 
     async def token(self, who: Who) -> dict[str, Any]:
         """Jukebox's sign-in to Spotify, renewed if it has run out, for Spotify's
-        player in the page. Administrators only: it is the house's one Spotify
-        account, and whoever holds this can act as it (hacs/default#14999)."""
-        if not who.admin:
-            raise Refused(
-                "Only an administrator can listen to Spotify on a device of their "
-                "own: the page is given the key to the house's Spotify account"
-            )
-        session = await find.signed_in(self.hass)
+        player in the page."""
+        _spotify_player(who)
+        session = await spotify.signed_in(self.hass)
         _LOGGER.info("%s: Spotify's player on their own device", who)
         token = session.token
         return {"token": token["access_token"], "expires": token["expires_at"]}
+
+    async def play(
+        self, who: Who, device: str, uri: str, start: float
+    ) -> dict[str, Any]:
+        """Spotify's player in the page (Spotify's `device`) told to play a song from
+        `start` seconds in. `played` is False when Spotify has forgotten the player,
+        which it does while the page sleeps: the page connects it again."""
+        _spotify_player(who)
+        try:
+            await spotify.asked(
+                self.hass,
+                "play",
+                f"{spotify.API}/me/player/play",
+                {"device_id": device},
+                "to play the song",
+                method="PUT",
+                body={"uris": [uri], "position_ms": round(start * 1000)},
+                gone="Spotify has forgotten this page's player",
+            )
+        except spotify.Gone:
+            return {"played": False}
+        return {"played": True}
 
 
 class Stream(HomeAssistantView):
@@ -365,7 +398,7 @@ def setup(hass: HomeAssistant, feed: Feed) -> Phone:
     """Once per Home Assistant run, with the page (page.setup)."""
     hass.data[PHONE] = phone = Phone(feed)
     hass.http.register_view(Stream(phone))
-    for command in (_ws_songs, _ws_address, _ws_token):
+    for command in (_ws_songs, _ws_address, _ws_token, _ws_play):
         websocket_api.async_register_command(hass, command)
     return phone
 
@@ -443,3 +476,23 @@ async def _ws_token(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     await _answer(hass, connection, msg, lambda phone, who: phone.token(who))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): PLAY,
+        vol.Required("device"): str,
+        vol.Required("uri"): str,
+        vol.Optional("start", default=0): vol.All(vol.Coerce(float), vol.Range(min=0)),
+    }
+)
+@websocket_api.async_response
+async def _ws_play(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    await _answer(
+        hass,
+        connection,
+        msg,
+        lambda phone, who: phone.play(who, msg["device"], msg["uri"], msg["start"]),
+    )

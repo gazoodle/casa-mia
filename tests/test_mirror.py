@@ -257,6 +257,23 @@ def test_a_published_manifest_names_its_own_repository():
     assert len(mirror.home_problems(wrong, WATCH)) == 2
 
 
+def test_a_published_component_has_no_url_in_its_translations(tmp_path):
+    # hassfest refuses one (Jukebox's mirror of 2026.11.16): caught here, in CI, and not
+    # first by the mirror's own workflow after the release.
+    for domain in mirror.PUBLISHED:
+        assert mirror.url_problems(mirror.ROOT / mirror.COMPONENTS / domain) == []
+
+    wrong = tmp_path / "translations" / "en.json"
+    wrong.parent.mkdir()
+    wrong.write_text(
+        json.dumps({"step": {"user": {"description": "See https://x.example"}}})
+    )
+    assert mirror.url_problems(tmp_path) == [
+        "en.json has a URL at step.user.description, which hassfest refuses: give it "
+        "as a description placeholder"
+    ]
+
+
 def test_a_retry_carries_on_and_a_published_version_is_never_changed():
     # new tree, the tag's tree, main's tree
     assert mirror.decide("a", "", "") == "commit"  # an empty mirror

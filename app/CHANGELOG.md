@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026.11.17-b2
+
+- **Jukebox: a Spotify device shows what Jukebox asks of Spotify.** On 2026-11-29
+  Spotify refused searches until the next morning for its quota, which it counts across
+  all of a developer account's Development Mode apps and doesn't publish. The device has
+  Requests today and Requests in the last 24 hours. As diagnostics it has the searches,
+  radio covers, things opened and songs played on phones since the record began, and
+  the requests held back while Spotify asked Jukebox to wait. Asked to wait is a problem
+  for as long as Spotify's wait lasts. Last refusal keeps how many requests had been
+  made in the 30 seconds, the hour and the 24 hours before each refusal, so the next one
+  shows what the quota allows. The record and the wait are kept across restarts: a
+  restart had forgotten the wait, and Jukebox asked Spotify again during it, which only
+  makes the wait longer. A refusal for the quota holds back only the kind of request
+  refused, since Spotify counts its quota by groups of requests: that evening it went
+  on playing songs on an iPad while it refused searches. A refusal with no reason, for
+  Spotify's limit over 30 seconds, holds back everything. A phone's Spotify player is
+  now told what to play by Jukebox, so that request is counted and waits as well.
+  Jukebox's entities other than the
+  announcement volumes are no longer taken out and made again at every start, so one
+  that is disabled stays disabled.
+- **Jukebox's sign-in dialog gives its redirect address as a placeholder.** Home
+  Assistant's own check of a component (hassfest) refuses an address written in a
+  translation, and Jukebox's own repository for 2026.11.16 failed it. The dialog says
+  the same as before. Publishing a component by itself now checks for this first, and
+  so do the tests.
+
 ## 2026.11.17-b1
 
 - **Camera compositor: a flush is no longer undone by a picture being drawn at that
