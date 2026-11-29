@@ -269,43 +269,6 @@ kept; the truncation callout; no folder, no press.
   Assistant has no permission on its media library, so its own Media browser still
   serves any signed-in user.
 
-## A guest's own recordings (owner, 2026-11-29; built in 2026.11.16-b6)
-
-A guest minding a pet reviews its clips, so a guest gets the recordings since they signed
-in, not those from before. Your household's logins and the wall tablets are unchanged:
-everything below runs only where `isGuest` holds. The card's limit only, as above.
-
-- **Since when:** this browser's sign-in, Home Assistant's own record of it: the current
-  session's `created_at` from `auth/refresh_tokens` (`clips.ts: SignedIn`), asked once per
-  page load. Nothing is stored. A second device counts from its own sign-in. Each scan
-  is a new session (the landing URL's `auth_callback` code is used before a stored
-  login), so a guest who comes back and scans starts again from then.
-- **At most the last 24 hours** (owner: "that'd fix 99% of issues"): the start is the
-  later of the sign-in and 24 hours ago (`guestSince`; `clips.py: GUEST_WINDOW` is the
-  same). A code is often left open all the time, so without it a phone kept signed in
-  after a stay, or opened from Safari's history without a scan, would see everything
-  since its first sign-in.
-- **Only while their code is open** (`codeOpen`: an Access switch of theirs on, to the
-  second of a timed opening).
-- **The list stops at that day**, and on it keeps only the clips that started since.
-  Protect's titles are never read, so each clip of that day is resolved, newest first,
-  until one started earlier (`startedSince`): the start is in the address Home Assistant's
-  Protect integration resolves to, `/api/unifiprotect/video/<console>/<camera>/<start>/
-  <end>` (checked on core's dev and master, 2026-11-29). An address without it fails that
-  day with the reason, rather than show what came before. The list's end says "Your
-  recordings start when you signed in, …" or "Your recordings go back 24 hours, to …".
-- **The grey chip** only shows a detection from that time.
-- **A smaller copy** (`clip_copy`) is refused a guest for a clip that started before that
-  time, or while no code of theirs is open.
-- **Ceiling:** the dialog doesn't follow the code closing while it is open; the next
-  opening does.
-
-**Tests:** `startOf` on the encoded and plain addresses and the event-id form; the first
-day's cut, a resolve per clip and one more, and only the kept clips signed; `SignedIn` once,
-not keeping a failure, refusing a list without the current session; `guestSince`;
-`codeOpen`; in Home Assistant, `clip_copy` for a guest's clip after their sign-in, before
-it, of the last day for a sign-in two days ago, older than that, and with their code
-closed.
 - **A chip says there is something to watch.** While no detection is current, a muted
   chip at rest shows the latest detection (motion left out) and when, in Home
   Assistant's time zone (`clips.ts: whenSaid`), or "Recordings" with none known. From
@@ -345,6 +308,86 @@ closed.
   in a row; then **Look further back**. A failed day stops it, with **Try again**. A run
   of empty days is one line.
 
+## A guest's own recordings (owner, 2026-11-29; built in 2026.11.16-b6)
+
+A guest minding a pet reviews its clips, so a guest gets the recordings since they signed
+in, not those from before. Your household's logins and the wall tablets are unchanged:
+everything below runs only where `isGuest` holds. The card's limit only, as above.
+
+- **Since when:** this browser's sign-in, Home Assistant's own record of it: the current
+  session's `created_at` from `auth/refresh_tokens` (`clips.ts: SignedIn`), asked once per
+  page load. Nothing is stored. A second device counts from its own sign-in. Each scan
+  is a new session (the landing URL's `auth_callback` code is used before a stored
+  login), so a guest who comes back and scans starts again from then.
+- **At most the last 24 hours** (owner: "that'd fix 99% of issues"): the start is the
+  later of the sign-in and 24 hours ago (`guestSince`; `clips.py: GUEST_WINDOW` is the
+  same). A code is often left open all the time, so without it a phone kept signed in
+  after a stay, or opened from Safari's history without a scan, would see everything
+  since its first sign-in.
+- **Only while their code is open** (`codeOpen`: an Access switch of theirs on, to the
+  second of a timed opening).
+- **The list stops at that day**, and on it keeps only the clips that started since.
+  Protect's titles are never read, so each clip of that day is resolved, newest first,
+  until one started earlier (`startedSince`): the start is in the address Home Assistant's
+  Protect integration resolves to, `/api/unifiprotect/video/<console>/<camera>/<start>/
+  <end>` (checked on core's dev and master, 2026-11-29). An address without it fails that
+  day with the reason, rather than show what came before. The list's end says "Your
+  recordings start when you signed in, …" or "Your recordings go back 24 hours, to …".
+- **The grey chip** only shows a detection from that time.
+- **A smaller copy** (`clip_copy`) is refused a guest for a clip that started before that
+  time, or while no code of theirs is open.
+- **Ceiling:** the dialog doesn't follow the code closing while it is open; the next
+  opening does.
+
+**Tests:** `startOf` on the encoded and plain addresses and the event-id form; the first
+day's cut, a resolve per clip and one more, and only the kept clips signed; `SignedIn` once,
+not keeping a failure, refusing a list without the current session; `guestSince`;
+`codeOpen`; in Home Assistant, `clip_copy` for a guest's clip after their sign-in, before
+it, of the last day for a sign-in two days ago, older than that, and with their code
+closed.
+
+## Around then: incidents across the cameras (owner, 2026-11-29)
+
+A detection's linked recordings on the other cameras at about the same time (a car at the
+gate, then a ring at the door), reviewed as one. It was the Incidents item in the backlog.
+
+- **A time for each event, from a log of our own** (`casa_mia_commander/incidents.py`).
+  Protect's titles are never read and the recorder keeps no event id, so Home
+  Assistant's history can't lead to a clip. Reaching into Protect's integration for its
+  event objects was turned down by the owner. So the integration notes each fire of a
+  UniFi Protect event entity as Home Assistant pushes it (a state-changed listener
+  filtered to `event.` entities, then the registry's platform): its time, entity, event
+  id and kind (a `detected` takes its entity's key, as the chips do). Each event id is
+  noted once, since Protect reports a vehicle on two entities and Home Assistant restores
+  the last fire as it starts. Plain motion is left out. A week is kept in HA's storage,
+  older ones dropped at each write; at a few hundred events a day that is a few hundred
+  kilobytes. It covers only events since it started, and while Home Assistant runs. The
+  time is when the entity fired, which Protect does when it first hears of a kind: at
+  the event's start, at an update or at its end.
+- **The threshold:** the events chained to the clip's, each fired within 60 s of the one
+  before, and none more than 10 minutes from the clip's own (`GAP_MS`, `SPAN_MS`), on
+  every camera with recordings.
+- **The card** asks `casa_mia_commander/incident` with the chosen clip's event id (from
+  its media-source id) and makes each event's clip `<console>:event:<event id>`, the
+  console from its camera's folder (`clips.ts: around`). No clip is browsed: a chip says
+  the camera (its device's name), the kind and the time to the second.
+- **Review:** a line under the preview, kept from the moment the dialog opens so it never
+  grows (in landscape its height adds 38 px), its chips scrolling across: **Play all**
+  first, then the incident's chips in time order, the chosen clip's lit. A press on a chip
+  plays it and keeps the line; a clip chosen from the list asks again. Play all plays them
+  one after another (the video's `ended`); any press stops it. Otherwise the line says
+  why: plain motion, not noted (and from when events are noted), or the failure.
+- **Not for guests:** the command refuses a guest-login user and the card asks nothing,
+  as it covers every camera.
+- **Not built:** side by side, keeping an incident (marked as reviewed, saved, shared),
+  and events from before the log (BACKLOG.md).
+
+**Tests:** in Home Assistant, what is noted (a key's kind, motion, another integration,
+no time, the same event again), the chain and its span with a lull, the week kept across
+a restart and dropped at a write, the command for a household user, a guest and with the
+commanders off; in the card, `eventOf`, and `around`'s clips by console and device name,
+leaving out a camera with no recordings, in Home Assistant's time zone.
+
 ## What the owner checks on the box
 
 - Step 2: the card's name sits exactly over the picture's; a chip appears on a person
@@ -352,6 +395,9 @@ closed.
 - Step 3: the list for a busy and a quiet camera; a clip plays on a Mac in Chrome, on a
   wall tablet, in Safari and in the iOS app (the fallback is for the last two); the
   dialog on a phone.
+- Around then: after the update, a car or person and then a ring (or two cameras seeing
+  one person) show as one line of chips; Play all plays them in order on a wall tablet;
+  a clip from before the update says from when events are noted.
 
 ## Open, for the owner
 

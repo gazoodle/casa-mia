@@ -167,6 +167,12 @@ labels did: `compositor_enabled` is **Camera Commander**, `camera_dashboard_enab
   Linux PyAV wheel's x264 and the Supervisor proxy passing
   `/core/api/unifiprotect/video/…` are proven. How long a 4K clip takes on the N150 is
   not recorded yet (each copy logs it).
+  b6: a guest's own recordings (since sign-in, at most 24 h, while a code is open).
+  b8: **Around then** (owner chose Casa Mia's own log over Protect's internals,
+  2026-11-29): `casa_mia_commander/incidents.py` notes each Protect event entity fire
+  (`.storage/casa_mia_commander_incidents`, a week; ws `casa_mia_commander/incident`,
+  not for guests), and `clips.ts` `around` plus the dialog's line. Not yet seen on the
+  box; spec section "Around then" in commander-detections.md.
 - **A closer look at the full screen** (b29, `docs/design/commander-zoom.md`):
   `commander/closer.ts` (`Closer`, on the card) enlarges the `.closer` element inside
   `_full`'s `.seen`, writing its transform directly; the card redraws only when the chip's

@@ -3,6 +3,7 @@ its own (phone.py), and Jukebox's sign-in to Spotify. The speakers are the page
 tests' stand-ins; nothing here plays a sound, which is the page's own work."""
 
 from custom_components.casa_mia_jukebox.const import CONF_HOSTS, DOMAIN
+from custom_components.casa_mia_jukebox.find import API
 from custom_components.casa_mia_jukebox.page import HOUSE
 from custom_components.casa_mia_jukebox.phone import (
     ADDRESS,
@@ -16,7 +17,6 @@ from homeassistant.components.application_credentials import (
     async_import_client_credential,
 )
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import SupportsResponse
 from homeassistant.setup import async_setup_component
 from test_jukebox_page import (  # noqa: F401  (sent is a fixture)
     BROWSE,
@@ -24,7 +24,6 @@ from test_jukebox_page import (  # noqa: F401  (sent is a fixture)
     ask,
     sent,
     signed_in,
-    spotify_set_up,
 )
 
 from test_jukebox import KITCHEN
@@ -110,7 +109,6 @@ async def test_a_favourite_station_and_things_found_become_songs_for_a_phone(
     hass_ws_client,
     sent,  # noqa: F811
     aioclient_mock,
-    monkeypatch,
 ):
     station = (
         '<item id="FV:2/6"><res>x-sonosapi-stream:s1234?sid=254</res>'
@@ -132,35 +130,39 @@ async def test_a_favourite_station_and_things_found_become_songs_for_a_phone(
         "x-file-cifs://nas.example/music/a.mp3", "track", name="Paper Lanterns"
     )
     assert library["result"]["songs"][0]["title"] == "Paper Lanterns"
-    one = await songs(
-        "spotify://0123abc/spotify:track:4uLU", "spotify://track", name="A", by="B"
-    )
+    one = await songs("spotify:track:4uLU", "track", name="A", by="B")
     [spotify] = one["result"]["songs"]
     assert (spotify["uri"], spotify["artist"]) == ("spotify:track:4uLU", "B")
 
-    # An album of Spotify's is opened by Home Assistant's own browsing.
-    asked = []
-
-    async def browse(call):
-        asked.append(dict(call.data))
-        tracks = [
-            {"title": "One", "media_content_id": "spotify://0123abc/spotify:track:1"},
-            {"title": "Two", "media_content_id": "spotify://0123abc/spotify:track:2"},
-        ]
-        return {KITCHEN: {"title": "Slow Sunday", "children": tracks}}
-
-    hass.services.async_register(
-        "media_player", "browse_media", browse, supports_response=SupportsResponse.ONLY
+    # An album of Spotify's is opened with Jukebox's own sign-in, however it was found:
+    # Home Assistant's Spotify integration's address for one too.
+    await signed_in(hass)
+    by = [{"name": "The Marigolds"}]
+    aioclient_mock.get(
+        f"{API}/albums/9",
+        json={
+            "name": "Slow Sunday",
+            "images": [{"url": "https://i.scdn.co/image/slow"}],
+            "tracks": {
+                "items": [
+                    {"name": "One", "uri": "spotify:track:1", "artists": by},
+                    {"name": "Two", "uri": "spotify:track:2", "artists": by},
+                ],
+                "next": None,
+            },
+        },
     )
-    album = await songs("spotify://0123abc/spotify:album:9", "spotify://album")
-    assert "isn't set up" in album["error"]["message"]
-    spotify_set_up(hass, monkeypatch)
-    album = await songs("spotify://0123abc/spotify:album:9", "spotify://album")
-    assert [(s["title"], s["uri"], s["album"]) for s in album["result"]["songs"]] == [
-        ("One", "spotify:track:1", "Slow Sunday"),
-        ("Two", "spotify:track:2", "Slow Sunday"),
-    ]
-    assert asked[0]["media_content_id"] == "spotify://0123abc/spotify:album:9"
+    for address in ("spotify:album:9", "spotify://0123abc/spotify:album:9"):
+        album = (await songs(address, "album"))["result"]["songs"]
+        assert [(s["title"], s["uri"], s["artist"], s["album"]) for s in album] == [
+            ("One", "spotify:track:1", "The Marigolds", "Slow Sunday"),
+            ("Two", "spotify:track:2", "The Marigolds", "Slow Sunday"),
+        ]
+        assert album[0]["picture"].startswith(f"/api/{DOMAIN}/art/")
+
+    # An artist holds albums, not songs.
+    artist = await songs("spotify:artist:5", "artist", name="The Marigolds")
+    assert "holds no songs itself" in artist["error"]["message"]
 
     other = await songs("x-sonos-http:song%3a123.mp4", "track")
     assert "only Spotify" in other["error"]["message"]

@@ -3,11 +3,12 @@
 // (docs/design/commander-detections.md, step 3). Only Home Assistant's public websocket
 // commands: media_source/browse_media, media_source/resolve_media and auth/sign_path;
 // and Casa Mia's casa_mia_commander/clip_copy, for a clip made smaller for a screen that
-// couldn't decode it (`smaller`). Nothing fetches on a timer (RULE FOUR): the cameras' folders are looked up once per page
+// couldn't decode it (`smaller`), and casa_mia_commander/incident, for the recordings on
+// every camera around a clip's time (`around`). Nothing fetches on a timer (RULE FOUR): the cameras' folders are looked up once per page
 // load, and the rest when the dialog is opened or the end of its list comes into view
 // (owner, 2026-11-27), stopping by itself after EMPTY_STOP empty days in a row.
 import type { Hass } from "../ha.ts";
-import { KINDS } from "./detect.ts";
+import { KINDS, kindOf } from "./detect.ts";
 
 export const ROOT = "media-source://unifiprotect";
 
@@ -18,8 +19,9 @@ const SIGNED_S = 24 * 3600;
 /** One entry in Home Assistant's media browser. */
 export type Media = { title: string; media_content_id: string; thumbnail?: string | null; children?: Media[] };
 
-/** What went wrong, as Home Assistant (or the browser) said it. */
-export const reason = (err: unknown): string => (err as { message?: string })?.message ?? String(err);
+/** What went wrong, as Home Assistant (or the browser) said it, without a full stop of its
+ * own ("Unknown command."), as the dialog puts it in a sentence of its own. */
+export const reason = (err: unknown): string => ((err as { message?: string })?.message ?? String(err)).replace(/\.$/, "");
 
 const browse = (hass: Hass, id: string): Promise<Media> => hass.callWS({ type: "media_source/browse_media", media_content_id: id });
 const deviceOf = (hass: Hass, entity: string): string => hass.entities?.[entity]?.device_id ?? "";
@@ -240,6 +242,39 @@ export async function startedSince(hass: Hass, clips: Clip[], since: number): Pr
   let kept = 0;
   while (kept < clips.length && startOf(await resolve(hass, clips[kept].id)) >= since) kept++;
   return clips.slice(0, kept);
+}
+
+/** An event the integration noted (casa_mia_commander/incidents.py): when its entity fired
+ * (ms), which entity, Protect's event id and its kind. */
+export type Noted = { at: number; entity: string; event_id: string; kind: string };
+
+/** The Protect event a clip is (…<console>:event:<id>), "" for none. */
+export const eventOf = (clip: string): string => clip.match(/:event:([^:/]+)$/)?.[1] ?? "";
+
+/** An incident: its clips, oldest first, the one asked about among them, from every
+ * camera with recordings; and since when events are noted (ms; null for none yet). */
+export type Incident = { clips: Clip[]; since: number | null };
+
+/** The incident a clip is in (owner, 2026-11-29): the events on every camera chained to its
+ * own, as the integration noted them, each made a clip from its camera's folder
+ * (<console>:browse:<camera>), which names its console. A camera with no folder is left
+ * out. A clip says its camera and kind, and the time to the second, as an incident's are
+ * minutes apart; it has no picture, as only Protect's own list has their addresses. */
+export async function around(hass: Hass, clip: string, folders: Folders = FOLDERS): Promise<Incident> {
+  const got: { events: Noted[]; since: number | null } = await hass.callWS({ type: "casa_mia_commander/incident", event_id: eventOf(clip) });
+  const known = await folders.all(hass);
+  const time = new Intl.DateTimeFormat(undefined, { timeZone: hass.config?.time_zone, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+  const clips: Clip[] = [];
+  for (const e of got.events) {
+    const device = deviceOf(hass, e.entity);
+    const nvr = known.get(device)?.slice(ROOT.length + 1).split(":")[0];
+    if (!nvr) continue;
+    const d = hass.devices?.[device];
+    const kind = kindOf(e.kind);
+    clips.push({ id: `${ROOT}/${nvr}:event:${e.event_id}`, thumb: "", what: `${d?.name_by_user || d?.name || e.entity}: ${kind.label}`, when: time.format(e.at), icon: kind.icon });
+  }
+  return { clips, since: got.since };
 }
 
 /** When this browser signed in, ms: Home Assistant's own record of it, the start of its

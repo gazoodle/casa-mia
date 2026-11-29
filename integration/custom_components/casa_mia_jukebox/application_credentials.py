@@ -1,6 +1,5 @@
 """Where Jukebox signs in to Spotify (config_flow.py), for Home Assistant's own store
-of application credentials: the same Spotify developer app as Home Assistant's Spotify
-integration uses, entered once more for Jukebox."""
+of application credentials: a Spotify developer app's client ID and secret."""
 
 from homeassistant.components.application_credentials import AuthorizationServer
 from homeassistant.core import HomeAssistant

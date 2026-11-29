@@ -440,6 +440,20 @@ recorded is said in one line. After 7 such days in a row it stops, and **Look fu
 back** goes on. **Close**, a press outside the dialog, or Escape closes it and stops the
 clip.
 
+The line under the chosen recording, **Around then**, shows what the other cameras
+recorded at about the same time, so that a car at the gate followed by a ring at the door
+can be watched as one incident. It has a chip for each recording, on any camera with
+recordings, in time order, saying the camera, what it was and the time to the second.
+The chosen recording's chip is lit. A recording is included when it started within a
+minute of the one before it, and no more than 10 minutes either side of the chosen one.
+Press a chip to play that recording, or **Play all** to play them all one after another
+from the first. Plain motion isn't included, and a Motion recording has no Around then
+line. Casa Mia notes each detection, ring and sound as Home Assistant's UniFi Protect
+integration reports it, and keeps a week of them in Home Assistant's storage. A
+recording from before the update that added this, from while Home Assistant was off,
+or older than a week says it wasn't noted, and from when events are noted. Guests
+don't get this line, as it covers every camera.
+
 A device that can't play a recording is given a smaller copy. Home Assistant's UniFi
 Protect integration gives each recording at the camera's full size, usually in H.265,
 and some devices can't decode that (the wall tablets among them: Chrome calls it

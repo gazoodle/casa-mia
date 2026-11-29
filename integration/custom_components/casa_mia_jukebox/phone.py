@@ -8,7 +8,7 @@ do by itself is asked for here:
 - `address`: where the page fetches one of them from, asked as each song starts, since
   a link to a file runs out and a station's address is looked up;
 - `token`: Jukebox's own sign-in to Spotify (config_flow.py), for Spotify's player in
-  the page. Home Assistant's Spotify integration is a remote control and may not play.
+  the page.
 
 A library song is a link to the file among Home Assistant's media, signed for this
 login. A station is its own web address; a page reached over https can't play one that
@@ -174,7 +174,7 @@ class Phone:
             what, uri = streamed
             if what == "track":
                 return [_one(title, by, uri, "spotify")], 0, 0
-            return await self._spotify(entity, what, uri, title), 0, 0
+            return await self._spotify(what, uri, title), 0, 0
         if thing.startswith(playable.FILE):
             return [_one(title, by, thing, "library")], 0, 0
 
@@ -188,43 +188,30 @@ class Phone:
             "library and radio stations can"
         )
 
-    async def _spotify(
-        self, entity: str, what: str, uri: str, title: str
-    ) -> list[dict[str, Any]]:
-        """The songs of an album or a playlist of Spotify's, as Home Assistant's own
-        browsing lists them: their titles and pictures. Spotify's player says the rest
-        of each as it plays."""
-        entries = self.hass.config_entries.async_loaded_entries(find.SPOTIFY)
-        if not entries:
-            raise Refused(
-                "Home Assistant's Spotify integration isn't set up, so what is in "
-                f"“{title}” can't be listed"
-            )
-        node = await find.ask(
-            self.hass,
-            entity,
-            "browse_media",
-            media_content_type=f"{find.SPOTIFY}://{what}",
-            media_content_id=f"{find.SPOTIFY}://{entries[0].entry_id}/{uri}",
-        )
-        album = node.get("title") or title if what == "album" else ""
-        songs = [
-            _one(
-                child.get("title") or "",
-                "",
-                song[1],
-                "spotify",
-                album=album,
-                picture=child.get("thumbnail") or node.get("thumbnail"),
-            )
-            for child in node.get("children") or []
-            if (song := playable.spotify(child.get("media_content_id") or ""))
-            and song[0] == "track"
-        ]
-        if not songs:
+    async def _spotify(self, what: str, uri: str, title: str) -> list[dict[str, Any]]:
+        """The songs of an album or a playlist of Spotify's, as Jukebox's own sign-in
+        lists them (find.opened): their titles, artists and pictures. Spotify's player
+        says the rest of each as it plays."""
+        if what == "artist":
             raise Refused(
                 f"“{title}” holds no songs itself: open it and choose an album or a song"
             )
+        found = await find.opened(self.hass, what, uri)
+
+        album = found["title"] if what == "album" else ""
+        songs = [
+            _one(
+                item["title"],
+                item["by"],
+                item["media_content_id"],
+                "spotify",
+                album=album,
+                picture=item["picture"],
+            )
+            for item in found["items"]
+        ]
+        if not songs:
+            raise Refused(f"There are no songs in “{title}”")
         return songs
 
     async def address(self, who: Who, uri: str, secure: bool) -> dict[str, str]:

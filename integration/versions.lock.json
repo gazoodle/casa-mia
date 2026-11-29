@@ -4,12 +4,12 @@
     "version": "2026.11.16-b4"
   },
   "casa_mia": {
-    "digest": "2410765f79bd0cb41663e3b38adb7c4843793a8a2b0f9c8e7fc5f1ff63146265",
-    "version": "2026.11.16-b6"
+    "digest": "4c024c3e7ffcf0f16e347babf83b0e0b70becb5aec1620cd780f5793864a5c5e",
+    "version": "2026.11.16-b8"
   },
   "casa_mia_commander": {
-    "digest": "4f7a3afcdd941c2e236a8dff615f24f85d4443777b6a6fa45f1227bf088599cc",
-    "version": "2026.11.16-b6"
+    "digest": "ea5729b9a698afe51f2422ab59da1c3e7aa95d03263db089e03fa0c9ee7a7db8",
+    "version": "2026.11.16-b8"
   },
   "casa_mia_dash_bored": {
     "digest": "0a7c4d46348b3c836ce3a575b9b6bb2d16611c48158de38ec074122ee4647e4c",
@@ -24,8 +24,8 @@
     "version": "2026.11.14"
   },
   "casa_mia_jukebox": {
-    "digest": "4c1c66b758bec4e09a047d3af22d4b4642b6cc138c7c0849097c8ecc461da233",
-    "version": "2026.11.16-b7"
+    "digest": "9ebad2e1bc7b443853d5df9d4049a2ae34961c8d3829e4755713b2404d741bc5",
+    "version": "2026.11.16-b8"
   },
   "casa_mia_love_or_loathe": {
     "digest": "bb1314bb19910dfacb3e63b0ddf6f45e0476805a8dbadf23548315b6ef351fe7",

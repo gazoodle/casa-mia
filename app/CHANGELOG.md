@@ -1,5 +1,35 @@
 # Changelog
 
+## 2026.11.16-b8
+
+- **Camera Commander card: Around then.** The clips dialog has a line under the chosen
+  recording with the recordings from every camera around the same time, oldest first,
+  such as the front door's person and then the drive's vehicle a few seconds later.
+  Press one to play it, or Play all to play them one after another. A recording counts
+  as around then when it started within a minute of the one before it, up to 10 minutes
+  either side. The Camera Commander integration keeps its own log of when UniFi
+  Protect's event entities fire (the camera, the kind and Protect's event id), a week of
+  them, in Home Assistant's storage (`casa_mia_commander_incidents`). It only knows
+  events from this update on, so an older recording says it wasn't noted. Plain motion
+  isn't logged, and guests don't get the line, as it covers every camera.
+
+- **Camera Commander card: an error from Home Assistant no longer ends in two full
+  stops**, as "Unknown command.." did.
+
+- **Jukebox no longer needs Home Assistant's Spotify integration.** Spotify is searched,
+  and an album, a playlist or an artist it finds is opened, with Jukebox's own sign-in,
+  and the speakers play it through the Spotify account added to Sonos. If you installed
+  the Spotify integration only for Jukebox, you can remove it: it asks Spotify what is
+  playing every 30 seconds, and those requests count against the same limit as
+  Jukebox's. An artist opens to show its first 50 albums and singles, but can't be
+  played itself. Spotify lists the songs only of the account's own playlists and those
+  it collaborates on, so anyone else's playlist can be played but not opened.
+
+- **Jukebox: a wait Spotify asks for says Spotify's reason.** Spotify now counts the
+  requests of all of one developer's apps together, and gives a reason with a refusal,
+  such as QUOTA_EXCEEDED. A search shows it in brackets after the time to wait until,
+  and the log has it.
+
 ## 2026.11.16-b7
 
 - **Jukebox waits when Spotify asks it to, and says until when.** When Spotify refuses a

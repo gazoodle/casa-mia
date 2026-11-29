@@ -17,7 +17,7 @@
       "single_instance_allowed": "Jukebox is already set up.",
       "reconfigure_successful": "Jukebox is signed in to Spotify. The people who may run a party can now listen to Spotify on their own phone.",
       "reauth_successful": "Jukebox is signed in to Spotify again.",
-      "missing_credentials": "Jukebox needs application credentials to sign in to Spotify. Add them under Settings, Devices & services, Application credentials, for Jukebox: the client ID and secret of the Spotify developer app that Home Assistant's Spotify integration uses.",
+      "missing_credentials": "Jukebox needs application credentials to sign in to Spotify. Add them under Settings, Devices & services, Application credentials, for Jukebox: the client ID and secret of your Spotify developer app.",
       "missing_configuration": "Jukebox has no application credentials to sign in to Spotify with.",
       "authorize_url_timeout": "Spotify took too long to give the address to sign in at.",
       "no_url_available": "Home Assistant has no address that Spotify can send the sign-in back to. Set its address under Settings, System, Network.",
@@ -29,7 +29,7 @@
     }
   },
   "application_credentials": {
-    "description": "Jukebox signs in to Spotify itself, so that Spotify can be played on a phone. Enter the client ID and client secret of the Spotify developer app that Home Assistant's Spotify integration uses. That app needs the Web Playback SDK ticked among its APIs."
+    "description": "Jukebox signs in to Spotify itself, to search it, open what it finds and play it on a phone. Enter the client ID and client secret of your Spotify developer app, made on Spotify's developer dashboard. That app needs the Web API and the Web Playback SDK ticked among its APIs, and https://my.home-assistant.io/redirect/oauth among its redirect URIs."
   },
   "options": {
     "step": {

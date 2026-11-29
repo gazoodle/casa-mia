@@ -1,13 +1,14 @@
 """Finding music to play: searching the Sonos music library and Spotify together, and
 browsing what a speaker can play.
 
-The library is searched through Home Assistant's Sonos integration. Spotify is searched
-with Jukebox's own sign-in (config_flow.py), on Spotify's public Web API: Home
-Assistant's Spotify integration has no search that keeps each song's album, and its
-client is that integration's own (hacs/default#14999). Sonos's browsing already
-includes Spotify's once that integration is set up, and Sonos plays what either finds,
-honouring where in the queue it should go. A Spotify result is given the address
-Spotify's own browsing gives, so it is browsed and played the same way.
+The library is searched and browsed through Home Assistant's Sonos integration. Spotify
+is searched, and an album, a playlist or an artist of its opened (`opened`), with
+Jukebox's own sign-in (config_flow.py), on Spotify's public Web API. A thing of
+Spotify's is given Spotify's own name for it (`spotify:album:…`), which Sonos plays as a
+share link through the Spotify account linked to it, honouring where in the queue it
+should go. Home Assistant's Spotify integration isn't needed (owner, 2026-11-29: it was
+installed for Jukebox alone, and its requests, among them a poll every 30 seconds, count
+against the same quota of Spotify's as Jukebox's own).
 
 One source failing never hides the other: each comes back with its results, or the
 reason there are none.
@@ -31,13 +32,13 @@ from homeassistant.helpers import config_entry_oauth2_flow
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import cover
+from . import cover, playable
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 PLAYER = "media_player"
-SPOTIFY = "spotify"
-SEARCH = "https://api.spotify.com/v1/search"
+API = "https://api.spotify.com/v1"
+SEARCH = f"{API}/search"
 # How long Spotify has to answer a search.
 WAIT = aiohttp.ClientTimeout(total=10)
 SIGN_IN = (
@@ -54,10 +55,15 @@ LIBRARY = (("track", "Songs"), ("album", "Albums"), ("artist", "Artists"))
 # (owner's box, 2026-11-23: "limit must be between 1 and 10").
 EACH = 20
 SPOTIFY_EACH = 10
-# When Spotify said Jukebox may ask it something again, after refusing a request for too
-# many in a short time (429): hass.data. Spotify counts every request made with
-# Jukebox's sign-in, searches, covers and the browsers' players alike, and asking during
-# the wait only keeps it waiting (owner's box, 2026-11-29: refused for minutes on end).
+# How many of an artist's albums and singles are shown when it is opened. Spotify sends
+# 10 at a time, each page a request of its own.
+# ponytail: the first 50; ask for the rest when one opened is seen to be cut short.
+ARTIST_ALBUMS = 50
+# When Spotify said Jukebox may ask it something again after refusing a request for too
+# many (429), and the reason it gave: hass.data. Since 2026-07 Spotify counts every
+# request made with any of a developer's apps together, searches, covers and the
+# browsers' players alike, and asking during the wait only keeps it waiting (owner's
+# box, 2026-11-29: refused for minutes on end).
 _UNTIL = f"{DOMAIN}_spotify_until"
 # How long to wait when Spotify doesn't say: its limit counts a rolling 30 seconds.
 _WINDOW = 30
@@ -69,38 +75,50 @@ class Waiting(HomeAssistantError):
 
 def waiting(hass: HomeAssistant) -> str | None:
     """Why Spotify can't be asked now, while it has asked Jukebox to wait; else None."""
-    until: datetime | None = hass.data.get(_UNTIL)
+    until: datetime | None
+    until, reason = hass.data.get(_UNTIL, (None, ""))
     if until is None or dt_util.utcnow() >= until:
         return None
     local = dt_util.as_local(until)
     day = "" if local.date() == dt_util.now().date() else f" on {local.day} {local:%b}"
     return (
-        f"Spotify has asked Jukebox to wait until {local:%H:%M}{day}, as it had too "
-        "many requests from Jukebox in a short time"
+        f"Spotify has asked Jukebox to wait until {local:%H:%M}{day}, as it has had "
+        f"too many requests{f' ({reason})' if reason else ''}"
     )
 
 
-def _wait(hass: HomeAssistant, said: str | None) -> None:
-    """Keep Spotify's wait (`Retry-After`, in seconds), and say it once."""
+def _wait(hass: HomeAssistant, said: str | None, text: str) -> None:
+    """Keep Spotify's wait (`Retry-After`, in seconds) and its reason, such as
+    QUOTA_EXCEEDED (from 2026-07), and say it once."""
     seconds = int(said) if said and said.isdigit() else _WINDOW
     until = dt_util.utcnow() + timedelta(seconds=seconds)
-    if until > hass.data.get(_UNTIL, until - timedelta(seconds=1)):
-        hass.data[_UNTIL] = until
+    reason = _error(text).get("reason")
+    reason = reason if isinstance(reason, str) else ""
+    if until > hass.data.get(_UNTIL, (until - timedelta(seconds=1), ""))[0]:
+        hass.data[_UNTIL] = until, reason
         _LOGGER.warning(
-            "Spotify refused a request for too many in a short time, and asked for "
-            "%d s (Retry-After: %s): nothing is asked of Spotify until %s",
+            "Spotify refused a request for too many (%s), and asked for %d s "
+            "(Retry-After: %s): nothing is asked of Spotify until %s",
+            reason or "no reason given",
             seconds,
             said,
             dt_util.as_local(until).isoformat(timespec="seconds"),
         )
 
 
-def _reason(text: str) -> str:
-    """Spotify's own words for a refusal, from the JSON it answers with."""
+def _error(text: str) -> dict[str, Any]:
+    """Spotify's own account of a refusal, from the JSON it answers with: `message`,
+    and for a 429 `reason`."""
     try:
-        said = json.loads(text)["error"]["message"]
+        error = json.loads(text)["error"]
     except (ValueError, KeyError, TypeError):
-        return ""
+        return {}
+    return error if isinstance(error, dict) else {}
+
+
+def _reason(text: str) -> str:
+    """Spotify's own words for a refusal."""
+    said = _error(text).get("message")
     return f": {said}" if isinstance(said, str) and said else ""
 
 
@@ -140,7 +158,11 @@ async def browse(
     hass: HomeAssistant, entity: str, kind: str | None, id: str | None
 ) -> dict[str, Any]:
     """One place in what a speaker can play, and what is in it. With no place, the
-    top: the music library and, when it is set up, Spotify."""
+    top: the music library, and Spotify's own browsing when Home Assistant's Spotify
+    integration is set up. A thing of Spotify's, however it was found, is opened with
+    Jukebox's own sign-in."""
+    if id and (spotify := playable.spotify(id)):
+        return await opened(hass, *spotify)
     where = {"media_content_type": kind, "media_content_id": id or ""} if kind else {}
     node = await ask(hass, entity, "browse_media", **where)
     children = [
@@ -214,32 +236,37 @@ async def signed_in(hass: HomeAssistant) -> config_entry_oauth2_flow.OAuth2Sessi
     return session
 
 
-async def _seek(hass: HomeAssistant, query: str, kinds: list[str]) -> Any:
-    """What Spotify's own search finds, asked with Jukebox's sign-in. Spotify's
-    answer, not a library's reading of it: a song's album is what has its cover, and
-    Home Assistant's Spotify integration drops it (owner's box, 2026-11-25). Not asked
-    at all while Spotify has asked Jukebox to wait (`waiting`)."""
+async def _asked(
+    hass: HomeAssistant,
+    url: str,
+    params: dict[str, Any] | None = None,
+    what: str = "the search",
+    forbidden: str = "",
+) -> Any:
+    """Spotify's answer to one request made with Jukebox's sign-in, read by name
+    (`found.tracks.items[0].album.images`). `what` names it in a refusal, and
+    `forbidden` is said for a 403 in place of Spotify's own words. Not asked at all
+    while Spotify has asked Jukebox to wait (`waiting`)."""
     if why := waiting(hass):
         raise Waiting(why)
     session = await signed_in(hass)
-    asked = {"q": query, "limit": SPOTIFY_EACH, "type": ",".join(kinds)}
 
     try:
         async with await session.async_request(
-            "GET", SEARCH, params=asked, timeout=WAIT
+            "GET", url, params=params, timeout=WAIT
         ) as answer:
+            text = await answer.text()
             if answer.status == 429:
-                _wait(hass, answer.headers.get("Retry-After"))
+                _wait(hass, answer.headers.get("Retry-After"), text)
                 raise Waiting(waiting(hass) or "Spotify asked Jukebox to wait")
+            if answer.status == 403 and forbidden:
+                raise HomeAssistantError(forbidden)
             if answer.status != 200:
                 raise HomeAssistantError(
-                    f"Spotify refused the search ({answer.status}"
-                    f"{_reason(await answer.text())})"
+                    f"Spotify refused {what} ({answer.status}{_reason(text)})"
                 )
-            # Read by name: `found.tracks.items[0].album.images`.
             return json.loads(
-                await answer.text(),
-                object_hook=lambda fields: SimpleNamespace(**fields),
+                text, object_hook=lambda fields: SimpleNamespace(**fields)
             )
     except (aiohttp.ClientError, TimeoutError, ValueError) as err:
         # No network, or an answer that isn't Spotify's JSON: this source's reason,
@@ -247,6 +274,79 @@ async def _seek(hass: HomeAssistant, query: str, kinds: list[str]) -> Any:
         raise HomeAssistantError(
             f"Spotify didn't answer: {err or type(err).__name__}"
         ) from err
+
+
+async def _seek(hass: HomeAssistant, query: str, kinds: list[str]) -> Any:
+    """What Spotify's own search finds. Spotify's answer, not a library's reading of
+    it: a song's album is what has its cover, and Home Assistant's Spotify integration
+    drops it (owner's box, 2026-11-25)."""
+    asked = {"q": query, "limit": SPOTIFY_EACH, "type": ",".join(kinds)}
+    return await _asked(hass, SEARCH, asked)
+
+
+async def _all(hass: HomeAssistant, page: Any, what: str, most: int = 0) -> list[Any]:
+    """Every entry of one of Spotify's pages of things, or the first `most`, the next
+    page asked for in turn. Spotify leaves a gap for a thing it has withdrawn."""
+    found: list[Any] = []
+    while True:
+        found += [one for one in page.items if one is not None]
+        if not page.next or 0 < most <= len(found):
+            return found[: most or None]
+        page = await _asked(hass, page.next, what=what)
+
+
+async def _album(hass: HomeAssistant, id: str) -> dict[str, Any]:
+    album = await _asked(hass, f"{API}/albums/{id}", what="the album")
+    songs = await _all(hass, album.tracks, "the album")
+    # A song of an album's listing has no album of its own: the album's cover is its.
+    items = [_item("Songs", "track", s, _by(s), pictures=album.images) for s in songs]
+    return {"title": album.name, "items": items}
+
+
+async def _playlist(hass: HomeAssistant, id: str) -> dict[str, Any]:
+    # Spotify lists the songs of the account's own playlists alone (from 2026-03), and
+    # refuses the rest with a 403. Sonos still plays one, through its own Spotify.
+    page = await _asked(
+        hass,
+        f"{API}/playlists/{id}/items",
+        {"limit": 50},
+        "the playlist",
+        forbidden="Spotify lists the songs only of the account's own playlists and "
+        "those it collaborates on",
+    )
+    entries = await _all(hass, page, "the playlist")
+    songs = [
+        song
+        for entry in entries
+        if (song := getattr(entry, "item", None)) is not None
+        and getattr(song, "type", "") == "track"
+        and not getattr(entry, "is_local", False)  # a file on someone's computer
+    ]
+    return {"title": "", "items": [_item("Songs", "track", s, _by(s)) for s in songs]}
+
+
+async def _artist(hass: HomeAssistant, id: str) -> dict[str, Any]:
+    page = await _asked(
+        hass,
+        f"{API}/artists/{id}/albums",
+        {"include_groups": "album,single", "limit": 10},
+        "the artist",
+    )
+    albums = await _all(hass, page, "the artist", ARTIST_ALBUMS)
+    items = [_item("Albums", "album", a, _by(a), expand=True) for a in albums]
+    return {"title": "", "items": items}
+
+
+_OPENED = {"album": _album, "playlist": _playlist, "artist": _artist}
+
+
+async def opened(hass: HomeAssistant, kind: str, uri: str) -> dict[str, Any]:
+    """What is in an album, a playlist or an artist of Spotify's (`uri` is Spotify's
+    name for it): their songs, or the artist's albums, as `browse` gives a place. A
+    page only shows an album's title; a phone uses it (phone.py)."""
+    if kind not in _OPENED:
+        raise HomeAssistantError("A song of Spotify's holds nothing to open")
+    return await _OPENED[kind](hass, uri.rpartition(":")[2])
 
 
 def _images(thing: Any) -> list[Any]:
@@ -409,44 +509,43 @@ class Covers:
         }
 
 
+def _item(
+    heading: str,
+    kind: str,
+    thing: Any,
+    by: str = "",
+    expand: bool = False,
+    pictures: list[Any] | None = None,
+) -> dict[str, Any]:
+    """One thing of Spotify's as the page shows it, by Spotify's own name for it
+    (`spotify:album:…`), which Sonos plays as a share link."""
+    images = pictures or _images(thing)
+    return {
+        "folder": heading,
+        "title": thing.name,
+        "by": by,
+        "live": False,
+        "playlist": False,
+        "picture": images[0].url if images else None,
+        # Sonos has no share link for an artist: one is opened, never played.
+        "can_play": kind != "artist",
+        "can_expand": expand,
+        "media_content_id": thing.uri,
+        "media_content_type": kind,
+    }
+
+
 async def _spotify(hass: HomeAssistant, query: str) -> list[dict]:
-    # What is found is opened and played through Home Assistant's Spotify integration,
-    # by an address that names its entry.
-    entries = hass.config_entries.async_loaded_entries(SPOTIFY)
-    if not entries:
-        raise HomeAssistantError(
-            "Home Assistant's Spotify integration isn't set up, and what Spotify "
-            "finds is opened through it"
-        )
-    entry = entries[0]
     found = await _seek(hass, query, ["track", "album", "playlist", "artist"])
-
-    def one(
-        heading: str, kind: str, thing: Any, by: str = "", expand: bool = False
-    ) -> dict:
-        images = _images(thing)
-        return {
-            "folder": heading,
-            "title": thing.name,
-            "by": by,
-            "live": False,
-            "playlist": False,
-            "picture": images[0].url if images else None,
-            "can_play": True,
-            "can_expand": expand,
-            "media_content_id": f"{SPOTIFY}://{entry.entry_id}/{thing.uri}",
-            "media_content_type": f"{SPOTIFY}://{kind}",
-        }
-
     return [
-        *(one("Songs", "track", t, _by(t)) for t in _each(found, "tracks")),
+        *(_item("Songs", "track", t, _by(t)) for t in _each(found, "tracks")),
         *(
-            one("Albums", "album", a, _by(a), expand=True)
+            _item("Albums", "album", a, _by(a), expand=True)
             for a in _each(found, "albums")
         ),
         *(
-            one("Playlists", "playlist", p, p.owner.display_name or "", expand=True)
+            _item("Playlists", "playlist", p, p.owner.display_name or "", expand=True)
             for p in _each(found, "playlists")
         ),
-        *(one("Artists", "artist", a, expand=True) for a in _each(found, "artists")),
+        *(_item("Artists", "artist", a, expand=True) for a in _each(found, "artists")),
     ]

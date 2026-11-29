@@ -19,6 +19,9 @@ integration makes, and Jukebox, the Sonos app and your dashboards all use that e
 ## What you need
 
 - Home Assistant's own Sonos integration, with your speakers set up in it.
+- For Spotify, the account added to Sonos as a music service, and a Spotify developer
+  app for Jukebox to sign in with ([Songs from Spotify](#songs-from-spotify)). Spotify
+  needs the developer app's owner to have Spotify Premium.
 - Sonos S2 speakers. An announcement is played as a clip over the music, which S1
   speakers can't do. An S1 speaker is refused with a result that says so; support for
   S1 is planned.
@@ -191,12 +194,13 @@ Tap a player to open it over the whole screen. There you have:
   what each found under its own heading. Press **+** beside a result to play it, play
   it next or add it to the end of the queue. An album, an artist or a playlist can be
   opened to see what is in it. While the box is empty you can browse the music library
-  and Spotify instead. Spotify is searched with Jukebox's own sign-in to Spotify
-  ([Songs from Spotify](#songs-from-spotify) has the steps). What it finds is opened
-  and played through Home Assistant's
-  [Spotify integration](https://www.home-assistant.io/integrations/spotify), which
-  must be set up too, and Spotify must be linked to Sonos as a music service for its
-  music to play. If one of the two can't be searched, the player says
+  instead. Spotify is searched, and what it finds is opened, with Jukebox's own
+  sign-in to Spotify ([Songs from Spotify](#songs-from-spotify) has the steps). The
+  speakers play it through the Spotify account added to Sonos as a music service in
+  the Sonos app. An artist found on Spotify opens to show its albums and singles, the
+  first 50, but can't be played itself. Spotify lists the songs only of the account's
+  own playlists and those it collaborates on, so anyone else's playlist can be played
+  but not opened. If one of the two can't be searched, the player says
   why and still shows the other's results. A song that is in any Sonos playlists has a
   line under its name saying which, such as "In Garden Party and Rainy Days". The line
   is about that copy of the song: if the library holds a song twice, on an album and on
@@ -262,30 +266,33 @@ Until then, a library song is refused with a message that says so.
 
 Spotify plays on a phone through Spotify's own player for web pages, which runs in a
 frame of Spotify's, kept apart from Home Assistant's page. That needs a
-Spotify Premium account, a page reached over `https`, and a sign-in of Jukebox's own:
-Home Assistant's Spotify integration is a remote control, and Spotify doesn't let its
-sign-in play music.
+Spotify Premium account, a page reached over `https`, and Jukebox's own sign-in to
+Spotify. Searching Spotify, opening what it finds and the covers of songs on the radio
+use the same sign-in.
 
-1. Open your Spotify developer app, the one you made for Home Assistant's Spotify
-   integration, on Spotify's developer dashboard. Make sure **Web Playback SDK** is
-   ticked among the APIs it uses.
+1. On Spotify's developer dashboard, create an app, or open one you already have.
+   Its redirect URIs must include `https://my.home-assistant.io/redirect/oauth`, and
+   **Web API** and **Web Playback SDK** must be ticked among the APIs it uses.
 2. In Home Assistant, go to **Settings → Devices & services → Jukebox**, open the
    entry's menu and choose **Reconfigure**.
 3. The first time, Home Assistant asks for application credentials. Enter that
    developer app's client ID and client secret.
 4. Sign in on Spotify's page with the account the house uses, and agree.
 
-Search and the covers of songs on the radio use the same sign-in. They don't need
-Spotify Premium.
+Jukebox doesn't need Home Assistant's Spotify integration. If you installed it only for
+Jukebox, you can remove it. It asks Spotify what is playing every 30 seconds, and those
+requests count against the same limit as Jukebox's.
 
-Spotify limits how many requests one developer app can make in a short time. It counts
-everything made with the app: Jukebox's searches and covers, Spotify's player on your
-devices, and Home Assistant's Spotify integration, which uses the same app. When Spotify
-refuses a request for that reason, it says how long to wait. Jukebox then asks Spotify
-nothing until that time, because asking during the wait keeps Spotify refusing, and a
-search says "Spotify has asked Jukebox to wait until 21:40". The wait, as Spotify gave
-it, is written to Home Assistant's log once. Any other refusal shows Spotify's own
-reason.
+Spotify limits how many requests can be made with a developer's apps, and counts all of
+one developer's apps together: Jukebox's searches, opening what it finds and the covers,
+Spotify's player on your devices, and Home Assistant's Spotify integration if it uses an
+app of the same developer. When Spotify refuses a request for that reason, it says how
+long to wait. Jukebox then asks Spotify nothing until that time, because asking during
+the wait keeps Spotify refusing, and a search says "Spotify has asked Jukebox to wait
+until 21:40, as it has had too many requests". Spotify's reason follows in brackets
+when it gives one, such as QUOTA_EXCEEDED when the quota is used up. The wait and the
+reason, as Spotify gave them, are written to Home Assistant's log once. Any other
+refusal shows Spotify's own words.
 
 Only administrators can then listen to Spotify on their own device. The page is given
 a key to the Spotify account to play with, and whoever holds it can act as that
@@ -668,8 +675,8 @@ These are the differences that mattered there:
 - **It does one job.** One box searches the music library and Spotify, and a tap adds
   what it found to the queue. Jukebox has no podcasts or audiobooks and keeps no
   library of its own.
-- **There is no server to run.** It is one integration, and it uses the Sonos and
-  Spotify integrations you already have, with a sign-in of its own to Spotify.
+- **There is no server to run.** It is one integration, and it uses the Sonos
+  integration you already have, with a sign-in of its own to Spotify.
 
 [Listening on your own phone](#listening-on-your-own-phone) is the exception to the
 first two: there the queue is kept by the page, and Home Assistant sends the phone its

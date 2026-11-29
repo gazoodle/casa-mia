@@ -3,7 +3,6 @@ and what the page asks to be done. The speakers are stand-ins: entities register
 Sonos's, and media player services that record what they were sent."""
 
 import logging
-from types import SimpleNamespace as Of
 from xml.sax.saxutils import escape
 
 import pytest
@@ -707,20 +706,6 @@ def library(hass, sent, aioclient_mock):
         )
 
 
-def spotify_set_up(hass, monkeypatch):
-    """Home Assistant's Spotify integration, set up. What Spotify finds is opened
-    through it, by an address naming its entry, so only its place among the loaded
-    entries is stood in for: a real entry would have Home Assistant load it."""
-    entry = Of(entry_id="0123abc")
-    loaded = hass.config_entries.async_loaded_entries
-    monkeypatch.setattr(
-        hass.config_entries,
-        "async_loaded_entries",
-        lambda domain: [entry] if domain == "spotify" else loaded(domain),
-    )
-    return entry
-
-
 async def signed_in(hass):
     """Jukebox signed in to Spotify (config_flow.py), with a token good for ages."""
     await async_import_client_credential(hass, DOMAIN, ClientCredential("id", "secret"))
@@ -731,10 +716,9 @@ async def signed_in(hass):
     await hass.async_block_till_done()
 
 
-async def a_spotify(hass, monkeypatch, aioclient_mock, search):
-    """Home Assistant's Spotify integration set up, and Jukebox signed in to Spotify,
-    whose search answers with `search`: a dict of its JSON, as Spotify's own search
-    sends it, or a status it refuses the search with."""
+async def a_spotify(hass, aioclient_mock, search):
+    """Jukebox signed in to Spotify, whose search answers with `search`: a dict of its
+    JSON, as Spotify's own search sends it, or a status it refuses the search with."""
 
     async def answer(method, url, data):
         asked = url.query
@@ -745,11 +729,10 @@ async def a_spotify(hass, monkeypatch, aioclient_mock, search):
 
     aioclient_mock.get(SPOTIFY_SEARCH, side_effect=answer)
     await signed_in(hass)
-    return spotify_set_up(hass, monkeypatch)
 
 
 async def test_the_library_and_spotify_are_searched_together(
-    hass, hass_ws_client, library, caplog, monkeypatch, aioclient_mock
+    hass, hass_ws_client, library, caplog, aioclient_mock
 ):
     asked = []
 
@@ -775,10 +758,10 @@ async def test_the_library_and_spotify_are_searched_together(
             "albums": {"items": [album]},
             # Spotify leaves a gap for a playlist it has withdrawn.
             "playlists": {"items": [None, garden]},
-            "artists": {"items": []},
+            "artists": {"items": [artists[0] | {"images": []}]},
         }
 
-    entry = await a_spotify(hass, monkeypatch, aioclient_mock, search)
+    await a_spotify(hass, aioclient_mock, search)
     client = await hass_ws_client(hass)
     caplog.set_level(logging.INFO)
     found = (await ask(client, SEARCH, entity_id=KITCHEN, query="paper"))["result"]
@@ -795,8 +778,6 @@ async def test_the_library_and_spotify_are_searched_together(
         ("Songs", "Paper Lanterns", False),
         ("Albums", "Slow Sunday", True),
     ]
-    # A Spotify result has the address Spotify's own browsing gives, so Sonos browses
-    # and plays it the same way.
     assert (spotify["name"], spotify["why"]) == ("Spotify", None)
     # No more than 10 of a kind: Spotify refuses a request for more.
     assert asked == [("paper", ["track", "album", "playlist", "artist"], 10)]
@@ -804,20 +785,24 @@ async def test_the_library_and_spotify_are_searched_together(
         ("Songs", "Paper Lanterns", "The Marigolds"),
         ("Albums", "Slow Sunday", "The Marigolds"),
         ("Playlists", "Garden Party", "Ann"),
+        ("Artists", "The Marigolds", ""),
     ]
-    song, album, _ = spotify["items"]
-    assert song["media_content_id"] == f"spotify://{entry.entry_id}/spotify:track:2"
-    assert (song["media_content_type"], song["can_expand"]) == (
-        "spotify://track",
-        False,
+    # A Spotify result is Spotify's own name for it, which Sonos plays as a share link,
+    # with no need of Home Assistant's Spotify integration. Sonos has none for an
+    # artist: one is opened, not played.
+    song, album, _, artist = spotify["items"]
+    assert (song["media_content_id"], song["media_content_type"]) == (
+        "spotify:track:2",
+        "track",
     )
-    assert album["can_expand"]
+    assert not song["can_expand"] and album["can_expand"]
+    assert artist["can_expand"] and not artist["can_play"]
     assert song["picture"] == album["picture"] == "https://images.example/cover.jpg"
-    assert "searched for 'paper': 2 in Music library, 3 in Spotify" in caplog.text
+    assert "searched for 'paper': 2 in Music library, 4 in Spotify" in caplog.text
 
 
 async def test_one_source_failing_never_hides_the_other(
-    hass, hass_ws_client, library, monkeypatch, aioclient_mock
+    hass, hass_ws_client, library, aioclient_mock
 ):
     client = await hass_ws_client(hass)
 
@@ -826,21 +811,17 @@ async def test_one_source_failing_never_hides_the_other(
         found = await ask(client, SEARCH, entity_id=KITCHEN, query=query)
         return found["result"]["sources"]
 
-    # No Spotify integration: the library's results come, and Spotify says why not.
+    # Jukebox not signed in to Spotify: the library's results come, and Spotify says
+    # why not.
     ours, spotify = await why("paper")
     assert len(ours["items"]) == 2 and not spotify["items"]
-    assert "isn't set up" in spotify["why"]
-
-    # Set up, but Jukebox has no sign-in of its own to search with.
-    spotify_set_up(hass, monkeypatch)
-    _, spotify = await why("paper")
     assert "isn't signed in to Spotify" in spotify["why"]
 
     # Spotify refusing the search, and the library failing too.
     async def search(query, kinds, limit):
         return 401
 
-    await a_spotify(hass, monkeypatch, aioclient_mock, search)
+    await a_spotify(hass, aioclient_mock, search)
     ours, spotify = await why("broken")
     assert ours["why"] == "the library is being indexed" and not ours["items"]
     assert spotify["why"] == "Spotify refused the search (401)"

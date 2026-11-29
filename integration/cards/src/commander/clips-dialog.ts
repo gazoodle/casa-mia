@@ -14,16 +14,19 @@
 // while it plays, and the camera's later clips go straight to one (clips.ts:
 // afterFailure, needsSmaller; owner, 2026-11-28). A guest's list starts when their browser
 // signed in, or a day ago if later, and says so at its end (clips.ts: SignedIn,
-// guestSince, startedSince; owner, 2026-11-29).
+// guestSince, startedSince; owner, 2026-11-29). Under the preview, Around then: the
+// chosen clip's incident, the recordings on every camera chained to its time, as chips,
+// with Play all (clips.ts: around; owner, 2026-11-29); never a guest's.
 // Its leaving the page
 // (disconnectedCallback) stops the video, any fetch and the watch on the list's end, and
 // gives back a clip held in memory.
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import type { Hass } from "../ha.ts";
 import { PILLS } from "../pills.ts";
 import { clipsStyles } from "./clips-styles.ts";
 import {
   afterFailure,
+  around,
   type Clip,
   type Day,
   dayAt,
@@ -33,10 +36,12 @@ import {
   download,
   EMPTY_STOP,
   emptyRun,
+  eventOf,
   FOLDERS,
   goesOn,
   GUEST_WINDOW_MS,
   guestSince,
+  type Incident,
   needsSmaller,
   nextDay,
   nothingOn,
@@ -58,6 +63,10 @@ import {
  * plays (`small`, said over it), or why it can't be played. */
 type Playing = { id: string; src?: string; whole?: boolean; got?: number; of?: number; making?: string; small?: string; failed?: string };
 
+/** Around then, for the clip chosen from the list (`of`): its incident once found, why it
+ * couldn't be, or that it is plain motion, which isn't noted. */
+type Around = { of: string; found?: Incident; failed?: string; motion?: boolean };
+
 /** Tiles or rows, remembered on this device for every camera. */
 type View = "tiles" | "rows";
 const VIEW = "casa-mia-clips-view";
@@ -76,6 +85,7 @@ export class ClipsDialog extends LitElement {
     _broken: { state: true },
     _lost: { state: true },
     _view: { state: true },
+    _around: { state: true },
   };
   // Set by the card as it opens the dialog. Not reactive: a new hass (every state change in
   // the house) must not redraw a long list.
@@ -100,6 +110,10 @@ export class ClipsDialog extends LitElement {
   /** Why the camera's recordings can't be found ("" while they can). */
   _lost = "";
   _view: View = localStorage.getItem(VIEW) === "rows" ? "rows" : "tiles";
+  _around: Around | null = null;
+  /** Play all's clips still to play, in order. */
+  private queue: Clip[] = [];
+  private arounds = 0; // the incident asked for: a reply for an older one is dropped
   /** Where the count of empty days starts: Look further back starts it again. */
   private from = 0;
   /** A guest's: when this browser signed in (ms), where the list starts (that, or a day
@@ -150,6 +164,47 @@ export class ClipsDialog extends LitElement {
     this.stop();
     this.list++;
   }
+
+  willUpdate(changed: PropertyValues) {
+    if (changed.has("_chosen")) void this.follow();
+  }
+
+  /** The chosen clip's incident, asked when the clip chosen isn't in the one shown: a press
+   * on one of its chips plays that clip and keeps the line. */
+  private async follow() {
+    const c = this._chosen;
+    const a = this._around;
+    if (!c || this.guest || a?.of === c.id || a?.found?.clips.some((m) => eventOf(m.id) === eventOf(c.id))) return;
+    const n = ++this.arounds;
+    if (this._shelf === "motion") return void (this._around = { of: c.id, motion: true });
+    this._around = { of: c.id };
+    try {
+      const found = await around(this.hass, c.id);
+      if (n === this.arounds) this._around = { of: c.id, found };
+    } catch (err) {
+      const failed = reason(err);
+      console.warn(`casa-mia: ${this.camera}: the recordings around a clip's time could not be found: ${failed}`);
+      if (n === this.arounds) this._around = { of: c.id, failed };
+    }
+  }
+
+  /** A clip pressed: Play all stops there. */
+  private pick = (c: Clip) => {
+    this.queue = [];
+    void this.play(c);
+  };
+
+  /** Play all: the incident's clips one after another, oldest first. */
+  private playAll = (clips: Clip[]) => {
+    this.queue = clips.slice(1);
+    void this.play(clips[0]);
+  };
+
+  /** A clip played to its end: Play all's next, if any. */
+  private ended = () => {
+    const next = this.queue.shift();
+    if (next) void this.play(next);
+  };
 
   private lose(why: string) {
     console.warn(`casa-mia: ${this.camera}: ${why}`);
@@ -372,21 +427,23 @@ export class ClipsDialog extends LitElement {
       return html`<div class="preview">
         <div class="stage"><span class="note">${this._days.some((s) => s.clips?.length) ? "" : "No recording to show yet"}</span></div>
         <p class="said"><span class="what">&nbsp;</span><span class="when">&nbsp;</span></p>
+        ${this.aroundLine()}
       </div>`;
     const p = this._playing?.id === c.id ? this._playing : null;
     const waiting = p && !p.src && !p.failed && p.got === undefined;
     return html`<div class="preview">
       ${p?.src
-        ? html`<video class="stage" src=${p.src} controls autoplay playsinline @error=${this.failed}></video>`
+        ? html`<video class="stage" src=${p.src} controls autoplay playsinline @error=${this.failed} @ended=${this.ended}></video>`
         : html`<div class="stage">
             ${this.picture(c, "big")}
             ${p?.failed || p?.got !== undefined
               ? nothing
               : p?.making
                 ? html`<span class="cm-chip cm-on cm-accent play"><ha-icon icon="mdi:timer-sand"></ha-icon>Making a smaller copy…</span>`
-                : html`<button class="cm-chip cm-on cm-accent play" @click=${() => this.play(c)}><ha-icon icon="mdi:play"></ha-icon>${waiting ? "Loading…" : "Play"}</button>`}
+                : html`<button class="cm-chip cm-on cm-accent play" @click=${() => this.pick(c)}><ha-icon icon="mdi:play"></ha-icon>${waiting ? "Loading…" : "Play"}</button>`}
           </div>`}
       <p class="said"><span class="what">${c.what}</span> <span class="when">${c.when}</span></p>
+      ${this.aroundLine()}
       ${p?.making
         ? html`<p class="callout warn" role="status">${p.making}, so a smaller copy it can play is being made. This can take a minute or two.</p>`
         : nothing}
@@ -395,6 +452,33 @@ export class ClipsDialog extends LitElement {
         ? html`<p class="note">It didn't play from Home Assistant's address, so it is being fetched whole: ${mb(p.got)}${p.of ? ` of ${mb(p.of)}` : ""}.</p>`
         : nothing}
       ${p?.failed ? html`<p class="callout bad" role="alert">This clip can't be played: ${p.failed}.</p>` : nothing}
+    </div>`;
+  }
+
+  /** Under the preview, one line kept for it from the start, so the dialog never grows:
+   * Play all (first, so a phone has it in view) and the chosen clip's incident as chips in
+   * time order, the one shown lit; or why there is none. */
+  private aroundLine() {
+    const a = this._around;
+    const say = (text: string, cls = "note") => html`<p class="around ${cls}" role=${cls === "bad" ? "alert" : nothing}>${text}</p>`;
+    if (this.guest || !this._chosen) return say("");
+    if (a?.motion) return say("Around then: not for plain motion.");
+    if (a?.failed) return say(`Around then could not be found: ${a.failed}.`, "bad");
+    if (!a?.found) return say("Around then: looking…");
+
+    const { clips, since } = a.found;
+    // Not noted: older than the notes, plain motion's, or from while Home Assistant was off.
+    if (!clips.length)
+      return say(since === null ? "Around then: no events noted yet." : `Around then: not noted. Events are noted from ${whenSaid(since, this.hass.config?.time_zone, Date.now())}.`);
+    if (clips.length === 1) return say("Nothing else was recorded around then.");
+    const shown = eventOf(this._chosen.id);
+    return html`<div class="around" role="group" aria-label="Around then">
+      <span class="label">Around then</span>
+      <button class="cm-chip cm-accent" @click=${() => this.playAll(clips)}><ha-icon icon="mdi:play"></ha-icon>Play all</button>
+      ${clips.map((m) => {
+        const on = eventOf(m.id) === shown;
+        return html`<button class="cm-chip ${on ? "cm-on" : ""}" aria-pressed=${on} @click=${() => this.pick(m)}><ha-icon icon=${m.icon}></ha-icon>${m.what} ${m.when}</button>`;
+      })}
     </div>`;
   }
 
@@ -427,7 +511,7 @@ export class ClipsDialog extends LitElement {
     const chosen = this._chosen?.id === c.id;
     const p = this._playing?.id === c.id ? this._playing : null;
     const waiting = p && !p.src && !p.failed && p.got === undefined;
-    return html`<button class="item ${chosen ? "chosen" : ""}" aria-current=${chosen ? "true" : nothing} @click=${() => this.play(c)}>
+    return html`<button class="item ${chosen ? "chosen" : ""}" aria-current=${chosen ? "true" : nothing} @click=${() => this.pick(c)}>
       ${this.picture(c, "thumb")}
       <span class="text">
         <span class="what">${c.icon ? html`<ha-icon icon=${c.icon}></ha-icon>` : nothing}${c.what}</span>

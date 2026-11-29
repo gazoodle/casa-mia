@@ -3,7 +3,7 @@
 // cameras and plates.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { afterFailure, before, clipOf, DECODE, dayAt, dayClips, download, EMPTY_STOP, emptyRun, Folders, goesOn, guestSince, needsSmaller, nextDay, nothingOn, parts, reason, rememberSmaller, resolve, ROOT, shelfOf, type Shown, SignedIn, smaller, startedSince, startOf, truncated, whenSaid } from "./clips.ts";
+import { afterFailure, around, before, clipOf, DECODE, dayAt, dayClips, download, EMPTY_STOP, emptyRun, eventOf, Folders, goesOn, guestSince, needsSmaller, nextDay, nothingOn, parts, reason, rememberSmaller, resolve, ROOT, shelfOf, type Shown, SignedIn, smaller, startedSince, startOf, truncated, whenSaid } from "./clips.ts";
 
 const P = `${ROOT}/`;
 const folder = (nvr: string, camera: string, entity?: string) => ({
@@ -335,4 +335,41 @@ test("a run of empty days is one line; a day with clips, loading or failed has i
   const run = (parts(list)[1] as { empty: { y: number; m: number; d: number }[] }).empty;
   assert.match(nothingOn(run), /^Nothing recorded from .*24.* to .*26/);
   assert.match(nothingOn([run[0]]), /^Nothing recorded on .*26/);
+});
+
+test("a clip's event id is read from its id", () => {
+  assert.equal(eventOf(`${P}nvr1:event:65a1b2c3`), "65a1b2c3");
+  assert.equal(eventOf(`${P}nvr1:browse:cam1`), "");
+});
+
+test("an incident's events are clips on their camera's console, named by its device, in Home Assistant's time zone", async () => {
+  const at = Date.UTC(2026, 10, 27, 14, 2, 10);
+  const events = [
+    { at, entity: "event.gate_vehicle", event_id: "v1", kind: "vehicle" },
+    { at: at + 40_000, entity: "event.shed_object", event_id: "p1", kind: "person" }, // a camera with no recordings
+    { at: at + 70_000, entity: "event.yard_sound", event_id: "s1", kind: "bark" },
+  ];
+  const { hass, asked } = ha((msg) => (msg.type === "casa_mia_commander/incident" ? { events, since: at - 1000 } : LIBRARY[msg.media_content_id]));
+  Object.assign(hass, {
+    entities: { ...ENTITIES, "event.gate_vehicle": { device_id: "gate" }, "event.shed_object": { device_id: "shed" }, "event.yard_sound": { device_id: "yard" } },
+    devices: { gate: { name: "G4 Bullet", name_by_user: "Gate" }, yard: { name: "Yard" } },
+    config: { time_zone: "Asia/Tokyo" },
+  });
+
+  const found = await around(hass, `${P}nvr1:event:v1`, new Folders());
+  assert.deepEqual(asked[0], { type: "casa_mia_commander/incident", event_id: "v1" });
+  assert.equal(found.since, at - 1000);
+  assert.deepEqual(
+    found.clips.map((c) => [c.id, c.what, c.icon]),
+    [
+      [`${P}nvr1:event:v1`, "Gate: Vehicle", "mdi:car"],
+      [`${P}nvr2:event:s1`, "Yard: Barking", "mdi:dog"],
+    ],
+  );
+  assert.match(found.clips[0].when, /^(23|11):02:10/, "nine hours on, in this browser's language");
+});
+
+test("a reason is said without a full stop of its own, as the dialog ends the sentence", () => {
+  assert.equal(reason({ code: "unknown_command", message: "Unknown command." }), "Unknown command");
+  assert.equal(reason(new Error("Timed out")), "Timed out");
 });
