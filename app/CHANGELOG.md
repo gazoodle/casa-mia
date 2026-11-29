@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.11.17-b1
+
+- **Camera compositor: a flush is no longer undone by a picture being drawn at that
+  moment.** Flush empties the pictures for them to be drawn afresh, but a picture
+  already being drawn, from what was there before, was kept once it was done. The same
+  happened after a commander's layout was saved, which could show the old layout until
+  the next drawing. Found by the tests of release 2026.11.16, which failed on it.
+
 ## 2026.11.16
 
 - **Camera Commander card: Around then.** The clips dialog has a line under the chosen

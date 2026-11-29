@@ -90,6 +90,9 @@ class Generator:
         # Each commander (by its slug): its latest picture, and an event set (and
         # replaced) at each new one.
         self._pictures: dict[str, tuple[float, bytes]] = {}
+        # Moved on each time pictures are dropped to be drawn afresh (`_drop`): a draw
+        # begun before then doesn't keep its picture, drawn from what came before.
+        self._dropped = 0
         self._fresh: dict[str, asyncio.Event] = {}
         self.gather.register_pictures(self.role, self._pictures)
         self._watching: asyncio.Event | None = None  # someone asked: gather
@@ -138,7 +141,7 @@ class Generator:
 
         def apply() -> None:
             self.cfg, self._error = cfg, None
-            self._pictures.clear()
+            self._drop()
             if self._tick:
                 self._tick.set()
 
@@ -263,11 +266,22 @@ class Generator:
 
     # -- controls (the Camera compositor page, the integration's buttons)
 
+    def _drop(self, key: str | None = None) -> None:
+        """Drop its drawn pictures, or one, to be drawn afresh. A draw already under way
+        doesn't keep what it draws (`_draw`): it is drawn from what came before, and
+        put back after a flush, it was there as if nothing had been flushed (found by
+        the tests of release 2026.11.16 on GitHub's runner)."""
+        if key is None:
+            self._pictures.clear()
+        else:
+            self._pictures.pop(key, None)
+        self._dropped += 1
+
     def _clear(self, entity: str | None = None) -> None:
         """Forget every picture (its own drawn ones and the cameras', which it shares),
         or one channel's; fetched and drawn afresh, only as they are asked for."""
         if entity is None:
-            self._pictures.clear()
+            self._drop()
         self.gather.clear(entity)
 
     def _on_loop(self, fn: Callable[[], None]) -> None:
@@ -294,7 +308,7 @@ class Generator:
         """Drop one picture it drew (a commander at a size): drawn afresh at its next
         turn."""
         _LOGGER.info("compositor (%s): purged the picture %s", self.store, key)
-        self._on_loop(lambda: self._pictures.pop(key, None) and None)
+        self._on_loop(lambda: self._drop(key))
 
     def forget(self, entity: str) -> None:
         """Purge one channel's picture (fetched afresh; its size is kept)."""
@@ -435,6 +449,7 @@ class Generator:
         """Draw a commander from the cache (in a worker thread), keep it as its latest
         picture and tell its open streams."""
         assert self._draw_lock
+        dropped = self._dropped
         cfg = self.cfg
         main = self.main_camera(cmd) or ""
         limit = float(cmd.get("stale", EMPTY_COMMANDER["stale"]))
@@ -469,6 +484,8 @@ class Generator:
         name = key_of(cmd)
         self._drawn[name] = (len(picture), time.monotonic() - began)
         if self.drawing_paused:  # paused while it drew: nothing new appears
+            return picture
+        if dropped != self._dropped:  # flushed while it drew (`_drop`)
             return picture
         self._pictures[name] = (time.monotonic(), picture)
         self._draws[name] += 1
