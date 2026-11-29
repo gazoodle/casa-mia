@@ -146,7 +146,9 @@ Tap a player to open it over the whole screen. There you have:
   someone else has changed the playlist since you opened it and another song is in
   that place, nothing is changed and you are told. Each heading in Favourites folds
   its section away. A playlist's tile shows the covers of the first four albums in it,
-  and is drawn again after the playlist has been changed.
+  and is drawn again after the playlist has been changed. The covers come from
+  Jukebox's [copy of the playlists](#the-copy-of-the-sonos-playlists), so showing the
+  favourites doesn't ask the speaker about every playlist each time.
 <img src="../screenshots/jukebox-player.webp" alt="Jukebox's big player on a wide screen. On the left the cover of Starman by David Bowie, playing in the den and snug, with the place in the song, shuffle, previous, pause, next and repeat, and the volume. On the right the Queue tab: Add, Edit, Save and Clear, then eight songs, each with a handle to drag it by, its picture, title, artist and album, its length, and a cross to take it out" width="800">
 
 - **Edit…** (on a wide screen only, on the Queue tab and on a playlist's
@@ -276,6 +278,15 @@ sign-in play music.
 Search and the covers of songs on the radio use the same sign-in. They don't need
 Spotify Premium.
 
+Spotify limits how many requests one developer app can make in a short time. It counts
+everything made with the app: Jukebox's searches and covers, Spotify's player on your
+devices, and Home Assistant's Spotify integration, which uses the same app. When Spotify
+refuses a request for that reason, it says how long to wait. Jukebox then asks Spotify
+nothing until that time, because asking during the wait keeps Spotify refusing, and a
+search says "Spotify has asked Jukebox to wait until 21:40". The wait, as Spotify gave
+it, is written to Home Assistant's log once. Any other refusal shows Spotify's own
+reason.
+
 Only administrators can then listen to Spotify on their own device. The page is given
 a key to the Spotify account to play with, and whoever holds it can act as that
 account, so it isn't given to the logins listed under **Who may run a party** either.
@@ -385,8 +396,10 @@ it as a small round badge. The badge is how you tell a station from a queue.
   "Artist - Title" as the title. Jukebox tries both ways.
 - A show's name or an advert, with no artist, isn't looked up.
 - Each song is looked up once, when a speaker starts playing it, with three searches
-  sent together. The title and artist of every song your stations play are sent to
-  Spotify as searches from your account.
+  sent together. What Spotify answered, the cover or that it has none, is kept in Home
+  Assistant's storage, so the song isn't looked up again after a restart. The title and
+  artist of every song your stations play are sent to Spotify as searches from your
+  account.
 - Without that sign-in nothing changes.
 
 ### Adding a song on the radio to a playlist

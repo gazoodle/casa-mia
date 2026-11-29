@@ -25,6 +25,7 @@ import logging
 from collections.abc import Callable, Iterable
 from datetime import datetime
 from typing import Any
+from xml.etree.ElementTree import ParseError, fromstring
 
 import aiohttp
 from homeassistant.const import STATE_UNAVAILABLE
@@ -45,6 +46,8 @@ _LOGGER = logging.getLogger(__name__)
 EARLIER = 5
 # When the daily copy is made: an hour nobody is choosing music.
 DAILY = {"hour": 4, "minute": 0, "second": 0}
+# How many of a playlist's first songs its tile's pictures are chosen from (art.tiled).
+FIRST = 16
 
 # One song as kept: its address, and the speaker's own description of it.
 Song = dict[str, str]
@@ -104,6 +107,32 @@ def holding(kept: list[dict[str, Any]]) -> dict[str, list[str]]:
     return {song: sorted(titles, key=str.casefold) for song, titles in held.items()}
 
 
+def tiles(kept: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Each playlist's pictures for its tile (art.tiled), by its id: the speaker's own
+    picture of each album among its first songs, one for each album, in order. Every
+    song has a picture address of its own, even two of one album, so they are told
+    apart by the album. Made from the copy once for each reading of it, where the
+    speaker had been asked about every playlist each time the favourites were shown
+    (owner, 2026-11-29: "only do it once")."""
+    found = {}
+    for record in kept:
+        if record["gone"]:
+            continue
+        pictures: dict[str, str] = {}
+        for song in record["versions"][-1]["songs"][:FIRST]:
+            try:
+                item = next(iter(fromstring(song["about"])), None)
+            except ParseError:
+                continue
+            if item is None:
+                continue
+            if picture := item.findtext(f"{upnp.UPNP}albumArtURI"):
+                album = item.findtext(f"{upnp.UPNP}album") or picture
+                pictures.setdefault(album, picture)
+        found[record["id"]] = list(pictures.values())
+    return found
+
+
 class Kept:
     """The copy: read from storage at the start, and kept current from a speaker."""
 
@@ -115,7 +144,10 @@ class Kept:
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.playlists")
         # The change number the copy was read at, when it was read, and the playlists.
         self.data: dict[str, Any] = {"changed": None, "copied": None, "playlists": []}
+        # Worked out from the copy once for each reading of it: the playlists each
+        # song is in, and each playlist's pictures for its tile.
         self._held: dict[str, list[str]] = {}
+        self._tiles: dict[str, list[str]] = {}
         # Why the last reading failed, until one succeeds: the sensor shows it.
         self.why: str | None = None
         # One reading at a time: a search made during a copy waits for it.
@@ -127,7 +159,7 @@ class Kept:
         Assistant has started, but not when Jukebox is only set up again in one that
         is running (a change of its options). Gives what stops that."""
         self.data = await self._store.async_load() or self.data
-        self._held = holding(self.data["playlists"])
+        self._worked_out()
 
         stops = [async_track_time_change(self.hass, self._daily, **DAILY)]
         if not self.hass.is_running:
@@ -153,6 +185,14 @@ class Kept:
     def of(self, address: str) -> list[str]:
         """The playlists a song is in, by its address, as of the last reading."""
         return self._held.get(upnp.same(address), [])
+
+    def pictures(self, playlist: str) -> list[str]:
+        """A playlist's pictures for its tile, as the speaker addresses them."""
+        return self._tiles.get(playlist, [])
+
+    def _worked_out(self) -> None:
+        self._held = holding(self.data["playlists"])
+        self._tiles = tiles(self.data["playlists"])
 
     def counts(self) -> dict[str, Any]:
         """What the copy holds, and why the last reading failed: for the sensor."""
@@ -233,7 +273,7 @@ class Kept:
         said = merge(self.data["playlists"], read, at)
         self.data.update(changed=changed, copied=at)
         await self._store.async_save(self.data)
-        self._held = holding(self.data["playlists"])
+        self._worked_out()
         _LOGGER.info(
             "Copied the Sonos playlists: %d, with %d songs; %s",
             len(read),

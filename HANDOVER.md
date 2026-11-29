@@ -507,7 +507,13 @@ search, the party lock, sensors) and what was measured for it are in `BACKLOG.md
   daily pull). 5 earlier versions per playlist (`EARLIER`), a deleted one kept as
   `gone`. Searched songs get `in` by `upnp.same` (library addresses unquoted: one real
   playlist entry differed from the index in encoding only), or `playlists_unknown`
-  says why not.
+  says why not. Playlist tiles come from the copy too (`kept.tiles`, b7).
+- **Spotify's limit** (b7, owner 2026-11-29: a 429 for minutes on end): it is per
+  developer app, and the guide has Jukebox share HA's Spotify integration's app, so
+  that integration's requests count too and aren't in Jukebox's log. After a 429,
+  `find._seek` keeps `Retry-After` (`waiting`) and asks nothing until then. Covers'
+  answers are kept in `casa_mia_jukebox.covers` ("only do it once": each restart had
+  asked again). The browsers' `me/player/play` (`sound.ts`) doesn't know the wait.
 - **Songs' pictures** (b21): a speaker lists every playlist song's picture as a path
   on itself (`/getaa?…`), for library, Spotify and other streamed songs alike (read
   from real speakers 2026-11-24, with title and album for all of them). `art.py`

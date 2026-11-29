@@ -181,18 +181,6 @@ async def queue(
     return {"songs": songs, "total": total}
 
 
-async def covers(session: aiohttp.ClientSession, host: str, playlist: str) -> list[str]:
-    """The pictures of a Sonos playlist's first songs, one for each album among them,
-    as the speaker addresses them: what its tile is made of. Every song has a picture
-    address of its own, even two of one album, so they are told apart by the album."""
-    listed, _ = await _listed(session, host, playlist, "playlist", count=16)
-    found: dict[str, str] = {}
-    for item in listed:
-        if picture := item.findtext(f"{UPNP}albumArtURI"):
-            found.setdefault(item.findtext(f"{UPNP}album") or picture, picture)
-    return list(found.values())
-
-
 async def size(session: aiohttp.ClientSession, host: str) -> int:
     """How many songs the queue holds, without listing them."""
     return int((await _glance(session, host, QUEUE)).get("TotalMatches") or 0)

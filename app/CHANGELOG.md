@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026.11.16-b7
+
+- **Jukebox waits when Spotify asks it to, and says until when.** When Spotify refuses a
+  request because too many came in a short time (429), it says how long to wait.
+  Jukebox now asks Spotify nothing until then, where it used to keep asking, which only
+  kept Spotify refusing. A search says "Spotify has asked Jukebox to wait until 21:40",
+  and the wait, as Spotify gave it, is written to the log once. Spotify counts every
+  request made with the developer app, including those of Home Assistant's Spotify
+  integration when it uses the same app, as the guide suggests. Any other refusal now
+  shows Spotify's own reason beside its number.
+
+- **Jukebox looks up a radio song's cover once.** What Spotify answered for each song,
+  its cover or that it has none, is now kept in Home Assistant's storage
+  (`casa_mia_jukebox.covers`). Each restart used to look up every song's cover again,
+  with three searches each.
+
+- **Jukebox: a playlist's tile takes its covers from the copy of the playlists.**
+  Showing the favourites used to ask the speaker about every playlist, one after
+  another, each time. It now asks only for the speaker's change number, and a playlist
+  is only read again after it has changed.
+
 ## 2026.11.16-b6
 
 - **Camera Commander card: a guest gets the recordings since they signed in, of the last

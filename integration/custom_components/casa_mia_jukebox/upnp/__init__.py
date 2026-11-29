@@ -37,7 +37,6 @@ from .common import (
     call,
 )
 from .listing import (
-    covers,
     detailed,
     favourite_addresses,
     favourite_item,
@@ -105,7 +104,6 @@ __all__ = [
     "call",
     "changes",
     "clear",
-    "covers",
     "delete_playlist",
     "detailed",
     "favourite_addresses",

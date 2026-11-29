@@ -1,10 +1,14 @@
 """The pictures of a queue's songs (art.py): the speaker's own, fetched by Jukebox and
 passed on to a page that holds the key. The speakers are the page tests'."""
 
+import re
 from urllib.parse import quote
 
 from custom_components.casa_mia_jukebox import art
 from custom_components.casa_mia_jukebox.page import FEED, QUEUE
+from pytest_homeassistant_custom_component.test_util.aiohttp import (
+    AiohttpClientMockResponse,
+)
 from test_jukebox_page import (  # noqa: F401  (sent is a fixture)
     BROWSE,
     SPEAKER,
@@ -100,20 +104,31 @@ async def test_a_playlists_tile_is_made_of_the_covers_of_its_first_albums(
 ):
     def song(n, album):
         return (
-            f'<item id="S://nas.example/{n}.mp3"><upnp:album>{album}</upnp:album>'
+            f'<item id="SQ:4/{n}"><res>x-file-cifs://nas.example/{n}.mp3</res>'
+            f"<upnp:album>{album}</upnp:album>"
             f"<upnp:albumArtURI>/getaa?u={n}</upnp:albumArtURI></item>"
         )
 
     albums = ["Harbour Lights", "Harbour Lights", "Neon Arcade", "Lido", "Slow", "More"]
-    listed = (
-        '<DIDL-Lite xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"'
-        ' xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">'
-        + "".join(song(n, album) for n, album in enumerate(albums))
-        + "</DIDL-Lite>"
+    didl = (
+        '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/"'
+        ' xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"'
+        ' xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">{}</DIDL-Lite>'
     )
-    aioclient_mock.post(
-        BROWSE, text=answered("ContentDirectory", "Browse", Result=listed)
-    )
+    lists = {
+        "SQ:": '<container id="SQ:4"><dc:title>Lido Nights</dc:title></container>',
+        "SQ:4": "".join(song(n, album) for n, album in enumerate(albums)),
+    }
+    asked = []
+
+    async def browsed(method, url, data):
+        what = re.search(r"<ObjectID>(.*?)</ObjectID>", data.decode())[1]
+        asked.append(what)
+        result = didl.format(lists[what])
+        text = answered("ContentDirectory", "Browse", Result=result, UpdateID=5)
+        return AiohttpClientMockResponse(method, url, text=text)
+
+    aioclient_mock.post(BROWSE, side_effect=browsed)
     feed = hass.data[FEED]
     found = [
         {"playlist": True, "media_content_id": "SQ:4"},
@@ -127,3 +142,9 @@ async def test_a_playlists_tile_is_made_of_the_covers_of_its_first_albums(
         start + quote(f"/getaa?u={n}", safe="") for n in (0, 2, 3, 4)
     ]
     assert "pictures" not in found[1]
+
+    # From the copy of the playlists (kept.py): shown again with nothing changed, the
+    # speaker is asked for its change number alone, not about every playlist.
+    asked.clear()
+    await art.tiled(feed, KITCHEN, found)
+    assert asked == ["SQ:"] and len(found[0]["pictures"]) == 4

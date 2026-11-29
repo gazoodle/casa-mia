@@ -25,7 +25,6 @@ from urllib.parse import quote
 import aiohttp
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from yarl import URL as Address
 
@@ -71,26 +70,21 @@ def shown(key: str, room: str, picture: str | None) -> str | None:
 
 
 async def tiled(feed: Feed, room: str, favourites: list[dict[str, Any]]) -> None:
-    """Give each Sonos playlist among the favourites the pictures of its first songs
+    """Give each Sonos playlist among the favourites the pictures of its first albums
     (`pictures`), for a tile that shows what is in it: a playlist has no picture of
     its own, and a row of the same blank tiles isn't told apart (owner, 2026-11-24).
 
-    ponytail: the speaker is asked about each playlist every time the favourites are
-    fetched, one after another. Remember them by the playlist's change number if a
-    house with many playlists finds that slow."""
-    host = address(feed.hass, room)
-    session = async_get_clientsession(feed.hass)
+    From the copy of the playlists (kept.py), made sure of first by the speaker's one
+    change number for them, where the speaker had been asked about every playlist each
+    time the favourites were shown (owner, 2026-11-29: "only do it once"). If it can't
+    be asked, which is logged, the pictures are as the copy was last read: they only
+    remind a person of what is in a playlist."""
+    await feed.kept.current()
     for playlist in favourites:
-        if not playlist["playlist"] or host is None:
-            continue
-        try:
-            found = await upnp.covers(session, host, playlist["media_content_id"])
-        except HomeAssistantError as err:
-            # The tile is drawn without them; the playlist can still be played.
-            _LOGGER.warning("%s: no pictures for a playlist's tile: %s", room, err)
-            continue
-        addresses = (shown(feed.art_key, room, picture) for picture in found)
-        playlist["pictures"] = [a for a in addresses if a][:TILE]
+        if playlist["playlist"]:
+            found = feed.kept.pictures(playlist["media_content_id"])
+            addresses = (shown(feed.art_key, room, picture) for picture in found)
+            playlist["pictures"] = [a for a in addresses if a][:TILE]
 
 
 class View(HomeAssistantView):

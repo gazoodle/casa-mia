@@ -72,8 +72,10 @@ class Feed:
         self.kept = Kept(hass, lambda: self.rooms)
 
     async def load(self) -> None:
-        """Read the saved order. Once, before the page is shown."""
+        """Read the saved order, and the songs' covers already looked for. Once, before
+        the page is shown."""
         self.order = list((await self._store.async_load() or {}).get("rooms", []))
+        await self.covers.load()
 
     async def arrange(self, who: Who, rooms: list[str]) -> None:
         """Keep the order the page's players were dragged into, and tell every page."""

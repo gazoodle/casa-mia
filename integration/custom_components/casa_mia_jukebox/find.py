@@ -19,6 +19,7 @@ import asyncio
 import json
 import logging
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -27,6 +28,8 @@ from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_entry_oauth2_flow
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 
 from . import cover
 from .const import DOMAIN
@@ -51,6 +54,54 @@ LIBRARY = (("track", "Songs"), ("album", "Albums"), ("artist", "Artists"))
 # (owner's box, 2026-11-23: "limit must be between 1 and 10").
 EACH = 20
 SPOTIFY_EACH = 10
+# When Spotify said Jukebox may ask it something again, after refusing a request for too
+# many in a short time (429): hass.data. Spotify counts every request made with
+# Jukebox's sign-in, searches, covers and the browsers' players alike, and asking during
+# the wait only keeps it waiting (owner's box, 2026-11-29: refused for minutes on end).
+_UNTIL = f"{DOMAIN}_spotify_until"
+# How long to wait when Spotify doesn't say: its limit counts a rolling 30 seconds.
+_WINDOW = 30
+
+
+class Waiting(HomeAssistantError):
+    """Spotify has asked Jukebox to wait before asking it anything again."""
+
+
+def waiting(hass: HomeAssistant) -> str | None:
+    """Why Spotify can't be asked now, while it has asked Jukebox to wait; else None."""
+    until: datetime | None = hass.data.get(_UNTIL)
+    if until is None or dt_util.utcnow() >= until:
+        return None
+    local = dt_util.as_local(until)
+    day = "" if local.date() == dt_util.now().date() else f" on {local.day} {local:%b}"
+    return (
+        f"Spotify has asked Jukebox to wait until {local:%H:%M}{day}, as it had too "
+        "many requests from Jukebox in a short time"
+    )
+
+
+def _wait(hass: HomeAssistant, said: str | None) -> None:
+    """Keep Spotify's wait (`Retry-After`, in seconds), and say it once."""
+    seconds = int(said) if said and said.isdigit() else _WINDOW
+    until = dt_util.utcnow() + timedelta(seconds=seconds)
+    if until > hass.data.get(_UNTIL, until - timedelta(seconds=1)):
+        hass.data[_UNTIL] = until
+        _LOGGER.warning(
+            "Spotify refused a request for too many in a short time, and asked for "
+            "%d s (Retry-After: %s): nothing is asked of Spotify until %s",
+            seconds,
+            said,
+            dt_util.as_local(until).isoformat(timespec="seconds"),
+        )
+
+
+def _reason(text: str) -> str:
+    """Spotify's own words for a refusal, from the JSON it answers with."""
+    try:
+        said = json.loads(text)["error"]["message"]
+    except (ValueError, KeyError, TypeError):
+        return ""
+    return f": {said}" if isinstance(said, str) and said else ""
 
 
 async def ask(hass: HomeAssistant, entity: str, service: str, **what: Any) -> dict:
@@ -166,7 +217,10 @@ async def signed_in(hass: HomeAssistant) -> config_entry_oauth2_flow.OAuth2Sessi
 async def _seek(hass: HomeAssistant, query: str, kinds: list[str]) -> Any:
     """What Spotify's own search finds, asked with Jukebox's sign-in. Spotify's
     answer, not a library's reading of it: a song's album is what has its cover, and
-    Home Assistant's Spotify integration drops it (owner's box, 2026-11-25)."""
+    Home Assistant's Spotify integration drops it (owner's box, 2026-11-25). Not asked
+    at all while Spotify has asked Jukebox to wait (`waiting`)."""
+    if why := waiting(hass):
+        raise Waiting(why)
     session = await signed_in(hass)
     asked = {"q": query, "limit": SPOTIFY_EACH, "type": ",".join(kinds)}
 
@@ -174,9 +228,13 @@ async def _seek(hass: HomeAssistant, query: str, kinds: list[str]) -> Any:
         async with await session.async_request(
             "GET", SEARCH, params=asked, timeout=WAIT
         ) as answer:
+            if answer.status == 429:
+                _wait(hass, answer.headers.get("Retry-After"))
+                raise Waiting(waiting(hass) or "Spotify asked Jukebox to wait")
             if answer.status != 200:
                 raise HomeAssistantError(
-                    f"Spotify refused the search ({answer.status})"
+                    f"Spotify refused the search ({answer.status}"
+                    f"{_reason(await answer.text())})"
                 )
             # Read by name: `found.tracks.items[0].album.images`.
             return json.loads(
@@ -215,7 +273,10 @@ class Covers:
     timer; `changed` is called when the answer comes. The station's logo stays the
     group's picture: the cover is shown as well, not in its place (owner, 2026-11-24)."""
 
-    # ponytail: the newest few hundred songs are remembered, in memory.
+    # The newest few hundred songs are remembered. What Spotify answered for one (its
+    # match, or that it has none) is kept across restarts, as a song's cover doesn't
+    # change (owner, 2026-11-29: "only do it once"): each restart had asked again, three
+    # searches a song. A failure to ask is remembered until a restart only.
     KEPT = 500
     NOT_NAMED = "The station didn't say an artist and a title for it"
     ASKING = "It is still being looked for on Spotify"
@@ -227,6 +288,16 @@ class Covers:
         self._known: dict[tuple[str, str], cover.Song | str] = {}
         self._asking: set[tuple[str, str]] = set()
         self._why = ""
+        self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.covers")
+
+    async def load(self) -> None:
+        """Read what Spotify answered for the songs already looked for. Once, before
+        the page is shown."""
+        stored = (await self._store.async_load() or {}).get("songs", {})
+        for key, found in stored.items():
+            artist, _, title = key.partition("\n")
+            match = cover.Song(*found) if isinstance(found, list) else found
+            self._known.setdefault((artist, title), match)
 
     def of(self, artist: str, title: str) -> cover.Song | str:
         """The song on Spotify, if it is known, or why it isn't; if it hasn't been
@@ -245,6 +316,9 @@ class Covers:
                 )
             return self.NOT_NAMED
         if pair not in self._known and pair not in self._asking:
+            # Asked once the wait is over, when the music next changes.
+            if why := waiting(self.hass):
+                return why
             self._asking.add(pair)
             self.hass.async_create_background_task(
                 self._ask(pair), f"{PLAYER} cover on Spotify"
@@ -259,13 +333,15 @@ class Covers:
         known = self._known.get(pair) if pair else None
         if pair is None or pair in self._asking or isinstance(known, cover.Song):
             return False
+        if waiting(self.hass):
+            return False
         self._known.pop(pair, None)
         self.of(artist, title)
         self._changed()
         return True
 
     async def _ask(self, pair: tuple[str, str]) -> None:
-        found: cover.Song | str = self.NOT_FOUND
+        found: cover.Song | str | None = self.NOT_FOUND
         try:
             # Several searches at once, and the best of all they find (cover.searches
             # says why). If one fails, the song has that reason, and is looked for
@@ -296,6 +372,10 @@ class Covers:
                 said = f"none of {len(songs)} songs is it ({', '.join(sent)})"
             _LOGGER.info("A station's song, %s / %s: %s on Spotify", *pair, said)
             self._why = ""
+        except Waiting:
+            # Spotify asked Jukebox to wait (said once, by _wait): nothing is kept, and
+            # the song is looked for when the music changes after the wait.
+            found = None
         except HomeAssistantError as err:
             found = str(err)
             # Said once for each reason, not at every song: a house without Spotify
@@ -305,7 +385,8 @@ class Covers:
                 _LOGGER.warning("No covers for stations' songs: %s", err)
         finally:
             self._asking.discard(pair)
-        self._keep(pair, found)
+        if found is not None:
+            self._keep(pair, found)
         # Told either way: the page says why a song can't be added until it can.
         self._changed()
 
@@ -313,6 +394,19 @@ class Covers:
         self._known[pair] = found
         while len(self._known) > self.KEPT:
             del self._known[next(iter(self._known))]
+        if isinstance(found, cover.Song) or found == self.NOT_FOUND:
+            # Written a few seconds later, once for a burst of songs.
+            self._store.async_delay_save(self._stored, 10)
+
+    def _stored(self) -> dict[str, Any]:
+        """What Spotify answered for each song, as kept across restarts."""
+        return {
+            "songs": {
+                "\n".join(pair): list(found) if isinstance(found, cover.Song) else found
+                for pair, found in self._known.items()
+                if isinstance(found, cover.Song) or found == self.NOT_FOUND
+            }
+        }
 
 
 async def _spotify(hass: HomeAssistant, query: str) -> list[dict]:
