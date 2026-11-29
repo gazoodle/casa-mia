@@ -11,8 +11,8 @@ import { playHLS, playWebRTC } from "../../../../app/web/src/webrtc.ts";
 import { Card, LIVE_WAIT_HLS_MS, LIVE_WAIT_MS, type LiveMark, PICTURE_DOWN_MS, ago, channelTier, liveBy, liveLapsed, liveMark, liveOrder, livePlan, liveStatus, playable } from "./common.ts";
 import { CommanderBase } from "./base.ts";
 import { type CaptionPress, detectionChips, latest, latestChip, pressable } from "./detect.ts";
-import { FOLDERS, type Shelf, shelfOf, whenSaid } from "./clips.ts";
-import { isGuest } from "../guest-goodbye.ts";
+import { FOLDERS, guestSince, type Shelf, SIGNED_IN, shelfOf, whenSaid } from "./clips.ts";
+import { codeOpen, isGuest } from "../guest-goodbye.ts";
 import { tierBars } from "../pills.ts";
 import { controlsAt } from "../../../../app/web/src/cameras/controls.ts";
 
@@ -310,12 +310,19 @@ export class CommanderLive extends CommanderBase {
    * the rest of it lets taps through. `tap` is the main picture's own; `more` follows
    * the chips (card.ts: the closer look's chip). Where the camera has recordings and
    * nothing is current, a chip says its latest detection and when, so it is seen there is
-   * something to watch. A guest is never offered the recordings (owner, 2026-11-27): the
-   * card's limit only, as Home Assistant's own Media browser serves any signed-in user. */
+   * something to watch. A guest is offered only the recordings since this browser signed
+   * in, of the last 24 hours, while a code of theirs is open (owner, 2026-11-29: a guest
+   * minding a pet reviews its clips): the card's limit only, as Home Assistant's own Media
+   * browser serves any signed-in user. Everyone else's are as they were. */
   protected caption(title: string, place: string, live: LiveNow | null, tap: () => void, more: unknown = nothing) {
     const { card, main } = this.now();
     const style = labelsOf(card?.layout.labels).main_style;
-    const opens = !isGuest(this.hass!) && FOLDERS.offered(this.hass!, main, () => this.requestUpdate());
+    const again = () => this.requestUpdate();
+    const guest = isGuest(this.hass!);
+    const opens = (!guest || codeOpen(this.hass!)) && FOLDERS.offered(this.hass!, main, again);
+    // A guest's latest detection only from their stay, within the last day (none until it
+    // is known when they signed in).
+    const signedIn = guest && opens ? SIGNED_IN.known(this.hass!, again) : undefined;
     const press: CaptionPress = { press: opens ? (kind) => (this._clips = { camera: main, name: title, shelf: shelfOf(kind ?? "") }) : tap, opens };
     // A press on LIVE, the bars or the status chip is the main picture's own, as on a chip
     // of a camera without recordings: they take the pointer only for their tooltips.
@@ -339,7 +346,8 @@ export class CommanderLive extends CommanderBase {
     const status = s ? pressable(`live-status cm-chip cm-${s.tone}`, s.tip, html`${tierBars(s.tier)}${s.text}`, shown) : nothing;
     const name = opens ? pressable("title", "Its recordings", title, press) : html`<span class="title">${title}</span>`;
     const now = this.detections();
-    const last = opens && !now.length ? latest(this.hass!, this.eventsOf(main), this.firedOf()) : null;
+    const found = opens && !now.length ? latest(this.hass!, this.eventsOf(main), this.firedOf()) : null;
+    const last = !guest || (signedIn !== undefined && found && found.since >= guestSince(signedIn)) ? found : null;
     const chips = now.length
       ? detectionChips(now, press)
       : opens
@@ -371,6 +379,7 @@ export class CommanderLive extends CommanderBase {
       .shelf=${c.shelf}
       .shape=${card ? this.shapeOf(card, c.camera) : 16 / 9}
       .doorbell=${Object.values(this.eventsOf(c.camera)).includes("doorbell")}
+      .guest=${isGuest(this.hass!)}
       @closed=${() => (this._clips = null)}
     ></casa-mia-commander-clips>`;
   }

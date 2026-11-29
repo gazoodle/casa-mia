@@ -97,7 +97,7 @@ def test_a_plugins_mirror_is_its_one_file(tmp_path, monkeypatch):
     assert "category: plugin" in workflow and "hassfest" not in workflow
     readme = (out / "README.md").read_text()
     assert readme.startswith("# Tablet Layout\n")
-    assert "HACS calls that type Dashboard" in readme
+    assert "It is a dashboard plugin: one file" in readme
     assert f"https://github.com/example/{name}/issues" in readme
     # The Over layer's guide follows Tablet Layout's, as a section, before the last one.
     assert readme.index("\n## Over layer\n") < readme.index("\n## Part of Casa Mia\n")
@@ -115,6 +115,24 @@ def test_a_plugins_mirror_is_its_one_file(tmp_path, monkeypatch):
     # manifest's: a release publishes it when that is the release's own.
     built = mirror.git("show", f"HEAD:{mirror.PLUGIN_FILES}/{name}.js").encode()
     assert manifest["version"] == mirror.component_versions.plugin_version(built)
+
+
+@pytest.mark.parametrize("domain", [WATCH, "casa-mia-tablet-layout"])
+def test_a_mirror_says_to_add_it_by_hand_until_hacs_lists_it(
+    domain, tmp_path, monkeypatch
+):
+    by_hand = "A search finds it once it is in HACS's default list."
+
+    mirror.build(domain, REPO, "HEAD", "example", tmp_path / "listed")
+    assert by_hand not in (tmp_path / "listed" / "README.md").read_text()
+
+    monkeypatch.setattr(mirror, "LISTED", set())
+    mirror.build(domain, REPO, "HEAD", "example", tmp_path / "unlisted")
+    readme = (tmp_path / "unlisted" / "README.md").read_text()
+    assert by_hand in readme
+    assert (
+        f"`https://github.com/example/{mirror.MIRRORS[domain]}` as a custom" in readme
+    )
 
 
 def test_the_release_zip_is_the_component_at_its_root(tmp_path):

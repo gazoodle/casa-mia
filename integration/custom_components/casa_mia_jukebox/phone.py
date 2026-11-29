@@ -8,7 +8,7 @@ do by itself is asked for here:
 - `address`: where the page fetches one of them from, asked as each song starts, since
   a link to a file runs out and a station's address is looked up;
 - `token`: Jukebox's own sign-in to Spotify (config_flow.py), for Spotify's player in
-  the page. Home Assistant's Spotify integration is a remote control and may not play.
+  the page.
 
 A library song is a link to the file among Home Assistant's media, signed for this
 login. A station is its own web address; a page reached over https can't play one that
@@ -38,7 +38,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from . import art, find, may, playable, upnp
+from . import find, may, playable, upnp
 from .announce import address
 from .const import DOMAIN
 from .feed import FAVOURITE, Feed, Refused
@@ -78,10 +78,19 @@ def _one(title: str, by: str, uri: str, source: str, **more: Any) -> dict[str, A
     }
 
 
-def _playable(listed: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
-    """Of the songs a speaker listed, those a phone can play, and how many it can't."""
-    songs = [song for one in listed if (song := playable.track(one))]
-    return songs, len(listed) - len(songs)
+def _playable(
+    listed: list[dict[str, Any]], start: int = 1
+) -> tuple[list[dict[str, Any]], int, int]:
+    """Of the songs a speaker listed, those a phone can play, how many it can't, and
+    which of them is the speaker's song number `start` (counted from 1): the first one
+    from there on that a phone can play, as the page's list leaves the others out."""
+    kept = [
+        (number, song)
+        for number, one in enumerate(listed, 1)
+        if (song := playable.track(one))
+    ]
+    at = next((i for i, (number, _) in enumerate(kept) if number >= start), 0)
+    return [song for _, song in kept], len(listed) - len(kept), at
 
 
 class Phone:
@@ -100,11 +109,20 @@ class Phone:
         return who.admin and bool(entries) and "token" in entries[0].data
 
     async def songs(
-        self, who: Who, entity: str, thing: str, kind: str, name: str, by: str
+        self,
+        who: Who,
+        entity: str,
+        thing: str,
+        kind: str,
+        name: str,
+        by: str,
+        start: int = 1,
     ) -> dict[str, Any]:
         """The songs of one thing the page was asked to play. `entity` is a Sonos room
         to read them through; `name` and `by` are what the page shows the thing as, for
-        a song nothing else describes."""
+        a song nothing else describes. `start` is the speaker's number of the song to
+        play first (a playlist played from a song chosen in its editor); the answer's
+        `start` is where that song is in the list given, counted from 0."""
         if entity not in self.feed.rooms:
             raise Refused(f"{entity} is not a Sonos room")
         host = address(self.hass, entity)
@@ -118,7 +136,7 @@ class Phone:
             item, thing = await upnp.favourite_item(*speaker, thing)
             title, picture = upnp.named(item)
             name = title or name
-        found, left = await self._songs(entity, speaker, thing, name, by)
+        found, left, at = await self._songs(entity, speaker, thing, name, by, start)
         if not found:
             raise Refused(
                 f"None of its {left} songs can be played on a phone or tablet: they "
@@ -128,8 +146,8 @@ class Phone:
             )
 
         for song in found:
-            song["picture"] = art.shown(
-                self.feed.art_key, entity, song["picture"] or picture
+            song["picture"] = self.feed.pictures.shown(
+                entity, song["picture"] or picture, song["artist"], song["album"]
             )
         _LOGGER.info(
             "%s: %d songs to play on their own device%s",
@@ -137,7 +155,7 @@ class Phone:
             len(found),
             f", and {left} left out that a phone can't play" if left else "",
         )
-        return {"songs": found, "left_out": left}
+        return {"songs": found, "left_out": left, "start": at}
 
     async def _songs(
         self,
@@ -146,66 +164,54 @@ class Phone:
         thing: str,
         title: str,
         by: str,
-    ) -> tuple[list[dict[str, Any]], int]:
+        start: int,
+    ) -> tuple[list[dict[str, Any]], int, int]:
         if thing.startswith(upnp.SAVED_QUEUES):
-            return _playable(await upnp.detailed(*speaker, thing))
+            return _playable(await upnp.detailed(*speaker, thing), start)
         if thing.startswith(_STREAMS):
-            return [_one(title, "", thing, "radio", live=True)], 0
+            return [_one(title, "", thing, "radio", live=True)], 0, 0
         if streamed := playable.spotify(thing):
             what, uri = streamed
             if what == "track":
-                return [_one(title, by, uri, "spotify")], 0
-            return await self._spotify(entity, what, uri, title), 0
+                return [_one(title, by, uri, "spotify")], 0, 0
+            return await self._spotify(what, uri, title), 0, 0
         if thing.startswith(playable.FILE):
-            return [_one(title, by, thing, "library")], 0
+            return [_one(title, by, thing, "library")], 0, 0
 
         # An album or the like of the music library, by the speaker's own name for it.
         # A favourite's address has the speaker's id in front of that.
         place = thing.partition("#")[2] if thing.startswith("x-rincon-") else thing
         if place.startswith(("A:", "S:")):
-            return _playable(await upnp.library(*speaker, place))
+            return _playable(await upnp.library(*speaker, place), start)
         raise Refused(
             "That can't be played on a phone or tablet: only Spotify, the music "
             "library and radio stations can"
         )
 
-    async def _spotify(
-        self, entity: str, what: str, uri: str, title: str
-    ) -> list[dict[str, Any]]:
-        """The songs of an album or a playlist of Spotify's, as Home Assistant's own
-        browsing lists them: their titles and pictures. Spotify's player says the rest
-        of each as it plays."""
-        entries = self.hass.config_entries.async_loaded_entries(find.SPOTIFY)
-        if not entries:
-            raise Refused(
-                "Home Assistant's Spotify integration isn't set up, so what is in "
-                f"“{title}” can't be listed"
-            )
-        node = await find.ask(
-            self.hass,
-            entity,
-            "browse_media",
-            media_content_type=f"{find.SPOTIFY}://{what}",
-            media_content_id=f"{find.SPOTIFY}://{entries[0].entry_id}/{uri}",
-        )
-        album = node.get("title") or title if what == "album" else ""
-        songs = [
-            _one(
-                child.get("title") or "",
-                "",
-                song[1],
-                "spotify",
-                album=album,
-                picture=child.get("thumbnail") or node.get("thumbnail"),
-            )
-            for child in node.get("children") or []
-            if (song := playable.spotify(child.get("media_content_id") or ""))
-            and song[0] == "track"
-        ]
-        if not songs:
+    async def _spotify(self, what: str, uri: str, title: str) -> list[dict[str, Any]]:
+        """The songs of an album or a playlist of Spotify's, as Jukebox's own sign-in
+        lists them (find.opened): their titles, artists and pictures. Spotify's player
+        says the rest of each as it plays."""
+        if what == "artist":
             raise Refused(
                 f"“{title}” holds no songs itself: open it and choose an album or a song"
             )
+        found = await find.opened(self.hass, what, uri)
+
+        album = found["title"] if what == "album" else ""
+        songs = [
+            _one(
+                item["title"],
+                item["by"],
+                item["media_content_id"],
+                "spotify",
+                album=album,
+                picture=item["picture"],
+            )
+            for item in found["items"]
+        ]
+        if not songs:
+            raise Refused(f"There are no songs in “{title}”")
         return songs
 
     async def address(self, who: Who, uri: str, secure: bool) -> dict[str, str]:
@@ -389,6 +395,7 @@ async def _answer(
         vol.Required("media_content_type"): str,
         vol.Optional("name", default=""): str,
         vol.Optional("by", default=""): str,
+        vol.Optional("start", default=1): vol.All(vol.Coerce(int), vol.Range(min=1)),
     }
 )
 @websocket_api.async_response
@@ -406,6 +413,7 @@ async def _ws_songs(
             msg["media_content_type"],
             msg["name"],
             msg["by"],
+            msg["start"],
         ),
     )
 

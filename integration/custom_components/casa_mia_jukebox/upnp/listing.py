@@ -21,6 +21,7 @@ from .common import (
     SAVED_QUEUES,
     SONOS,
     UPNP,
+    _described,
     _everything,
     _glance,
     _listed,
@@ -153,6 +154,20 @@ async def detailed(
     return [_song(item) for item in items]
 
 
+async def for_keeping(
+    session: aiohttp.ClientSession, host: str, playlist: str
+) -> tuple[list[dict[str, str]], int]:
+    """Every song of a Sonos playlist as it could be put back (kept.py): its address
+    and everything the speaker says of it, as `AddURIToSavedQueue` takes it; and how
+    many songs the playlist has, which is more than were read past MOST."""
+    items, total = await _everything(session, host, playlist, "playlist")
+    songs = [
+        {"uri": item.findtext(f"{DIDL}res") or "", "about": _described(item)}
+        for item in items
+    ]
+    return songs, total
+
+
 async def queue(
     session: aiohttp.ClientSession, host: str, what: str = QUEUE
 ) -> dict[str, Any]:
@@ -164,18 +179,6 @@ async def queue(
     mine = ("address", "track")
     songs = [{k: v for k, v in _song(i).items() if k not in mine} for i in items]
     return {"songs": songs, "total": total}
-
-
-async def covers(session: aiohttp.ClientSession, host: str, playlist: str) -> list[str]:
-    """The pictures of a Sonos playlist's first songs, one for each album among them,
-    as the speaker addresses them: what its tile is made of. Every song has a picture
-    address of its own, even two of one album, so they are told apart by the album."""
-    listed, _ = await _listed(session, host, playlist, "playlist", count=16)
-    found: dict[str, str] = {}
-    for item in listed:
-        if picture := item.findtext(f"{UPNP}albumArtURI"):
-            found.setdefault(item.findtext(f"{UPNP}album") or picture, picture)
-    return list(found.values())
 
 
 async def size(session: aiohttp.ClientSession, host: str) -> int:

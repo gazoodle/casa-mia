@@ -18,6 +18,7 @@ from .modules.auto_dashboards import AutoDashboards
 from .modules.cameras import Cameras
 from .modules.commander import Commander
 from .modules.compositor import (
+    Clips,
     Compositor,
     Gatherer,
     admin_api,
@@ -320,6 +321,13 @@ def main() -> int:
         )
         post_handlers["/compositor/"] = control(compositor, None)  # its buttons
         reads["/compositor/picture"] = picture(compositor)  # the casa_mia service's
+        # A recording made smaller for a screen that can't play it (the clips dialog),
+        # kept in cache/, which the app's backups leave out; the compositor sends it.
+        live = compositor
+        compositor.clips = Clips(
+            CONFIG / "cache" / "clips", ha_url, ha_token, lambda: live.port
+        )
+        reads["/compositor/clip"] = compositor.clips.copy
     else:
         modules["compositor"] = lambda: {"state": "disabled"}
     on_cards: list = []  # told when HA serves new cards (server.make_server)

@@ -3,7 +3,7 @@
 // cameras and plates.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { before, clipOf, dayAt, dayClips, download, EMPTY_STOP, emptyRun, Folders, goesOn, nextDay, nothingOn, parts, reason, resolve, ROOT, shelfOf, type Shown, truncated, whenSaid } from "./clips.ts";
+import { afterFailure, around, before, clipOf, DECODE, dayAt, dayClips, download, EMPTY_STOP, emptyRun, eventOf, Folders, goesOn, guestSince, needsSmaller, nextDay, nothingOn, parts, reason, rememberSmaller, resolve, ROOT, shelfOf, type Shown, SignedIn, smaller, startedSince, startOf, truncated, whenSaid } from "./clips.ts";
 
 const P = `${ROOT}/`;
 const folder = (nvr: string, camera: string, entity?: string) => ({
@@ -136,6 +136,79 @@ test("a day is asked by kind and date, turned newest first, each thumbnail signe
   assert.ok(asked.filter((m) => m.type === "auth/sign_path").every((m) => m.expires >= 3600));
 });
 
+// A clip's address as Home Assistant resolves and signs it: its path URL-encoded.
+const video = (start: string) => `/api/unifiprotect/video/nvr1/cam1/${encodeURIComponent(start)}/${encodeURIComponent(start)}?authSig=s`;
+
+test("a clip's start is read from its address, encoded or not; an address that doesn't say throws", () => {
+  assert.equal(startOf(video("2026-11-27T10:00:00+00:00")), Date.parse("2026-11-27T10:00:00Z"));
+  assert.equal(startOf("/api/unifiprotect/video/nvr1/cam1/2026-11-27T10:00:00+00:00/2026-11-27T10:00:09+00:00"), Date.parse("2026-11-27T10:00:00Z"));
+  assert.throws(() => startOf("/api/unifiprotect/video/nvr1/event/e1/video.mp4?authSig=s"), /no longer says when it started/);
+});
+
+test("a guest's first day: only the clips since they signed in, a resolve each and one more, only those signed", async () => {
+  const day = `${P}nvr1:browse:cam1:smart:range:2026:11:7`;
+  const item = (n: number) => ({ title: `${n}`, media_content_id: `${P}nvr1:event:e${n}`, thumbnail: `/t/e${n}?w=1` });
+  const starts: Record<string, string> = { e1: "08:00", e2: "09:00", e3: "10:00", e4: "11:00" };
+  const { hass, asked } = ha((msg) =>
+    msg.type === "auth/sign_path"
+      ? { path: `${msg.path}&authSig=s` }
+      : msg.type === "media_source/resolve_media"
+        ? { url: video(`2026-11-07T${starts[msg.media_content_id.split(":").pop()]}:00+00:00`) }
+        : msg.media_content_id === day && { title: "07/11/2026 (4)", children: [1, 2, 3, 4].map(item) },
+  );
+  const clips = await dayClips(hass, `${P}nvr1:browse:cam1`, "smart", { y: 2026, m: 11, d: 7 }, Date.parse("2026-11-07T09:00:00Z"));
+  assert.deepEqual(
+    clips.map((c) => c.id),
+    [`${P}nvr1:event:e4`, `${P}nvr1:event:e3`, `${P}nvr1:event:e2`],
+  );
+  assert.equal(asked.filter((m) => m.type === "media_source/resolve_media").length, 4);
+  assert.deepEqual(
+    asked.filter((m) => m.type === "auth/sign_path").map((m) => m.path),
+    ["/t/e4?w=1", "/t/e3?w=1", "/t/e2?w=1"],
+  );
+  // nothing since: none, after the newest is resolved
+  assert.deepEqual(await startedSince(hass, clips, Date.parse("2026-11-07T12:00:00Z")), []);
+});
+
+test("when this browser signed in: its current session's start, asked once; a failure is not kept", async () => {
+  let answer: unknown = Promise.reject({ message: "Timed out" });
+  const { hass, asked } = ha(() => answer);
+  const signedIn = new SignedIn();
+  await assert.rejects(signedIn.of(hass), (err) => reason(err) === "Timed out");
+  answer = [
+    { is_current: false, created_at: "2026-11-01T09:00:00+00:00" },
+    { is_current: true, created_at: "2026-11-28T15:04:05.123456+00:00" },
+  ];
+  assert.equal(await signedIn.of(hass), Date.parse("2026-11-28T15:04:05.123Z"));
+  assert.equal(await signedIn.of(hass), Date.parse("2026-11-28T15:04:05.123Z"));
+  assert.deepEqual(
+    asked.map((m) => m.type),
+    ["auth/refresh_tokens", "auth/refresh_tokens"],
+  );
+  // a session list without the current one: said, not taken as "always"
+  answer = [{ is_current: false, created_at: "2026-11-01T09:00:00+00:00" }];
+  await assert.rejects(new SignedIn().of(hass), /didn't say when this browser signed in/);
+});
+
+test("a guest's recordings start at their sign-in, or 24 hours ago if that is later", () => {
+  const now = Date.parse("2026-11-29T12:00:00Z");
+  assert.equal(guestSince(Date.parse("2026-11-29T09:00:00Z"), now), Date.parse("2026-11-29T09:00:00Z"));
+  // a phone kept signed in since a stay two days ago: the last day only
+  assert.equal(guestSince(Date.parse("2026-11-27T09:00:00Z"), now), Date.parse("2026-11-28T12:00:00Z"));
+});
+
+test("the caption asks when this browser signed in once, however often it redraws", async () => {
+  const { hass, asked } = ha(() => [{ is_current: true, created_at: "2026-11-28T15:04:05+00:00" }]);
+  const signedIn = new SignedIn();
+  let redrawn = 0;
+  assert.equal(signedIn.known(hass, () => redrawn++), undefined);
+  assert.equal(signedIn.known(hass, () => redrawn++), undefined);
+  await signedIn.of(hass);
+  assert.equal(redrawn, 1);
+  assert.equal(signedIn.known(hass, () => redrawn++), Date.parse("2026-11-28T15:04:05Z"));
+  assert.equal(asked.length, 1);
+});
+
 test("the list is said to be cut short only when the console's all-cameras folder says so", async () => {
   const titles: Record<string, string> = {
     [`${P}nvr1:browse:all:smart:range:2026:11:27`]: "Home > Object Detections > November 2026 > 27/11/2026 (1000 TRUNCATED)",
@@ -178,6 +251,42 @@ test("the fallback fetches a clip whole, telling how much has come; a refusal is
   } finally {
     fetch.mock.restore();
   }
+});
+
+test("after a failure: fetched whole unless the decoder failed, then a smaller copy, then said", () => {
+  assert.equal(afterFailure(DECODE, {}), "smaller", "the same bytes would fail the same way");
+  assert.equal(afterFailure(4, {}), "whole");
+  assert.equal(afterFailure(undefined, {}), "whole");
+  assert.equal(afterFailure(4, { whole: true }), "smaller");
+  assert.equal(afterFailure(DECODE, { whole: true }), "smaller");
+  assert.equal(afterFailure(DECODE, { smaller: true }), "said");
+  assert.equal(afterFailure(2, { whole: true, smaller: true }), "said");
+});
+
+test("a smaller copy is asked of Home Assistant by the clip's id, never an address", async () => {
+  const copy = { url: "/api/casa_mia_commander/clip/k.mp4?authSig=s", width: 1280, height: 720, was: "3840 × 2160 hevc" };
+  const { hass, asked } = ha(() => copy);
+  assert.deepEqual(await smaller(hass, `${P}nvr1:event:e1`), copy);
+  assert.deepEqual(asked[0], { type: "casa_mia_commander/clip_copy", media_content_id: `${P}nvr1:event:e1` });
+});
+
+test("the cameras this device couldn't play are kept for its browser as it is, and only that", () => {
+  const kept = new Map<string, string>();
+  const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+  const webview = "Mozilla/5.0 (Linux; Android 15) Chrome/157.0";
+  assert.equal(needsSmaller("camera.gate", store, webview), false);
+
+  rememberSmaller("camera.gate", store, webview);
+  rememberSmaller("camera.gate", store, webview); // once
+  rememberSmaller("camera.yard", store, webview);
+  assert.equal(needsSmaller("camera.gate", store, webview), true);
+  assert.equal(needsSmaller("camera.shed", store, webview), false, "another camera plays at full size");
+  assert.deepEqual(JSON.parse(kept.get("casa-mia-clips-smaller")!).cameras, ["camera.gate", "camera.yard"]);
+
+  // A WebView updated since: the full size is tried again.
+  assert.equal(needsSmaller("camera.gate", store, "Mozilla/5.0 (Linux; Android 15) Chrome/158.0"), false);
+  kept.set("casa-mia-clips-smaller", "not json");
+  assert.equal(needsSmaller("camera.gate", store, webview), false);
 });
 
 test("a chip's time: today's, yesterday's, the weekday's within the week, else the date", () => {
@@ -226,4 +335,41 @@ test("a run of empty days is one line; a day with clips, loading or failed has i
   const run = (parts(list)[1] as { empty: { y: number; m: number; d: number }[] }).empty;
   assert.match(nothingOn(run), /^Nothing recorded from .*24.* to .*26/);
   assert.match(nothingOn([run[0]]), /^Nothing recorded on .*26/);
+});
+
+test("a clip's event id is read from its id", () => {
+  assert.equal(eventOf(`${P}nvr1:event:65a1b2c3`), "65a1b2c3");
+  assert.equal(eventOf(`${P}nvr1:browse:cam1`), "");
+});
+
+test("an incident's events are clips on their camera's console, named by its device, in Home Assistant's time zone", async () => {
+  const at = Date.UTC(2026, 10, 27, 14, 2, 10);
+  const events = [
+    { at, entity: "event.gate_vehicle", event_id: "v1", kind: "vehicle" },
+    { at: at + 40_000, entity: "event.shed_object", event_id: "p1", kind: "person" }, // a camera with no recordings
+    { at: at + 70_000, entity: "event.yard_sound", event_id: "s1", kind: "bark" },
+  ];
+  const { hass, asked } = ha((msg) => (msg.type === "casa_mia_commander/incident" ? { events, since: at - 1000 } : LIBRARY[msg.media_content_id]));
+  Object.assign(hass, {
+    entities: { ...ENTITIES, "event.gate_vehicle": { device_id: "gate" }, "event.shed_object": { device_id: "shed" }, "event.yard_sound": { device_id: "yard" } },
+    devices: { gate: { name: "G4 Bullet", name_by_user: "Gate" }, yard: { name: "Yard" } },
+    config: { time_zone: "Asia/Tokyo" },
+  });
+
+  const found = await around(hass, `${P}nvr1:event:v1`, new Folders());
+  assert.deepEqual(asked[0], { type: "casa_mia_commander/incident", event_id: "v1" });
+  assert.equal(found.since, at - 1000);
+  assert.deepEqual(
+    found.clips.map((c) => [c.id, c.what, c.icon]),
+    [
+      [`${P}nvr1:event:v1`, "Gate: Vehicle", "mdi:car"],
+      [`${P}nvr2:event:s1`, "Yard: Barking", "mdi:dog"],
+    ],
+  );
+  assert.match(found.clips[0].when, /^(23|11):02:10/, "nine hours on, in this browser's language");
+});
+
+test("a reason is said without a full stop of its own, as the dialog ends the sentence", () => {
+  assert.equal(reason({ code: "unknown_command", message: "Unknown command." }), "Unknown command");
+  assert.equal(reason(new Error("Timed out")), "Timed out");
 });

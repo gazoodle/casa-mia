@@ -12,11 +12,13 @@ export const FIND = "casa-mia-jukebox-find";
 /** How long after the last letter the search is made (ms), so that a word being typed
  * isn't searched for letter by letter. */
 const PAUSE = 400;
+/** The playlists a song is in, as a person says them: "A, B and C". */
+const AND = new Intl.ListFormat("en-GB", { type: "conjunction" });
 /** One place being browsed: none of `items` and `why` while it is being asked for. */
 type Place = { title: string; items?: Favourite[]; why?: string };
 
 export class Find extends LitElement {
-  static properties = { room: {}, changes: { type: Number }, fresh: { type: Number }, carry: { type: Boolean }, _carried: { state: true }, _query: { state: true }, _found: { state: true }, _why: { state: true }, _trail: { state: true } };
+  static properties = { room: {}, changes: { type: Number }, fresh: { type: Number }, carry: { type: Boolean }, _carried: { state: true }, _query: { state: true }, _found: { state: true }, _why: { state: true }, _unknown: { state: true }, _trail: { state: true } };
   hass!: { connection?: any; hassUrl?: (path: string) => string; [key: string]: any };
   room = "";
   /** The class for a thing the player is waiting on a speaker for, and a count that
@@ -38,6 +40,8 @@ export class Find extends LitElement {
   /** What the search found: none while it is being made. */
   _found?: Source[];
   _why?: string;
+  /** Why the search couldn't say which playlists its songs are in. */
+  _unknown: string | null = null;
   /** The places opened, the top of what can be played first. */
   _trail: Place[] = [];
   private _typed?: ReturnType<typeof setTimeout>;
@@ -110,14 +114,14 @@ export class Find extends LitElement {
     this._query = (e.target as HTMLInputElement).value;
     this._trail = this._trail.slice(0, 1);
     clearTimeout(this._typed);
-    [this._found, this._why] = [undefined, undefined];
+    [this._found, this._why, this._unknown] = [undefined, undefined, null];
     const asked = ++this._asked; // whatever was being searched for is no longer wanted
     const query = this._query.trim();
     if (!query) return;
     this._typed = setTimeout(
       () =>
         search(this.hass, this.room, query).then(
-          (found) => asked === this._asked && (this._found = found.sources),
+          (found) => asked === this._asked && ([this._found, this._unknown] = [found.sources, found.playlists_unknown]),
           (err) => asked === this._asked && (this._why = reason(err)),
         ),
       PAUSE,
@@ -154,7 +158,7 @@ export class Find extends LitElement {
     return html`
       <button class="t" ?disabled=${!more && !item.can_play} @click=${() => (more ? this._open(item) : choose())}>
         ${art(this.hass, item.picture, item.title)}
-        <span><b>${item.title}</b>${item.by ? html`<small>${item.by}</small>` : nothing}</span>
+        <span><b>${item.title}</b>${item.by ? html`<small>${item.by}</small>` : nothing}${item.in?.length ? html`<small>In ${AND.format(item.in)}</small>` : nothing}</span>
         ${more ? icon("chevron") : nothing}
       </button>
       ${item.can_play ? html`<button class="ib" @click=${choose} aria-label="Play ${item.title}, or add it to the queue">${icon("plus")}</button>` : nothing}`;
@@ -163,12 +167,13 @@ export class Find extends LitElement {
   private _results() {
     if (this._why) return html`<p class="note">The search couldn't be made: ${this._why}</p>`;
     if (!this._found) return html`<p class="note">Searching the music library and Spotify…</p>`;
-    return this._found.map((source) => {
+    const unknown = this._unknown ? html`<p class="note">Which playlists these songs are in isn't known: ${this._unknown}</p>` : nothing;
+    return [unknown, ...this._found.map((source) => {
       const folders = [...new Set(source.items.map((i) => i.folder))];
       return html`<h3>${source.name}</h3>
         ${source.why ? html`<p class="note">${source.name} couldn't be searched: ${source.why}</p>` : source.items.length ? nothing : html`<p class="note">Nothing found.</p>`}
         ${folders.map((folder) => html`<h4>${folder}</h4>${source.items.filter((i) => i.folder === folder).map((i) => this._row(i))}`)}`;
-    });
+    })];
   }
 
   private _browsing() {

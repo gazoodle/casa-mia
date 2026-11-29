@@ -1,7 +1,7 @@
 // The Camera Commander card's first layer (see index.ts for how it works): the picture
 // stream, its size and token, and whether the card is in sight.
 import { LitElement } from "lit";
-import { atHome, type Fit, fitOf, type Hass, inDialog, LOOK, lookCss, ratioFor, screenRatio, watchRoom } from "../ha.ts";
+import { atHome, type Fit, fitOf, gapsOf, type Hass, inDialog, LOOK, lookCss, ratioFor, screenRatio, watchRoom } from "../ha.ts";
 import { Motion, MOTION } from "./motion.ts";
 import { Detect, type Detection } from "./detect.ts";
 import { Config, Card, dashboard, LEAVE_AFTER, VERSION, BLANK, SETTLE_MS, Size, askFor, framesAddress, pictureToken, pictureDown, NO_FRAME_MS, throughHa, givesUpDirect } from "./common.ts";
@@ -21,6 +21,7 @@ export class CommanderBase extends LitElement {
     _size: { state: true },
     _natural: { state: true },
     _fit: { state: true },
+    _gaps: { state: true },
     _width: { state: true },
     _token: { state: true },
     _shown: { state: true },
@@ -65,6 +66,12 @@ export class CommanderBase extends LitElement {
   _size: Size | null = null; // the picture asked for: this card's size, once it settles
   _box: [number, number] = [0, 0]; // this card's box now, CSS px (for the debug figures)
   _fit: Fit | null = null; // where it stands (ha.ts: fitOf), once measured
+  /** Its box's distance from the screen's edges (ha.ts: gapsOf), once measured: which ends
+   * of the main area's controls keep their room (controls.ts: roomAt). Measured with the
+   * rest, when its size or the window's changes. */
+  // ponytail: a move that keeps its size (a header hidden after the page drew, over a card
+  // in a section) is seen at the next resize only; measure on that change too if a tablet shows it.
+  _gaps: { top: number; right: number; bottom: number; left: number } | null = null;
   protected settle = 0;
   protected resize = new ResizeObserver(([entry]) => {
     const { width, height } = entry.contentRect;
@@ -82,6 +89,9 @@ export class CommanderBase extends LitElement {
   protected measure = () => {
     const fit = fitOf(this, this.layout === "grid" && typeof this._config?.grid_options?.rows === "number");
     if (JSON.stringify(fit) !== JSON.stringify(this._fit)) this._fit = fit;
+    const box = this.renderRoot?.querySelector(".box");
+    const gaps = box ? gapsOf(box) : null;
+    if (JSON.stringify(gaps) !== JSON.stringify(this._gaps)) this._gaps = gaps;
     if (this.clientWidth !== this._width) this._width = this.clientWidth;
   };
   protected widthWatch = new ResizeObserver(() => this.measure());

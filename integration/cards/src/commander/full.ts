@@ -10,7 +10,7 @@
 // camera's PTZ action with that preset, as the app built it (cameras.py: preset_calls).
 import { css, html, nothing } from "lit";
 import { fire, type Hass } from "../ha.ts";
-import { alignOf, controlsAt, foldPresets, twoTaps, zoomOf, zoomPct, zoomStep } from "../../../../app/web/src/cameras/controls.ts";
+import { alignOf, controlsAt, foldPresets, type Gaps, roomAt, twoTaps, zoomOf, zoomPct, zoomStep } from "../../../../app/web/src/cameras/controls.ts";
 import type { Card, Preset } from "./common.ts";
 
 /** States a control can't be used in: shown dimmed and said, never a dead button. */
@@ -58,7 +58,8 @@ export type Lines = {
 export const armKey = (entity: string, hass: Hass) => `${entity}=${hass.states[entity]?.state}`;
 
 /** The camera's controls and presets (after the card's own buttons) along their edge of
- * `place`: the full screen, or the main area (Config.main_controls), `size` px. The wide
+ * `place`: the full screen, or the main area (Config.main_controls), `size` px and `gaps`
+ * from the screen's edges (an end by one keeps a chip's height of room: roomAt). The wide
  * or the tall edge goes by the shape of that place, not the screen's: a main area can be
  * wide on an upright tablet. The buttons have the style guide's chip size, font and shape
  * (pills.css: cm-chip), one size on every device, in white on black at the camera's
@@ -68,7 +69,7 @@ export const armKey = (entity: string, hass: Hass) => `${entity}=${hass.states[e
  * of the bar (under a bar at the top, left of one on the right). A camera
  * with a zoom always has one Zoom button (owner, 2026-11-27), which opens its stepper the
  * same way: out, the level, in, and Reset (all the way out). */
-export function controlsBar(el: HTMLElement, hass: Hass, camera: Card["cameras"][string], place: string, size: [number, number], own: Own[], lines: Lines) {
+export function controlsBar(el: HTMLElement, hass: Hass, camera: Card["cameras"][string], place: string, size: [number, number], gaps: Gaps, own: Own[], lines: Lines) {
   const controls = camera.controls ?? [];
   const presets = camera.presets ?? [];
   if (!controls.length && !own.length && !presets.length && !camera.zoom) return nothing;
@@ -190,7 +191,7 @@ export function controlsBar(el: HTMLElement, hass: Hass, camera: Card["cameras"]
   return html`<div class="controls-area" style=${place}>
     ${opened || armedHere ? html`<div class="controls-away" @click=${() => opened && lines.show(lines.open as Line)}></div>` : nothing}
     <div class="controls" style="--cm-chip-align:${alignOf(at)};--cm-chip-alpha:${at.opacity}%" data-edge=${edge}>
-      <div class="controls-group">
+      <div class="controls-group" data-room=${roomAt(edge, gaps)}>
         <div class="controls-line">
           ${chips}${lines.failed ? html`<span class="cm-pill cm-filled cm-bad failed">${lines.failed}</span>` : nothing}
         </div>
@@ -336,20 +337,26 @@ export const fullStyles = css`
   .controls[data-edge="right"] .controls-group { flex-direction: row-reverse; }
   .controls[data-edge="left"] .controls-line,
   .controls[data-edge="right"] .controls-line { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
-  /* A chip's height of room at each end of the edge, so the first button isn't hard
-     against the frame, where a finger misses it and presses the one below (owner,
-     2026-11-26). The end buttons' tap areas reach across that room, so a tap a little
-     short still hits them. */
-  .controls[data-edge="top"] .controls-group,
-  .controls[data-edge="bottom"] .controls-group { padding-inline: 22px; }
-  .controls[data-edge="left"] .controls-group,
-  .controls[data-edge="right"] .controls-group { padding-block: 22px; }
-  .controls[data-edge="top"] .control:first-child::after,
-  .controls[data-edge="bottom"] .control:first-child::after { left: -22px; }
-  .controls[data-edge="top"] .control:last-child::after,
-  .controls[data-edge="bottom"] .control:last-child::after { right: -22px; }
-  .controls[data-edge="left"] .control:first-child::after,
-  .controls[data-edge="right"] .control:first-child::after { top: -22px; }
-  .controls[data-edge="left"] .control:last-child::after,
-  .controls[data-edge="right"] .control:last-child::after { bottom: -22px; }
+  /* A chip's height of room at an end of the edge by the screen's edge (data-room:
+     controls.ts roomAt), so the first button isn't hard against the frame, where a finger
+     misses it and presses the one below (owner, 2026-11-26). Not where something already
+     stands between the two, where it was wasted (owner, 2026-11-27). The end buttons' tap
+     areas reach across that room, so a tap a little short still hits them; without it
+     they stop, as they would reach over the tiles beside. */
+  .controls[data-edge="top"] [data-room~="start"],
+  .controls[data-edge="bottom"] [data-room~="start"] { padding-inline-start: 22px; }
+  .controls[data-edge="top"] [data-room~="end"],
+  .controls[data-edge="bottom"] [data-room~="end"] { padding-inline-end: 22px; }
+  .controls[data-edge="left"] [data-room~="start"],
+  .controls[data-edge="right"] [data-room~="start"] { padding-block-start: 22px; }
+  .controls[data-edge="left"] [data-room~="end"],
+  .controls[data-edge="right"] [data-room~="end"] { padding-block-end: 22px; }
+  .controls[data-edge="top"] [data-room~="start"] .control:first-child::after,
+  .controls[data-edge="bottom"] [data-room~="start"] .control:first-child::after { left: -22px; }
+  .controls[data-edge="top"] [data-room~="end"] .control:last-child::after,
+  .controls[data-edge="bottom"] [data-room~="end"] .control:last-child::after { right: -22px; }
+  .controls[data-edge="left"] [data-room~="start"] .control:first-child::after,
+  .controls[data-edge="right"] [data-room~="start"] .control:first-child::after { top: -22px; }
+  .controls[data-edge="left"] [data-room~="end"] .control:last-child::after,
+  .controls[data-edge="right"] [data-room~="end"] .control:last-child::after { bottom: -22px; }
 `;

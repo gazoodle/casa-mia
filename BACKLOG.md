@@ -4,8 +4,6 @@ Not scheduled. Sections are in order of their latest change; newest ideas first 
 
 ## Cameras, Camera Commander and the compositor
 
-- **The room before the first camera control only where it touches the screen's edge** (owner, 2026-11-27). The controls keep a chip's height of room (22 px) at each end of their edge (`integration/cards/src/commander/full.ts`, the `padding-inline` and `padding-block` on `.controls-group`, added 2026-11-26) so a finger can reach the first button past a wall tablet's bezel, which gets in the way at the screen's edge. That room is needed only where the bar's end is at or near the screen's edge, most often the top end with the camera full screen (the Full button is usually first). Where there is already a border between the bar's end and the screen's edge, the room is wasted and can go.
-
 - **A commander on a guest Wi-Fi: live video is slow to start and keeps dropping** (found 2026-11-12, an iPad in Safari signed in as a guest). On the main network the same iPad and page are instant, so the cause is what the guest network may reach, not Safari or the card. Where it stands:
   - **Seen on the guest network:** the low channel plays; the medium channel shows a first frame and is lost about 10 seconds later, on a regular cycle; nothing arrives on the high channel. Each loss and return also restarts the card's picture stream (see below), which is what makes the page feel slow.
   - **Ports that are known, guest network to the box, all TCP:** Home Assistant's own port, the guest sign-in's (8675), the compositor's (8099; optional since 2026.11.6-b4, as the card falls back through Home Assistant) and 18555, the built-in go2rtc's WebRTC port.
@@ -27,11 +25,10 @@ Not scheduled. Sections are in order of their latest change; newest ideas first 
 - **Commander auto-layout** (asked 2026-10-10). Place a commander's cameras for you: fill the edges in order from a chosen start, tiles square. A `layout.json` option, in both engines, with cases.
 - **Which channel is live, and better pictures on offer** (agreed with the owner 2026-11-27; step 1, the stream carried into full screen, is b31; step 2, the channel's letter in the caption and a chip for what live is doing, is b34, the letter replaced by a LIVE pill and bars in b37). Step 3: the cameras, commander and compositor docs recommend RTSP on for all three channels in Protect and the medium and low entities on in HA (check HA's Protect docs for its defaults first); the Cameras page and an HA Repair say which channels of a camera in use are switched off, following the entity registry's events. Not known: whether a channel with RTSP off in Protect is in HA's registry at all, and whether one switched on later reaches a camera already added.
 - **Remove `casa_mia_commander/fired.py` once Home Assistant 2026.12 is the oldest supported** (worked round in 2026.11.14-b35). UniFi Protect's ring, smart detection, motion, package and sound entities came back unknown after a restart, their time lost, because Protect closed its events websocket before its state callbacks and the entities were saved as unavailable. Fixed upstream in core PR #192994 (merged 2026-11-16, issue #192255), in 2026.12.0b0 and not in 2026.11.3. With the fix, each entity keeps its own time and `fired.py` gives the card nothing, so it is harmless until removed: the module, the select's `fired` attribute, the card's `firedOf`, the recorder in the manifest's `after_dependencies`, and `tests_ha/test_commander_fired.py`.
-- **Incidents: a detection's linked events on other cameras** (owner's idea, 2026-11-27). The detections and their clips (`docs/design/commander-detections.md`, built in 2026.11.14-b24 to b33; it took the place of "The card shows the kind" in the item below) show one camera's recordings, one kind at a time. The idea: for a detection, look for other events at a similar time (within a threshold), on the other cameras and of other kinds, and gather them into an incident to review as one, such as a car at the gate followed by a ring at the doorbell. To settle before designing:
-  - **A time for each event.** The clip lists give none that can be read: an item's date and time are in the server's locale, and the spec says never to parse them. Event entities' recorded history has the times but no `event_id`, so it can't lead to a clip. Not known: whether the Protect integration's own event objects (with their start and end) can be reached from inside Home Assistant, and whether a Protect event id carries its time.
-  - **The threshold:** a window round one event, or events chained while each starts within some seconds of the last one ending; and whether across a console's cameras or only a commander's.
-  - **What review means:** an incident's clips in time order across cameras, played one after another or side by side, and whether an incident can be kept (marked as reviewed, saved or shared).
-  - **What it costs:** the dialog already lists the all-cameras folder for the same kind and day (its truncation check), which may hold the other cameras' events at no extra fetch, if each item says which camera it is from (not known).
+- **Incidents, later steps** (owner's idea, 2026-11-27; Around then, a line of chips under the clips dialog's preview with Play all, is built: `docs/design/commander-detections.md`). Not built:
+  - **Side by side:** an incident's clips playing together, one per camera, rather than one after another.
+  - **Keeping an incident:** marked as reviewed, saved or shared.
+  - **Events from before the log:** the integration's log (`incidents.py`) starts empty. Older clips could be placed from Protect's media library by resolving each clip of a day (its address has its camera and start), a resolve per clip.
 - **Cameras: every detection a camera has, and choosing the main camera by them** (asked 2026-10-09). Cameras know one motion sensor each today. UniFi Protect's also offer person, vehicle, animal, package, plate, face; sounds (baby cry, barking, glass break, smoke and CO alarms); and states such as is dark, mostly each with its own detection switch.
   - **Gather them in discovery:** per camera, every detection sensor paired with its switch, by kind (Protect's translation keys where present, else device class and name); a small table of known kinds; generic, not one integration.
   - **Show them on the Cameras page:** which detections, which are off, and live in its preview.
@@ -51,7 +48,7 @@ Not scheduled. Sections are in order of their latest change; newest ideas first 
 - **Who sees which commander** (issue #4): visibility on each commander's whole view, by form factor, platform or user; the phone needs a single-page navigator. The Portrait screens and Phones settings were kept for this.
 - **A small outer border on the Commander card**, so its picture's edges never land on the screen's last pixels. The card rounds its size to 8 device px, and a WebView can be bigger than its screen: on a wall tablet (density 170) the page was 1342 × 801 device px on a 1340 × 800 screen, cutting the debug overlay's corners. Worth raising with KS's author, with those figures.
 - **Frames over the WebSocket have no lease** (2026.11.5-b3; the fix itself was seen working by the owner on 2026-11-11). In Safari over https the Commander's picture comes as frames over a WebSocket. A socket that stays open and sends nothing leaves a frozen picture with nothing said, as the `<img>` stream does. The compositor sends a frame again at its keep-alive, so the card could count a picture as current only while frames arrive, and say how long ago the last one came.
-- **Hardware video decoding for the compositor's streams** (considered 2026-10-07). Since b52 keyframes-only cut decoding about 16x, so measure first (the compositor page's CPU column). The owner's N150 has Quick Sync; PyAV's wheel has the QSV decoders; missing are `/dev/dri` (`video: true`) and Intel's driver (30–60 MB). **Constraint:** one image for every HA box (amd64 and aarch64), so no Intel-only packages for everyone. Options: amd64-only drivers, install on demand when an Intel GPU is found, or HA's go2rtc/ffmpeg doing it. Decode on the GPU when present, software otherwise, and say which on the page.
+- **Hardware video decoding for the compositor's streams** (considered 2026-10-07). Since b52 keyframes-only cut decoding about 16x, so measure first (the compositor page's CPU column). The owner's N150 has Quick Sync; PyAV's wheel has the QSV decoders; missing are `/dev/dri` (`video: true`) and Intel's driver (30–60 MB). **Constraint:** one image for every HA box (amd64 and aarch64), so no Intel-only packages for everyone. Options: amd64-only drivers, install on demand when an Intel GPU is found, or HA's go2rtc/ffmpeg doing it. Decode on the GPU when present, software otherwise, and say which on the page. The clips dialog's smaller copies (2026.11.16-b1, `compositor/clips.py`) decode full-size H.265 in software too; their log lines say how long each took.
 - **Compositor follow-ups:** move `gen_dashboard.py`, `discover_entities.py` and their tests from `tablet-provision/composite-test` into `tools/`; a "Camera compositor" device in the integration (state, groups, streams); verify the Supervisor proxy carries the camera stills and the HLS warm-up websocket before cutting the tablets over from the Mac.
 
 ## Stock (an idea, not started)
@@ -102,17 +99,21 @@ across Sonos, Spotify and the local library, in place of Music Assistant. The na
   Spotify. A new playlist is made before its song is put in, so if that fails an
   empty playlist is left (the reason is said). None of b4 to b7's playlist work has
   been tried on a real speaker: do that first.
-- **Every playlist change put back, once the playlists are copied** (owner, 2026-11-26).
-  The owner is to ask for Jukebox to copy all the Sonos playlists into the integration's
-  data, so that Home Assistant's backups hold them. With that copy, deleting a playlist,
+- **Every playlist change put back, from the copy of the playlists** (owner, 2026-11-26).
+  Jukebox copies all the Sonos playlists into Home Assistant's storage since
+  2026.11.16-b6 (`kept.py`: `.storage/casa_mia_jukebox.playlists`, each playlist's last
+  versions, and deleted ones kept), so Home Assistant's backups hold them. With that
+  copy, deleting a playlist,
   saving the queue over one and taking out repeated songs can be put back from the toast,
   as a replaced or cleared queue is since 2026.11.14-b8 (`undo.py`), and their red
   questions can go: red is for what can't be got back (the `Sure` tones in
   `integration/cards/src/jukebox/pick.ts`). Not yet tried on a real speaker: putting a
   queue back, its copy kept as "Jukebox undo copy (room)".
 - **Restoring the playlists from a backup** (owner, 2026-11-26: later, after the copy
-  above). Offer to put a playlist back from the copy in the integration's data, after
-  it was deleted or changed in Sonos, or after a restore of Home Assistant.
+  above). Offer to put a playlist back from the copy (`kept.py`), one of its versions,
+  after it was deleted or changed in Sonos, or after a restore of Home Assistant. Each
+  song's `about` is the speaker's own description of it, as `AddURIToSavedQueue` takes
+  it.
 - **Jukebox adds no media players** (owner, 2026-11-20). Each room stays the single
   entity that Home Assistant's Sonos integration makes. Jukebox's card, its services and
   the Sonos app all drive that one entity. Why: Music Assistant wraps each speaker in a
@@ -167,9 +168,11 @@ across Sonos, Spotify and the local library, in place of Music Assistant. The na
     Port, and a Spotify song is not handed over to the Spotify app. Left:
     - **It works on the owners' two iPads** (owner, 2026-11-24, b26). Not known to
       have been tried: an iPhone or an Android phone with this build; the lock
-      screen's buttons while Spotify's player has the sound; a library song that isn't
-      MP3, AAC or FLAC (a browser plays no WMA); the token renewed after its hour; a
-      long listen with the device locked in the companion app.
+      screen's buttons while Spotify's player has the sound; the token renewed after
+      its hour; a long listen with the device locked in the companion app. A WMA file
+      of the library was tried on an iPad (2026-11-28) and can't be played, as no
+      browser plays WMA: the owner is having the library's WMA files converted to AAC,
+      and the Sonos playlists changed to match, rather than Jukebox working round them.
     - Who may have Spotify on their own device is hosts only, and the room isn't
       offered on the house's own screens: both my choices, for the owner to rule on.
     - A station shows its name and not the song it is playing (the stream's own
@@ -485,7 +488,9 @@ the Gazette's own work is parked below it.
     digit clocks (like the departure board's style), and more. The one clock exists since
     2026.11.14-b23: Casa Mia Clock (`integration/cards/src/clock/`), which since b25 is
     HA's own clock scaled to fill its place. Each design of ours becomes another
-    `clock_style` of it, drawn by us beside HA's digital and analogue.
+    `clock_style` of it, drawn by us beside HA's digital and analogue. The first is
+    Kitchen (2026.11.16-b2, `clock/kitchen.ts` and `face.ts`), drawn from a photo of an
+    open-frame iron wall clock; the next ones follow its pattern.
   - **More knobs and colours**: everything someone would need to style their own board
     from the basic controls.
   Open for the session: the cards' names and categories, what a panel's ordering looks
@@ -1188,23 +1193,12 @@ Beta since 2026.10.11. Its guide (`docs/applets/sensor-watch.md`) says what it d
 
 ## Next: Casa Mia, the public release
 
-- **The HACS catalog submissions (2026-11-20).** Love it or Loathe it (#14085) and Tablet
-  Layout (#14586) were merged on 2026-11-26. Open: Sensor Watch hacs/default#13883,
-  Dash-Bored #14577 and Jukebox #14999 (and ha-dial #14569, not Casa Mia's). Every review
-  Frenck left on Sensor Watch and Dash-Bored is answered in the mirrors' 2026.11.12 and
-  2026.11.13 releases, and the owner re-requested review on 2026-11-25. Dash-Bored's page
-  can still reload itself, but only when switched on in Configure; he asked for it to be
-  dropped, so it may come back. Don't request a review otherwise: HACS's template says
-  that gets a pull request closed.
-- **Jukebox's catalog submission** (hacs/default#14999, opened 2026-11-26). Frenck
-  asked for four changes on 2026-11-27. Done in 2026.11.15-b1: search with Jukebox's own
-  sign-in, stations a speaker named and a signed relay (`phone.Stream`), the Spotify
-  token for administrators only. Done in b2: no script of Spotify's in Home Assistant's
-  page (`spotify.ts` drives Spotify's frame). Open:
-  - Release the mirror and re-request review, replying that his sandboxed frame can't
-    play (Chromium refuses encrypted media in an opaque origin, measured) and that
-    Spotify's player now runs only in Spotify's own frame.
-  - Not raised yet: `art.View` is `requires_auth = False`, guarded by one key per start
+- **After the HACS catalog reviews.** All five are in HACS's default list: Sensor Watch,
+  Love it or Loathe it, Dash-Bored and Tablet Layout since 2026-11-26, Jukebox
+  (hacs/default#14999) since 2026-11-28. Dash-Bored's page can still reload itself, but
+  only when switched on in Configure; Frenck asked for it to be dropped, so it may come
+  back. Left over from Jukebox's review:
+  - Not raised: `art.View` is `requires_auth = False`, guarded by one key per start
     shared by every page; it also fetches from Spotify's picture servers. Fix as the
     relay was: addresses signed for each connection's login (`async_sign_path`).
   - Lesser, not raised: `upnp.py` asks the speakers directly over UPnP for what Home Assistant's

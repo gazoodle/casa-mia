@@ -37,10 +37,10 @@ from .common import (
     call,
 )
 from .listing import (
-    covers,
     detailed,
     favourite_addresses,
     favourite_item,
+    for_keeping,
     library,
     named,
     playlists,
@@ -77,6 +77,7 @@ from .saved import (
     playlist_new,
     playlist_remove,
     playlist_send,
+    same,
     spotify,
 )
 
@@ -103,11 +104,11 @@ __all__ = [
     "call",
     "changes",
     "clear",
-    "covers",
     "delete_playlist",
     "detailed",
     "favourite_addresses",
     "favourite_item",
+    "for_keeping",
     "go_to",
     "holds",
     "insert",
@@ -130,6 +131,7 @@ __all__ = [
     "queue_favourite",
     "remove",
     "rest",
+    "same",
     "save",
     "size",
     "songs",

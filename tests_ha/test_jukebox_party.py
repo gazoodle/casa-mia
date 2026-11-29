@@ -40,6 +40,7 @@ class Speaker:
         self.song = 2
         self.playing = True
         self.saved = {}  # the Sonos playlists: id to (name, songs)
+        self.changes = 0  # the playlists' one change number (SQ:'s UpdateID)
         self.rel = "0:00:00"  # how far into the song
         self.asked = []
         self.refuses = set()
@@ -77,16 +78,19 @@ class Speaker:
         return {
             "Result": f'<DIDL-Lite xmlns="{didl}" xmlns:dc="{dc}">{items}</DIDL-Lite>',
             "TotalMatches": total,
+            "UpdateID": self.changes,
         }
 
     def SaveQueue(self, said):
         self.made = getattr(self, "made", 0) + 1
         id = f"SQ:{self.made}"
         self.saved[id] = (said["Title"], list(self.queue))
+        self.changes += 1
         return {"AssignedObjectID": id}
 
     def DestroyObject(self, said):
         del self.saved[said["ObjectID"]]
+        self.changes += 1
 
     def RemoveAllTracksFromQueue(self, said):
         self.queue, self.song, self.playing = [], 0, False

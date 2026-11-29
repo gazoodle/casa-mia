@@ -105,7 +105,19 @@ labels did: `compositor_enabled` is **Camera Commander**, `camera_dashboard_enab
     `clock`, the card's config passed through) and its editor HA's clock editor, so it
     has all of HA's options; the card scales it whole into its place with one transform,
     measured by a ResizeObserver (the owner's exception to fixed sizes, CLAUDE.md). b23's
-    own drawing had a fraction of HA's options and was replaced the same day. Buttons are `pills.css` chips in a CSS grid; a tap fires `hass-action`, so
+    own drawing had a fraction of HA's options and was replaced the same day.
+  - **Clock faces of our own** (2026.11.16-b2): `clock_style: kitchen` is drawn by
+    `kitchen.ts` (one static SVG frame; each hand its own element turned by a CSS
+    animation, as HA's hands are; shadows as blurred copies in a wrapper that doesn't
+    turn), with the shapes in `face.ts`. HA's analogue clock is still made out of sight
+    for its grid sizes. The editor (`editor.ts`) draws HA's clock editor out of sight
+    (given Kitchen as Analog, since HA's editor rejects other styles) and takes its form:
+    the `ha-form`'s `schema`, `computeLabel` and `computeHelper`. It then draws the form
+    with the style row as a select, and shows only Kitchen's rows for Kitchen (rules in
+    `common.ts`). If a later HA's form can't be taken, it shows HA's editor and says so.
+    Seen on the VM (HA 2026.11.1) in light and dark, in a commander's last place, and the
+    editor switching styles by real clicks.
+  - Buttons are `pills.css` chips in a CSS grid; a tap fires `hass-action`, so
     HA runs it. Its editor is ha-form's object selector with `multiple` and `fields`. Seen
     on the VM in the place at 1280 x 800 and 393 x 852; a real tap on a chip there
     navigated.
@@ -143,6 +155,24 @@ labels did: `compositor_enabled` is **Camera Commander**, `camera_dashboard_enab
   stand-in page, which missed both the phone's status bar and the b33 collapse on the
   owner's Mac (never reproduced): check a dialog on a phone in the iOS app before calling
   it done. Seven hand-rolled card dialogs: BACKLOG, "One dialog for the cards".
+  2026.11.16-b1: **a smaller copy** for a device that can't decode a clip (the wall
+  tablets can't take Protect's full-size H.265: settled by the owner, 2026-11-27, don't
+  re-diagnose; only after the error, with a callout, owner 2026-11-28). Card:
+  `clips.ts` `afterFailure`, `smaller`, `needsSmaller` (per camera, with the user agent);
+  integration `casa_mia_commander/clips.py` (websocket `clip_copy`, guest check
+  `guest_login/guest.py: is_guest`, relay view with Range); app
+  `compositor/clips.py` (read `/compositor/clip`, PyAV to 720p H.264, served at the
+  compositor's `/clips/<key>.mp4`). Spec: commander-detections.md, "A smaller copy".
+  **Worked on the box and a wall tablet** (owner, 2026-11-28: "worked perfectly"), so the
+  Linux PyAV wheel's x264 and the Supervisor proxy passing
+  `/core/api/unifiprotect/video/…` are proven. How long a 4K clip takes on the N150 is
+  not recorded yet (each copy logs it).
+  b6: a guest's own recordings (since sign-in, at most 24 h, while a code is open).
+  b8: **Around then** (owner chose Casa Mia's own log over Protect's internals,
+  2026-11-29): `casa_mia_commander/incidents.py` notes each Protect event entity fire
+  (`.storage/casa_mia_commander_incidents`, a week; ws `casa_mia_commander/incident`,
+  not for guests), and `clips.ts` `around` plus the dialog's line. Not yet seen on the
+  box; spec section "Around then" in commander-detections.md.
 - **A closer look at the full screen** (b29, `docs/design/commander-zoom.md`):
   `commander/closer.ts` (`Closer`, on the card) enlarges the `.closer` element inside
   `_full`'s `.seen`, writing its transform directly; the card redraws only when the chip's
@@ -473,12 +503,44 @@ search, the party lock, sensors) and what was measured for it are in `BACKLOG.md
   back (a playlist deleted, saved over, or rid of repeated songs), amber (`caution`)
   for what has to be put together again by hand (Stop), and plain (`ask`) where
   nothing is lost. What Jukebox can put back isn't asked about. The playlist questions
-  lose their red when Jukebox keeps a copy of the playlists (BACKLOG).
+  lose their red once a playlist can be put back from the copy below (BACKLOG).
+- **The copy of the Sonos playlists** (`kept.py`, b6 of 2026.11.16, owner 2026-11-29):
+  in HA's storage (`casa_mia_jukebox.playlists`) for HA's backups, not the component's
+  folder, which the app rewrites. `SQ:`'s UpdateID is one change number for every
+  playlist (0.1 s to read; every playlist took 2.5 s, as the speaker answers one at a
+  time): read with each search, after each playlist action that ran (`asks._copy`),
+  and the whole copy is read daily at 04:00 and at HA start (the owner approved the
+  daily pull). 5 earlier versions per playlist (`EARLIER`), a deleted one kept as
+  `gone`. Searched songs get `in` by `upnp.same` (library addresses unquoted: one real
+  playlist entry differed from the index in encoding only), or `playlists_unknown`
+  says why not. Playlist tiles come from the copy too (`kept.tiles`, b7), their
+  pictures through the room the copy was read from (`Kept.room`, b9: the house's, not
+  each room's, owner 2026-11-29). Undo's copies of a queue are made and deleted inside
+  `Kept.own`, which keeps the copy current across the change number they move (each
+  favourite played had cost two full readings). The party lock's copy isn't (two
+  readings a party).
+- **Spotify's limit** (b7, owner 2026-11-29: a 429 for minutes on end): since 2026-07
+  Spotify counts all of one developer account's apps together, so HA's Spotify
+  integration (a 30 s poll) counted against Jukebox. b8 dropped Jukebox's use of it and
+  the guide says it can be removed (the owner installed it for Jukebox alone). After a
+  429, `find._asked` keeps `Retry-After` and Spotify's `reason` (`waiting`) and asks
+  nothing until then. Covers' answers are kept in `casa_mia_jukebox.covers` ("only do
+  it once": each restart had asked again). The browsers' `me/player/play` (`sound.ts`)
+  doesn't know the wait.
 - **Songs' pictures** (b21): a speaker lists every playlist song's picture as a path
   on itself (`/getaa?…`), for library, Spotify and other streamed songs alike (read
-  from real speakers 2026-11-24, with title and album for all of them). `art.py`
-  fetches it and passes it on, at an address that carries a key made at each start
-  (`Feed.art_key`), since an `<img>` can't sign in; `feed.queue` writes the addresses.
+  from real speakers 2026-11-24, with title and album for all of them). `art.Pictures`
+  (b10 of 2026.11.16, owner 2026-11-29: "only gather once") fetches each once for the
+  house, keeps it in `<config>/.cache/casa_mia_jukebox/pictures` (`.cache` is in HA's
+  backup exclusions; `<id>.none` for no picture; a failure isn't kept) and serves it
+  at `/api/casa_mia_jukebox/art/<key>/<id>`, immutable for a year. The id is the album
+  by artist (the path carries the index's `&v=`), else the path; a library search or
+  browse result (HA's thumbnail: its proxy, per room and start) is known by the thing
+  and fetched with the player's `async_get_browse_image` (`browsed`). Fetches of one
+  id are shared. The key is in `.storage/casa_mia_jukebox.art`, new only with the
+  Fetch the pictures again button (`button.py`, `again`). Tests get a config folder
+  each (`hass_config_dir` in `tests_ha/conftest.py`). Not bounded in size (no
+  evidence yet of how big a house's covers are).
 - **A station's song's cover** (b24, owner 2026-11-24: the cover is the main picture,
   the station's logo a badge on it; both orders of artist and title are tried, since
   one of the owner's stations always sends them swapped): `find.Covers` asks Spotify
@@ -565,13 +627,13 @@ search, the party lock, sensors) and what was measured for it are in `BACKLOG.md
   sees the change first. The thumbs on the big player are its own element
   (`casa-mia-thumbs`), drawn only where its bundle has defined it.
 - **Search and browse** (`find.py`, `find.ts`): the library through HA's
-  `media_player.search_media` on a Sonos entity, Spotify through the Spotify
-  integration's own signed-in client (`entry.runtime_data.coordinator.client.search`:
-  another integration's inside, so its shape is checked and its absence said). Each
-  source answers by itself, with its results or its reason. A Spotify result is given
-  the address Spotify's browsing gives (`spotify://<entry>/<uri>`), so Sonos browses and
-  plays it, and HA's `play_media` honours `enqueue` for these (not for favourites).
-  Not yet seen against the owner's library or Spotify account.
+  `media_player.search_media` on a Sonos entity, Spotify with Jukebox's own sign-in
+  (`_asked`, b8). Each source answers by itself, with its results or its reason. A
+  Spotify result carries Spotify's own name (`spotify:album:…`), which HA's Sonos plays
+  as a share link, honouring `enqueue`. An album, playlist or artist is opened by
+  `find.opened` (Spotify's dev-mode rules from 2026-03: another account's playlist is
+  403, an artist's albums 10 a page, `ARTIST_ALBUMS` 50 shown); an artist can't be
+  played (no share link).
 - **The playlists in Favourites are read from the speaker** (`upnp.playlists`), and one
   is played in place of the queue by the speaker too. HA renews its list of Sonos
   playlists only when a favourite changes, so it misses one saved or deleted since
@@ -1946,12 +2008,13 @@ CLAUDE.md has them all. What trips agents here:
 - **Next: Sensor Watch's testers and clean installs** (phase 5, steps 6 to 8 of
   `docs/design/marketplace-mirrors.md`). Casa Mia 2026.11.3 was released on 2026-11-10,
   and Sensor Watch is published by itself at `gazoodle/casa-mia-sensor-watch` (2026.11.3;
-  HACS's action and hassfest pass; 2026.11.4 added its code owner). Its catalog
-  submission is hacs/default#13883 (2026-11-11; reviews take months). Until then testers
-  add it as a custom repository; the test VM installed and updated it that way from the
+  HACS's action and hassfest pass; 2026.11.4 added its code owner). It is in HACS's
+  default list (hacs/default#13883, merged 2026-11-26), so a search finds it; before
+  that, the test VM installed and updated it as a custom repository from the
   Marketplace on 2026-11-11.
   Love it or Loathe it is published the same way at `gazoodle/casa-mia-love-or-loathe`
-  (2026.11.7, released 2026-11-13); its catalog submission is hacs/default#14085.
+  (2026.11.7, released 2026-11-13); hacs/default#14085 was merged on 2026-11-26, as
+  were Dash-Bored's and Tablet Layout's, and Jukebox's on 2026-11-28.
   2026.11.8-b38 made songs played too often the entry's strike (owner, 2026-11-15: "a
   repetition is a strike", whatever a group says of the song), with a Repeats switch;
   `__init__._repeats_to_entry` moves 2026.11.7's group settings once. **Screenshots to

@@ -99,6 +99,16 @@ PLUGINS = {
 # Every mirror: what it is made from (a component's domain, or a plugin's name) -> its
 # repository's name.
 MIRRORS = PUBLISHED | {name: name for name in PLUGINS}
+# The mirrors in HACS's default list, which a search in HACS or the Marketplace finds. Any
+# other mirror's README says to add it as a custom repository: add it here when its
+# hacs/default pull request is merged.
+LISTED = {
+    "casa_mia_sensor_watch",  # hacs/default#13883, 2026-11-26
+    "casa_mia_love_or_loathe",  # #14085, 2026-11-26
+    "casa_mia_dash_bored",  # #14577, 2026-11-26
+    "casa-mia-tablet-layout",  # #14586, 2026-11-26
+    "casa_mia_jukebox",  # #14999, 2026-11-28
+}
 HASSFEST = "ghcr.io/home-assistant/hassfest"
 # Every member's time in a release's ZIP, so the same files always give the same bytes.
 ZIP_TIME = (1980, 1, 1, 0, 0, 0)
@@ -311,6 +321,7 @@ def build(domain: str, repo: str, ref: str, owner: str, out: Path) -> dict:
         if f"\n### {BOTH}\n" in rest
         else ".",
     }
+    words["unlisted"] = "" if domain in LISTED else kind["unlisted"].format(**words)
     words |= {key: kind[key].format(**words) for key in ("steps", "with_app")}
 
     files = {

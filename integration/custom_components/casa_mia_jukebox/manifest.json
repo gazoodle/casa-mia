@@ -1,7 +1,7 @@
 {
   "domain": "casa_mia_jukebox",
   "name": "Jukebox",
-  "after_dependencies": ["media_player", "media_source", "sonos", "spotify", "tts"],
+  "after_dependencies": ["media_player", "media_source", "sonos", "tts"],
   "codeowners": ["@gazoodle"],
   "config_flow": true,
   "dependencies": ["application_credentials", "frontend", "http", "panel_custom", "websocket_api"],
@@ -11,5 +11,5 @@
   "issue_tracker": "https://github.com/gazoodle/casa-mia-jukebox/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "2026.11.15"
+  "version": "2026.11.16"
 }

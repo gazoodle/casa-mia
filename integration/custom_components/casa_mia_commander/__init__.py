@@ -12,9 +12,12 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 
 from ..casa_mia.children import add_module_device, follow_module, parent_coordinator
+from .clips import setup as setup_clips
 from .commanders import async_prune_commander_devices, commander_device
 from .const import DOMAIN, MODULE
 from .fired import FIRED, Fired
+from .incidents import INCIDENTS, Incidents
+from .incidents import setup as setup_incidents
 from .live import setup as setup_live
 from .motion import commanders, tracker
 from .pictures import setup as setup_pictures
@@ -32,6 +35,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not hass.data.get(f"{DOMAIN}_pictures"):  # once per HA run
         setup_pictures(hass)  # the commanders' pictures, for viewers away from home
         setup_live(hass)  # the cards' reports (live video, tuning), for the logs
+        setup_clips(hass)  # recordings made smaller, for a screen that can't play them
+        setup_incidents(hass)  # the recordings on every camera around a clip's time
         hass.data[f"{DOMAIN}_pictures"] = True
     off = follow_module(
         hass,
@@ -62,6 +67,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     show()
 
         fired = hass.data[FIRED] = await Fired(hass, found).load()
+        # Every camera's events, for the card's Around then (incidents.py).
+        noted = hass.data[INCIDENTS] = await Incidents(hass).start()
 
         # Track motion, a tracker per commander, while the app has the commanders on.
 
@@ -80,6 +87,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             coordinator.motion.clear()
             fired.unload()
             hass.data.pop(FIRED, None)
+            noted.unload()
+            hass.data.pop(INCIDENTS, None)
 
         follow_commanders()
         entry.async_on_unload(coordinator.async_add_listener(follow_commanders))

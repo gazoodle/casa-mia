@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 import aiohttp
+from homeassistant.auth.models import User
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
@@ -24,6 +25,14 @@ from .const import DOMAIN, GUEST_LOGIN_EVENT, MODULE
 def guest_module(coordinator: CasaMiaCoordinator) -> dict[str, Any]:
     """The guest_login module's health from /health (empty if the app lacks it)."""
     return coordinator.data.get("modules", {}).get(MODULE, {})
+
+
+def is_guest(coordinator: CasaMiaCoordinator, user: User) -> bool:
+    """Whether a login is one a guest-login endpoint signs visitors in as. Never an
+    administrator. The cards' isGuest (guest-goodbye.ts), for what they ask of Home
+    Assistant: the card's hiding something is not a limit on what a page may ask."""
+    endpoints = guest_module(coordinator).get("endpoints", {}).values()
+    return not user.is_admin and any(ep.get("user_id") == user.id for ep in endpoints)
 
 
 def login_device(entry: ConfigEntry, coordinator: CasaMiaCoordinator) -> DeviceInfo:

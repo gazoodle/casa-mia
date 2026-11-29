@@ -128,10 +128,36 @@ export const clipsStyles = css`
   .said .what {
     font-weight: 500;
   }
+  /* Around then (clips-dialog.ts): a line under the preview, there from the start so the
+     dialog never grows, its chips scrolled across. What it says in their place wraps. */
+  .around {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    margin: 0;
+    overflow: auto hidden;
+    white-space: nowrap;
+    scrollbar-width: thin;
+    --mdc-icon-size: 14px;
+  }
+  .around > * {
+    flex-shrink: 0;
+  }
+  .around .label {
+    font-weight: 500;
+  }
+  p.around {
+    white-space: normal;
+  }
+  .around.bad {
+    color: var(--error-color, #db4437);
+  }
   /* Landscape, wide enough: the list on the left, the preview on the right at the column's
      width, anchored to its top. The dialog is as tall as that preview, at the camera's
-     shape, with 150px for the header, the lines under the picture and the padding; up to
-     the room. At the room's height a big monitor showed the picture between tall black
+     shape, with 150px for the header, the lines under the picture and the padding, and
+     38px for Around then's line and its gap; up to the room. At the room's height a big monitor showed the picture between tall black
      bands (owner, 2026-11-27); a height taken from its contents instead (b33) left it one
      header high on a Mac. On a screen too short for it, or under a header on two lines,
      the box is shorter and the picture fitted in it. */
@@ -139,7 +165,7 @@ export const clipsStyles = css`
     dialog {
       height: min(
         var(--room-h),
-        calc((var(--room-w) - var(--list) - var(--gap) - 2 * var(--pad)) / var(--shape) + 150px)
+        calc((var(--room-w) - var(--list) - var(--gap) - 2 * var(--pad)) / var(--shape) + 150px + 38px)
       );
     }
     .body {

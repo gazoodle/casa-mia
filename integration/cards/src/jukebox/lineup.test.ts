@@ -120,3 +120,23 @@ test("this device's queue is put back as it was: its songs, its place in the son
   await phone.do(hass, "queue_back");
   assert.deepEqual([group().kind, group().channel, group().queue_size, started.at(-1)], ["radio", "radio", 2, [station.uri, 0]]);
 });
+
+test("a playlist played from a song chosen in its editor starts there, and a song tapped after the music stopped is tried, then the next", async () => {
+  const started: string[] = [];
+  // The stand-in player can't play b: it says so as the browser would, once it is started.
+  (phone as any)._sound = { on: "", unlock() {}, stop() {}, spotify: async (uri: string) => void (started.push(uri), uri === b.uri && (phone as any)._cant("no")) };
+  const asked: any[] = [];
+  // Jukebox left one song out before the chosen one, so the speaker's number 4 is c here.
+  const hass = { connection: { sendMessagePromise: async (message: any) => (asked.push(message), { songs: [a, b, c], left_out: 1, start: 2 }) } };
+  (phone as any)._house = { groups: [], rooms: { "media_player.den": { name: "Den", volume: 30, muted: false, available: true } }, me: "other" };
+
+  await phone.do(hass, "play_media", { media_content_id: "SQ:4", media_content_type: "favorite_item_id", enqueue: "replace", value: 4 });
+  assert.deepEqual([asked.at(-1).start, started.at(-1)], [4, c.uri]);
+
+  // The music stopped after three songs in a row failed. b is tapped: it fails too,
+  // and c is tried after it, as the count starts again with a person asking.
+  (phone as any)._fails = 3;
+  await phone.do(hass, "queue_play", { value: 2 });
+  await new Promise((done) => setTimeout(done, 0));
+  assert.deepEqual(started.slice(-2), [b.uri, c.uri]);
+});

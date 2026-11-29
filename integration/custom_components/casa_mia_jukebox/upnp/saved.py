@@ -4,7 +4,7 @@ added to."""
 from __future__ import annotations
 
 import re
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 from xml.etree.ElementTree import ParseError, fromstring
 from xml.sax.saxutils import escape, quoteattr
 
@@ -246,11 +246,13 @@ async def playlist_send(
 _SPOTIFY_SONG = re.compile(r"spotify(?::|%3a)track(?::|%3a)(\w+)", re.IGNORECASE)
 
 
-def _same(address: str) -> str:
+def same(address: str) -> str:
     """What tells one song from another however its address is written: Spotify's id
-    for it, or the address itself."""
+    for it, or the address with nothing in it percent-encoded. A speaker writes a
+    library song's address as its index does, but not always: one in a real house's
+    playlists differed from the index's in its encoding alone (2026-11-29)."""
     found = _SPOTIFY_SONG.search(address)
-    return f"spotify:track:{found[1]}" if found else address
+    return f"spotify:track:{found[1]}" if found else unquote(address)
 
 
 async def holds(
@@ -258,8 +260,8 @@ async def holds(
 ) -> bool:
     """Whether a Sonos playlist has this song in it already."""
     items, _ = await _everything(session, host, playlist, "playlist")
-    song = _same(address)
-    return any(_same(item.findtext(f"{DIDL}res") or "") == song for item in items)
+    song = same(address)
+    return any(same(item.findtext(f"{DIDL}res") or "") == song for item in items)
 
 
 async def playlist_new(session: aiohttp.ClientSession, host: str, name: str) -> str:
