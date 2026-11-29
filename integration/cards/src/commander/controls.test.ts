@@ -41,9 +41,12 @@ test("a chip's height of room at an end of the bar only by the screen's edge", (
   assert.equal(roomAt("top", below), "start end");
   // on the right of the screen, tiles to its left: only the right end of a bar along its foot
   assert.equal(roomAt("bottom", { top: 0, right: 0, bottom: 0, left: 300 }), "end");
-  // near the edge: room until the first chip, 7 px in, stands a chip's height from it
-  assert.equal(roomAt("left", { ...screen, top: 14 }), "start end");
-  assert.equal(roomAt("left", { ...screen, top: 15 }), "end");
+  // at the edge: less than the bar's own 7 px from it, as the commander's own 2 px edge
+  assert.equal(roomAt("left", { ...screen, top: 2 }), "start end");
+  assert.equal(roomAt("left", { ...screen, top: 6 }), "start end");
+  assert.equal(roomAt("left", { ...screen, top: 7 }), "end");
+  // a Tablet Layout's panel: its 8 px margin, 2 px padding and the commander's 2 px
+  assert.equal(roomAt("right", { top: 12, right: 12, bottom: 12, left: 12 }), "");
   // running past the screen's foot (a page that scrolls): kept
   assert.equal(roomAt("right", { ...below, bottom: -400 }), "end");
 });

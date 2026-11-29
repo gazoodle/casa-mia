@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.11.16-b5
+
+- **Camera Commander card: no gap before the first control in a Tablet Layout.** b4
+  kept the gap at an end of the controls less than 15 px from the screen's edge, so a
+  commander in a Tablet Layout panel, 12 px in with the layout's margin, still had it.
+  The gap is now kept only at an end that is at the screen's edge: less than the bar's
+  own 7 px from it, as on the full screen or a kiosk's Panel view.
+
 ## 2026.11.16-b4
 
 - **Camera Commander card: the gap before the first control is only kept by the

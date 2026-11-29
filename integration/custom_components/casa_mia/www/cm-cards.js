@@ -2183,7 +2183,7 @@ var lr = (e) => e.align === "center" ? "center" : `flex-${e.align}`, ur = {
 	end: 22
 };
 function pr(e, t) {
-	let [n, r] = e === "top" || e === "bottom" ? [t.left, t.right] : [t.top, t.bottom], i = (e) => e + fr.around < fr.end;
+	let [n, r] = e === "top" || e === "bottom" ? [t.left, t.right] : [t.top, t.bottom], i = (e) => e < fr.around;
 	return [i(n) && "start", i(r) && "end"].filter(Boolean).join(" ");
 }
 var mr = (e) => 2 * ur.pad + ur.icon + ur.gap + e.length * dr * ur.font;
