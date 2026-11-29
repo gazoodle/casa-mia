@@ -108,7 +108,12 @@ def holding(kept: list[dict[str, Any]]) -> dict[str, list[str]]:
     return {song: sorted(titles, key=str.casefold) for song, titles in held.items()}
 
 
-def tiles(kept: list[dict[str, Any]]) -> dict[str, list[str]]:
+# A picture for a tile: the speaker's own address for it, and its song's artist and
+# album, which it is known by (art.Pictures.shown).
+Picture = tuple[str, str, str]
+
+
+def tiles(kept: list[dict[str, Any]]) -> dict[str, list[Picture]]:
     """Each playlist's pictures for its tile (art.tiled), by its id: the speaker's own
     picture of each album among its first songs, one for each album, in order. Every
     song has a picture address of its own, even two of one album, so they are told
@@ -119,7 +124,7 @@ def tiles(kept: list[dict[str, Any]]) -> dict[str, list[str]]:
     for record in kept:
         if record["gone"]:
             continue
-        pictures: dict[str, str] = {}
+        pictures: dict[str, Picture] = {}
         for song in record["versions"][-1]["songs"][:FIRST]:
             try:
                 item = next(iter(fromstring(song["about"])), None)
@@ -128,8 +133,9 @@ def tiles(kept: list[dict[str, Any]]) -> dict[str, list[str]]:
             if item is None:
                 continue
             if picture := item.findtext(f"{upnp.UPNP}albumArtURI"):
-                album = item.findtext(f"{upnp.UPNP}album") or picture
-                pictures.setdefault(album, picture)
+                album = item.findtext(f"{upnp.UPNP}album") or ""
+                artist = item.findtext(f"{upnp.DC}creator") or ""
+                pictures.setdefault(album or picture, (picture, artist, album))
         found[record["id"]] = list(pictures.values())
     return found
 
@@ -151,7 +157,7 @@ class Kept:
         # Worked out from the copy once for each reading of it: the playlists each
         # song is in, and each playlist's pictures for its tile.
         self._held: dict[str, list[str]] = {}
-        self._tiles: dict[str, list[str]] = {}
+        self._tiles: dict[str, list[Picture]] = {}
         # Why the last reading failed, until one succeeds: the sensor shows it.
         self.why: str | None = None
         # One reading at a time: a search made during a copy waits for it.
@@ -190,8 +196,9 @@ class Kept:
         """The playlists a song is in, by its address, as of the last reading."""
         return self._held.get(upnp.same(address), [])
 
-    def pictures(self, playlist: str) -> list[str]:
-        """A playlist's pictures for its tile, as the speaker addresses them."""
+    def pictures(self, playlist: str) -> list[Picture]:
+        """A playlist's pictures for its tile, as the speaker addresses them, each with
+        its song's artist and album."""
         return self._tiles.get(playlist, [])
 
     def _worked_out(self) -> None:

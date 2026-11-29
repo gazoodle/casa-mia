@@ -529,9 +529,18 @@ search, the party lock, sensors) and what was measured for it are in `BACKLOG.md
   doesn't know the wait.
 - **Songs' pictures** (b21): a speaker lists every playlist song's picture as a path
   on itself (`/getaa?…`), for library, Spotify and other streamed songs alike (read
-  from real speakers 2026-11-24, with title and album for all of them). `art.py`
-  fetches it and passes it on, at an address that carries a key made at each start
-  (`Feed.art_key`), since an `<img>` can't sign in; `feed.queue` writes the addresses.
+  from real speakers 2026-11-24, with title and album for all of them). `art.Pictures`
+  (b10 of 2026.11.16, owner 2026-11-29: "only gather once") fetches each once for the
+  house, keeps it in `<config>/.cache/casa_mia_jukebox/pictures` (`.cache` is in HA's
+  backup exclusions; `<id>.none` for no picture; a failure isn't kept) and serves it
+  at `/api/casa_mia_jukebox/art/<key>/<id>`, immutable for a year. The id is the album
+  by artist (the path carries the index's `&v=`), else the path; a library search or
+  browse result (HA's thumbnail: its proxy, per room and start) is known by the thing
+  and fetched with the player's `async_get_browse_image` (`browsed`). Fetches of one
+  id are shared. The key is in `.storage/casa_mia_jukebox.art`, new only with the
+  Fetch the pictures again button (`button.py`, `again`). Tests get a config folder
+  each (`hass_config_dir` in `tests_ha/conftest.py`). Not bounded in size (no
+  evidence yet of how big a house's covers are).
 - **A station's song's cover** (b24, owner 2026-11-24: the cover is the main picture,
   the station's logo a badge on it; both orders of artist and title are tried, since
   one of the owner's stations always sends them swapped): `find.Covers` asks Spotify

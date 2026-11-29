@@ -80,6 +80,11 @@
         "name": "Party"
       }
     },
+    "button": {
+      "pictures_again": {
+        "name": "Fetch the pictures again"
+      }
+    },
     "number": {
       "volume": {
         "name": "{room} announcement volume"

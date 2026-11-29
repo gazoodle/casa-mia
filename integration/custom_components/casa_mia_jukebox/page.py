@@ -217,12 +217,13 @@ async def _ws_order(
     connection.send_result(msg["id"])
 
 
-def _relay(hass: HomeAssistant, items: list[dict[str, Any]]) -> None:
-    """Spotify's pictures come through Jukebox (art.py), for a page that can't reach
-    the internet."""
-    key = hass.data[FEED].art_key
+def _relay(hass: HomeAssistant, room: str, items: list[dict[str, Any]]) -> None:
+    """The pictures of what was found through `room`'s player come through Jukebox
+    (art.py): the library's, fetched once and kept, and Spotify's, for a page that
+    can't reach the internet."""
+    pictures = hass.data[FEED].pictures
     for item in items:
-        item["picture"] = art.relayed(key, item["picture"])
+        item["picture"] = pictures.browsed(room, item)
 
 
 @websocket_api.websocket_command(
@@ -249,7 +250,7 @@ async def _ws_search(
     for item in items:
         item["in"] = [] if unknown else kept.of(item["media_content_id"])
     found["playlists_unknown"] = unknown
-    _relay(hass, items)
+    _relay(hass, msg[ATTR_ENTITY_ID], items)
     connection.send_result(msg["id"], found)
 
 
@@ -276,5 +277,5 @@ async def _ws_browse(
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "failed", str(err))
         return
-    _relay(hass, found["items"])
+    _relay(hass, msg[ATTR_ENTITY_ID], found["items"])
     connection.send_result(msg["id"], found)

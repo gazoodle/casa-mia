@@ -38,7 +38,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from . import art, find, may, playable, upnp
+from . import find, may, playable, upnp
 from .announce import address
 from .const import DOMAIN
 from .feed import FAVOURITE, Feed, Refused
@@ -146,8 +146,8 @@ class Phone:
             )
 
         for song in found:
-            song["picture"] = art.shown(
-                self.feed.art_key, entity, song["picture"] or picture
+            song["picture"] = self.feed.pictures.shown(
+                entity, song["picture"] or picture, song["artist"], song["album"]
             )
         _LOGGER.info(
             "%s: %d songs to play on their own device%s",

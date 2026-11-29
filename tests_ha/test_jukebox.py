@@ -354,6 +354,9 @@ async def configure(hass, entry, *steps):
     for fill in steps:
         shown.append(flow)
         flow = await hass.config_entries.options.async_configure(flow["flow_id"], fill)
+    # Jukebox is started again with the new options. Not waited for, a test ended
+    # part-way through, and the daily copy's timer (kept.py) outlived it.
+    await hass.async_block_till_done()
     return shown, flow
 
 

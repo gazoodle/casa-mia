@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .. import art, find, may, upnp
+from .. import find, may, upnp
 from ..announce import address
 from ..may import Who
 from .common import FAVOURITE, NEW_MUSIC, PLAYLISTS, Refused
@@ -83,7 +83,9 @@ async def queue(feed: Feed, entity: str, playlist: str = "") -> dict[str, Any]:
         raise Refused("Only a Sonos playlist's songs can be listed")
     found = await upnp.queue(*doing._speaker(), playlist or upnp.QUEUE)
     for song in found["songs"]:
-        song["picture"] = art.shown(feed.art_key, doing.group["id"], song["picture"])
+        song["picture"] = feed.pictures.shown(
+            doing.group["id"], song["picture"], song["artist"], song["album"]
+        )
     return found
 
 

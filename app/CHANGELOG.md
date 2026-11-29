@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026.11.16-b10
+
+- **Jukebox fetches each song's picture once, for the whole house, and keeps it.** Until
+  now Jukebox kept no pictures. Every song in a queue, a playlist or the phone's list
+  was fetched from a speaker each time it was shown, and only the browser kept it, at an
+  address that held the room and changed at every restart. Each album's cover is now
+  fetched once and kept in Home Assistant's `.cache` folder, which its backups leave
+  out, and has one address in every room, on every device and after a restart. The
+  songs of an album share its cover, a song with no picture isn't asked about again,
+  and a picture that couldn't be fetched is tried again the next time it is shown. A
+  library song found by a search, whose picture came through Home Assistant's own
+  player at an address of its own, is fetched once the same way.
+
+- **Jukebox: the Fetch the pictures again button**, on Jukebox's device, forgets every
+  picture kept, for a cover you have changed in your music library. Each is fetched
+  again when it is next shown.
+
 ## 2026.11.16-b9
 
 - **Jukebox: a playlist's tile is fetched once for the whole house.** Its pictures were

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import secrets
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -65,17 +64,18 @@ class Feed:
         self.undo = Undo(hass, self._changed, self.kept)
         # The cover of the song a station is playing, found on Spotify (find.Covers).
         self.covers = find.Covers(hass, self._changed)
-        # What a page shows a song's picture with (art.py): new at each start.
-        self.art_key = secrets.token_urlsafe(16)
+        # The songs' pictures, each fetched once for the house and kept (art.py).
+        self.pictures = art.Pictures(hass, lambda: self.rooms, self._changed)
         # The order the owner arranged the page's players in, kept across restarts.
         self._store: Store[dict[str, list[str]]] = Store(hass, 1, f"{DOMAIN}.order")
         self.order: list[str] = []
 
     async def load(self) -> None:
-        """Read the saved order, and the songs' covers already looked for. Once, before
-        the page is shown."""
+        """Read the saved order, the songs' covers already looked for and the pictures
+        kept. Once, before the page is shown."""
         self.order = list((await self._store.async_load() or {}).get("rooms", []))
         await self.covers.load()
+        await self.pictures.load()
 
     async def arrange(self, who: Who, rooms: list[str]) -> None:
         """Keep the order the page's players were dragged into, and tell every page."""
@@ -122,7 +122,7 @@ class Feed:
                 else None
             )
             song = match if isinstance(match, cover.Song) else None
-            group["cover"] = art.relayed(self.art_key, song.picture) if song else None
+            group["cover"] = self.pictures.relayed(song.picture) if song else None
             group["found"] = (
                 {"uri": song.uri, "title": song.title, "by": song.artists}
                 if song and song.uri

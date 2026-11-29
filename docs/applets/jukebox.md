@@ -645,6 +645,25 @@ deleted from Sonos, and the problem if the last try failed. As the copy is made 
 once a day, a time more than a day old means the copying has stopped, and the reason is
 in Home Assistant's log as well.
 
+## The songs' pictures
+
+A song's picture comes from a speaker, which reads it out of the music file and answers
+one request at a time. Jukebox fetches each album's cover once for the whole house and
+keeps it in the `.cache/casa_mia_jukebox/pictures` folder of Home Assistant's config
+folder. Home Assistant leaves `.cache` out of its backups, so the pictures don't make
+them bigger. A cover has the same address in every room, on every device and after a
+restart, and each browser keeps it for a year.
+
+- The songs of one album share its cover, which is known by the album's name and the
+  song's artist. A song with no album name has a picture of its own.
+- A song with no picture is noted, so the speaker isn't asked about it again. A picture
+  that couldn't be fetched, because the speaker didn't answer, is asked for again the
+  next time it is shown.
+- A cover you change in your music library isn't noticed by itself. Press **Fetch the
+  pictures again** on Jukebox's device: every picture is forgotten and fetched again
+  when it is next shown, at a new address, so the browsers fetch it again too. A page
+  that is already open shows the new covers once it is reloaded.
+
 ## Limits
 
 - Sonos S2 only, for now.
