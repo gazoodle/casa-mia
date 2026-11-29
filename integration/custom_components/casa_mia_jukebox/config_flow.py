@@ -2,10 +2,10 @@
 `single_config_entry` refuses a second). Its options are the rooms, the voice, the chime
 and quiet hours, changed in the Configure dialog.
 
-Reconfigure signs Jukebox in to Spotify, for listening on a phone (phone.py). It is a
-sign-in of Jukebox's own, with Home Assistant's OAuth helper: Spotify's player in a
-page needs leave to play, which Home Assistant's Spotify integration doesn't ask for.
-The sign-in is kept in the entry's data, where the helper renews it."""
+Reconfigure signs Jukebox in to Spotify, with Home Assistant's OAuth helper: for
+searching Spotify and opening what it finds (find.py), the covers of songs on the radio
+and listening on a phone (phone.py), whose player in a page needs leave to play. The
+sign-in is kept in the entry's data, where the helper renews it."""
 
 from __future__ import annotations
 

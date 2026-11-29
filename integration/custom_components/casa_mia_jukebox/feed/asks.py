@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .. import art, find, may, upnp
+from .. import find, may, upnp
 from ..announce import address
 from ..may import Who
 from .common import FAVOURITE, NEW_MUSIC, PLAYLISTS, Refused
@@ -54,7 +54,12 @@ async def do(
                 await party.own(action, doing)
     except HomeAssistantError as err:
         _LOGGER.warning("%s: %s in %s %s failed: %s", who, action, entity, said, err)
+        # A change the speaker failed part of the way through may still have changed a
+        # playlist; one refused here changed nothing, and nothing is asked for it.
+        if not isinstance(err, Refused):
+            _copy(feed, action)
         raise
+    _copy(feed, action)
     if doing.source is not None:
         feed.sources[doing.group["id"]] = doing.source
         feed._changed()
@@ -62,6 +67,12 @@ async def do(
         feed.renewed(doing.group["id"])
     _LOGGER.info("%s: %s in %s %s %s", who, action, entity, said, doing.result or "")
     return doing.result
+
+
+def _copy(feed: Feed, action: str) -> None:
+    """The copy of the playlists (kept.py) follows a change to one at once."""
+    if action.startswith("playlist_") or action == "queue_save":
+        feed.kept.later()
 
 
 async def queue(feed: Feed, entity: str, playlist: str = "") -> dict[str, Any]:
@@ -72,7 +83,9 @@ async def queue(feed: Feed, entity: str, playlist: str = "") -> dict[str, Any]:
         raise Refused("Only a Sonos playlist's songs can be listed")
     found = await upnp.queue(*doing._speaker(), playlist or upnp.QUEUE)
     for song in found["songs"]:
-        song["picture"] = art.shown(feed.art_key, doing.group["id"], song["picture"])
+        song["picture"] = feed.pictures.shown(
+            doing.group["id"], song["picture"], song["artist"], song["album"]
+        )
     return found
 
 

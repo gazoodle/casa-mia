@@ -430,9 +430,8 @@ top or bottom panel's fixed Width counts in) and `debug: true` (see [Debugging](
 
 Tablet Layout is also published by itself, in the repository
 [gazoodle/casa-mia-tablet-layout](https://github.com/gazoodle/casa-mia-tablet-layout),
-for a house without Casa Mia. Add that repository in HACS,
-or in Home Assistant's Marketplace (2026.11 and later), as a custom repository, and
-download it. It is a dashboard resource, which HACS calls the type Dashboard.
+for a house without Casa Mia. Search for Tablet Layout in HACS, or in Home Assistant's
+Marketplace (2026.11 and later), and download it.
 
 It is one file, `casa-mia-tablet-layout.js`. It has the same view as Casa Mia's, with
 garnish, the [Over layer](over-layer.md) and the Orientation choice in a dashboard's

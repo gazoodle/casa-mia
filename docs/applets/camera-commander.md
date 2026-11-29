@@ -440,12 +440,45 @@ recorded is said in one line. After 7 such days in a row it stops, and **Look fu
 back** goes on. **Close**, a press outside the dialog, or Escape closes it and stops the
 clip.
 
-Guests don't get the recordings: for a user that a [Guest Login](guest-login.md)
-endpoint signs visitors in as, the name and chips do what a press on the main camera
-does, and the grey chip isn't shown. This is the card's limit only. Home Assistant has no
-permission for its media library, so anyone signed in can still reach the recordings
-through Home Assistant's own Media browser, which Guest Login's kiosk options hide from
-visitors along with the sidebar.
+The line under the chosen recording, **Around then**, shows what the other cameras
+recorded at about the same time, so that a car at the gate followed by a ring at the door
+can be watched as one incident. It has a chip for each recording, on any camera with
+recordings, in time order, saying the camera, what it was and the time to the second.
+The chosen recording's chip is lit. A recording is included when it started within a
+minute of the one before it, and no more than 10 minutes either side of the chosen one.
+Press a chip to play that recording, or **Play all** to play them all one after another
+from the first. Plain motion isn't included, and a Motion recording has no Around then
+line. Casa Mia notes each detection, ring and sound as Home Assistant's UniFi Protect
+integration reports it, and keeps a week of them in Home Assistant's storage. A
+recording from before the update that added this, from while Home Assistant was off,
+or older than a week says it wasn't noted, and from when events are noted. Guests
+don't get this line, as it covers every camera.
+
+A device that can't play a recording is given a smaller copy. Home Assistant's UniFi
+Protect integration gives each recording at the camera's full size, usually in H.265,
+and some devices can't decode that (the wall tablets among them: Chrome calls it
+PIPELINE_ERROR_DECODE). When a recording fails to play for that reason, the app makes a
+copy of it at 720p in H.264, with its sound, and that copy plays instead. A notice under
+the picture says why while the copy is made, which can take a minute or two, and again
+while it plays. The device then remembers the camera, so its other recordings go
+straight to a smaller copy there. It tries the full size again after its browser is
+updated. The app makes each copy once and keeps it in its cache, which its backups
+leave out, so a second device playing the same recording doesn't wait.
+
+A guest only gets the recordings made since they signed in, and no more than the last 24
+hours. This applies to a user that a [Guest Login](guest-login.md) endpoint signs
+visitors in as, so someone looking after a pet can watch its clips, but not what happened
+in the house before they arrived. The list starts at the moment that phone or browser
+signed in, or 24 hours ago if that is later, and its end says which: "Your recordings
+start when you signed in, 14:05", or "Your recordings go back 24 hours, to yesterday
+14:05". Each scan of their code is a new sign-in, so a guest who comes back and scans
+again starts from then. A phone left signed in after a stay, or opened again from the
+browser's history without a scan, sees only the last day. The grey chip only shows a
+detection from that time. While none of the endpoints that sign them in is open, the name
+and chips do what a press on the main camera does. This is the card's limit only. Home Assistant has no permission for its media
+library, so anyone signed in can still reach all the recordings through Home Assistant's
+own Media browser, which Guest Login's kiosk options hide from visitors along with the
+sidebar. Everyone else's recordings are shown as before.
 
 They are the recordings Home Assistant's UniFi Protect integration lists in its media
 library (Media in the sidebar). For each day it lists at most its **max media** option's
@@ -569,8 +602,9 @@ browser's own way out (Esc on a keyboard, or the close button Safari shows).
   Home Assistant's dialog would otherwise open underneath the card.
 - This is not the same as **A tap on the main camera: full screen, with its controls**.
   That shows one camera, live, over the browser's window. The Full screen button shows
-  the whole commander over the entire screen. The two work together: the button is on
-  the camera's full screen too.
+  the whole commander over the entire screen. The two work together, but the button is
+  not on the camera's full screen: the camera already fills the screen there, so the
+  button would only change the commander underneath it.
 
 ### Talking to a doorbell
 
@@ -747,7 +781,8 @@ duplex: full     # or half; only for button: answer
   it has none on its device (in UniFi Protect, check its smart detections are on).
 - **A press on the main camera's name opens nothing:** its recordings are offered only for
   a UniFi Protect camera that Protect's media library has a folder for (Media in Home
-  Assistant's sidebar, then UniFi Protect), and never to a guest. The card looks once
+  Assistant's sidebar, then UniFi Protect), and to a guest only while an endpoint that
+  signs them in is open. The card looks once
   each time the page loads, so for a camera added since, reload the page.
 - **A clip doesn't play:** the dialog says why, and the browser's console has a
   `casa-mia:` line for each step. When a browser can't play a clip from Home Assistant's

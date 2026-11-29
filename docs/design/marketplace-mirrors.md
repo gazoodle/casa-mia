@@ -643,6 +643,10 @@ ask first. In order (written 2026-11-10; none of it is done):
    integration.
    **Submitted 2026-11-11** as [hacs/default#13883](https://github.com/hacs/default/pull/13883).
    Reviews can take months; requesting one gets it closed.
+   **Merged 2026-11-26**, with Love it or Loathe it (#14085), Dash-Bored (#14577) and
+   Tablet Layout (#14586); Jukebox (#14999) followed on 2026-11-28. A search in HACS or
+   the Marketplace finds each of them. A mirror not yet in the list still says to add it
+   as a custom repository until it is (`LISTED` in `tools/mirror.py`).
 
 ## Known trap
 

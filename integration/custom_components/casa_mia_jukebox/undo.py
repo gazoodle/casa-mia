@@ -32,6 +32,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from . import upnp
 from .announce import address, room_name
 from .const import DOMAIN
+from .kept import Kept
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -56,11 +57,15 @@ class _Kept:
 
 class Undo:
     """One kept queue for each group, by its coordinator. `changed` is called when one
-    is kept or is no longer, for the page to be told."""
+    is kept or is no longer, for the page to be told. `playlists` is the copy of the
+    Sonos playlists, which a copy of a queue made or deleted leaves current."""
 
-    def __init__(self, hass: HomeAssistant, changed: Callable[[], None]) -> None:
+    def __init__(
+        self, hass: HomeAssistant, changed: Callable[[], None], playlists: Kept
+    ) -> None:
         self.hass = hass
         self._changed = changed
+        self._playlists = playlists
         self._kept: dict[str, _Kept] = {}
 
     def has(self, group: str) -> bool:
@@ -80,7 +85,8 @@ class Undo:
             song, seconds = await upnp.place(session, host)
             playing = await upnp.playing(session, host)
             name = f"{upnp.UNDO} ({room_name(self.hass, group)})"
-            copy = await upnp.keep(session, host, name)
+            async with self._playlists.own():
+                copy = await upnp.keep(session, host, name)
         except HomeAssistantError as err:
             raise HomeAssistantError(
                 "The queue couldn't be kept to put back, so it was left as it is: "
@@ -139,7 +145,10 @@ class Undo:
         try:
             if host is None:
                 raise HomeAssistantError("Home Assistant has no address for it")
-            await upnp.delete_playlist(async_get_clientsession(self.hass), host, copy)
+            async with self._playlists.own():
+                await upnp.delete_playlist(
+                    async_get_clientsession(self.hass), host, copy
+                )
         except HomeAssistantError as err:
             _LOGGER.warning(
                 "%s: the copy kept to put the queue back (%s) is still among the Sonos "

@@ -257,8 +257,16 @@ export class CommanderCard extends CommanderTalk {
     useFont(labels.font, (file) => `/casa_mia/fonts/${file}`);
     // The main camera's place and the whole screen, in CSS px: where its controls are laid
     // out, and for the debug figures.
-    const mainPlace: [number, number] = [(mainRect[2] / w) * this._box[0], (mainRect[3] / h) * this._box[1]];
+    const [kx, ky] = [this._box[0] / w, this._box[1] / h];
+    const mainPlace: [number, number] = [mainRect[2] * kx, mainRect[3] * ky];
     const screenPlace: [number, number] = [innerWidth, innerHeight];
+    // How far each is from the screen's edges: which ends of its controls keep their room
+    // (controls.ts: roomAt). Until the box is measured, as though at them.
+    const g = this._gaps;
+    const onScreen = { top: 0, right: 0, bottom: 0, left: 0 };
+    const mainGaps = g
+      ? { top: g.top + mainRect[1] * ky, left: g.left + mainRect[0] * kx, bottom: g.bottom + (h - mainRect[1] - mainRect[3]) * ky, right: g.right + (w - mainRect[0] - mainRect[2]) * kx }
+      : onScreen;
     // The names are one size on every device (labels.ts: nameSize), a % of it by the
     // commander's settings; with its debug on, as set by hand on this device (tune.ts).
     const ruleName = nameSize("main", labels.main_scale);
@@ -404,8 +412,8 @@ export class CommanderCard extends CommanderTalk {
           // card's, and the only way to it.
           (this._config?.main_controls || fills.length) && card.cameras[main] && mainRect[2] > 0 && !full && !editing
             ? this._config?.main_controls
-              ? controlsBar(this, this.hass!, card.cameras[main], at(mainRect), mainPlace, [...sound, ...fills], this.lines(main))
-              : controlsBar(this, this.hass!, { ...card.cameras[main], controls: [], presets: [], zoom: undefined }, at(mainRect), mainPlace, fills, this.lines(main))
+              ? controlsBar(this, this.hass!, card.cameras[main], at(mainRect), mainPlace, mainGaps, [...sound, ...fills], this.lines(main))
+              : controlsBar(this, this.hass!, { ...card.cameras[main], controls: [], presets: [], zoom: undefined }, at(mainRect), mainPlace, mainGaps, fills, this.lines(main))
             : nothing
         }
         ${(live || this._talk) && mainRect[2] > 0 && !full ? this.talkParts(card, at(mainRect), nameIn) : nothing}
@@ -437,8 +445,10 @@ export class CommanderCard extends CommanderTalk {
             ${live ? this.caption(card.cameras[main].title, whole, live, () => (this._full = ""), closerChip(this.closer)) : nothing}
             ${
               // the screen's shape as drawn: the once-a-second redraw while live (live.ts)
-              // follows the tablet being turned round
-              controlsBar(this, this.hass!, card.cameras[main], whole, screenPlace, [...sound, ...fills], this.lines(main))
+              // follows the tablet being turned round. No Full button: the camera already
+              // fills the screen, and it only took the commander under it there, which a
+              // tap showed nothing of (owner, 2026-11-29).
+              controlsBar(this, this.hass!, card.cameras[main], whole, screenPlace, onScreen, sound, this.lines(main))
             }
             ${this.talkParts(card, whole, nameIn)}
             ${debug}

@@ -57,10 +57,28 @@ export const CHIP = { height: 22, font: 10, pad: 10, gap: 4, icon: 14 };
  * nothing is measured: it decides only when the presets fold. */
 const LETTER = 0.72;
 /** Room over a camera, px (full.ts, edges.module.css): between chips (each one's tap area
- * reaches half-way to the next), around the bar, and at each end of its edge, where a
- * chip's height keeps the first button clear of the frame, so a finger doesn't miss it
- * for the one below (owner, 2026-11-26). */
+ * reaches half-way to the next), around the bar, and at an end of its edge by the screen's
+ * edge (roomAt), where a chip's height keeps the first button clear of the frame, so a
+ * finger doesn't miss it for the one below (owner, 2026-11-26). */
 export const ROOM = { between: 5, around: 7, end: 22 };
+
+/** How far a place is from each of the screen's edges, CSS px (less than 0: past it). */
+export type Gaps = Record<Edge, number>;
+
+/** The ends of a bar along `edge` of a place `gaps` from the screen's edges that keep
+ * ROOM.end: those at the screen's edge, with less than the bar's own room around it
+ * (ROOM.around) between them, such as the commander's own 2 px edge. Where something
+ * already stands between the end and the screen's edge (Home Assistant's header, the
+ * commander's other tiles, a Tablet Layout's margin), the room is wasted (owner,
+ * 2026-11-27). In 2026.11.16-b4 an end less than 15 px away kept it, and a wall tablet's
+ * Tablet Layout, 12 px from the edge (its 8 px margin, the panel's 2 px padding and the
+ * commander's own 2 px), still had the gap. As full.ts's data-room: "start" (the left or
+ * top end), "end", both or "". */
+export function roomAt(edge: Edge, gaps: Gaps): string {
+  const [start, end] = edge === "top" || edge === "bottom" ? [gaps.left, gaps.right] : [gaps.top, gaps.bottom];
+  const atEdge = (gap: number) => gap < ROOM.around;
+  return [atEdge(start) && "start", atEdge(end) && "end"].filter(Boolean).join(" ");
+}
 
 const chipWidth = (name: string) => 2 * CHIP.pad + CHIP.icon + CHIP.gap + name.length * LETTER * CHIP.font;
 

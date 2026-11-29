@@ -8,6 +8,7 @@ The websocket commands they talk to are here; feed.py does the work.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import voluptuous as vol
@@ -216,12 +217,13 @@ async def _ws_order(
     connection.send_result(msg["id"])
 
 
-def _relay(hass: HomeAssistant, items: list[dict[str, Any]]) -> None:
-    """Spotify's pictures come through Jukebox (art.py), for a page that can't reach
-    the internet."""
-    key = hass.data[FEED].art_key
+def _relay(hass: HomeAssistant, room: str, items: list[dict[str, Any]]) -> None:
+    """The pictures of what was found through `room`'s player come through Jukebox
+    (art.py): the library's, fetched once and kept, and Spotify's, for a page that
+    can't reach the internet."""
+    pictures = hass.data[FEED].pictures
     for item in items:
-        item["picture"] = art.relayed(key, item["picture"])
+        item["picture"] = pictures.browsed(room, item)
 
 
 @websocket_api.websocket_command(
@@ -236,10 +238,19 @@ async def _ws_search(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """The music library and Spotify, searched together. A source that fails comes
-    back with its reason beside the other's results (find.search)."""
+    back with its reason beside the other's results (find.search). Each song found
+    says which Sonos playlists it is in, from the copy of them (kept.py), made sure of
+    while the search is made; or the answer says why that isn't known."""
     who = may.who(hass, connection.user)
-    found = await find.search(hass, who, msg[ATTR_ENTITY_ID], msg["query"])
-    _relay(hass, [item for source in found["sources"] for item in source["items"]])
+    kept = hass.data[FEED].kept
+    found, unknown = await asyncio.gather(
+        find.search(hass, who, msg[ATTR_ENTITY_ID], msg["query"]), kept.current()
+    )
+    items = [item for source in found["sources"] for item in source["items"]]
+    for item in items:
+        item["in"] = [] if unknown else kept.of(item["media_content_id"])
+    found["playlists_unknown"] = unknown
+    _relay(hass, msg[ATTR_ENTITY_ID], items)
     connection.send_result(msg["id"], found)
 
 
@@ -266,5 +277,5 @@ async def _ws_browse(
     except HomeAssistantError as err:
         connection.send_error(msg["id"], "failed", str(err))
         return
-    _relay(hass, found["items"])
+    _relay(hass, msg[ATTR_ENTITY_ID], found["items"])
     connection.send_result(msg["id"], found)

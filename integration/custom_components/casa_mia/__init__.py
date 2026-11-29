@@ -372,21 +372,30 @@ async def _ask_app(
     path: str,
     params: dict[str, str],
     failed: str,
+    wait: float = 5,
 ) -> ServiceResponse:
     """The app's answer to one of its reads, for a service that asks it each time. No
     answer is an error, never an empty answer dressed as one, so an automation's trace
-    says why (the gate stayed shut, the message went without a name)."""
+    says why (the gate stayed shut, the message went without a name). A read that
+    failed in the app says why in its status line, which is what is passed on."""
     try:
         async with async_get_clientsession(hass).get(
             f"{coordinator.url}{path}",
             params=params,
-            timeout=aiohttp.ClientTimeout(total=5),
+            timeout=aiohttp.ClientTimeout(total=wait),
         ) as response:
             response.raise_for_status()
             return await response.json()
     except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
+        why = (
+            exc.message
+            if isinstance(exc, aiohttp.ClientResponseError)
+            else f"no answer in {wait:.0f} s"
+            if isinstance(exc, TimeoutError)
+            else exc
+        )
         _LOGGER.warning("%s: the app did not answer: %s", failed, exc)
-        raise HomeAssistantError(f"{failed}: Casa Mia app: {exc}") from exc
+        raise HomeAssistantError(f"{failed}: Casa Mia app: {why}") from exc
 
 
 async def _people(

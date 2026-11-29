@@ -45,6 +45,7 @@ from .gatherer import (
 )
 
 if TYPE_CHECKING:
+    from .clips import Clips
     from .server import Sending
 
 _LOGGER = logging.getLogger(__name__)
@@ -119,6 +120,9 @@ class Generator:
         self._warm_until = -LINGER  # prewarm: every commander gathered until then
         # Per commander (by id): its main camera as last chosen.
         self.mains: dict[str, str] = {}
+        # The recordings made smaller for a screen that can't play them, which the
+        # server sends (clips.py); set by the app.
+        self.clips: Clips | None = None
 
     def reload(self) -> None:
         """Re-read the config (after Camera Commander saved it); the picture already

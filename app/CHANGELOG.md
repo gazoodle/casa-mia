@@ -1,5 +1,127 @@
 # Changelog
 
+## 2026.11.16
+
+- **Camera Commander card: Around then.** The clips dialog has a line under the chosen
+  recording with the recordings from every camera around the same time, oldest first,
+  such as the front door's person and then the drive's vehicle a few seconds later.
+  Press one to play it, or Play all to play them one after another. A recording counts
+  as around then when it started within a minute of the one before it, up to 10 minutes
+  either side. For this, the Camera Commander integration keeps a week of UniFi
+  Protect's events in Home Assistant's storage, so a recording from before this update
+  says it wasn't noted. Plain motion isn't kept, and guests don't get the line, as it
+  covers every camera.
+- **Camera Commander card: a guest gets the recordings since they signed in, of the last
+  24 hours.** Someone staying to look after a pet can watch its clips, but not what
+  happened before they came. For a user a Guest Login endpoint signs in as, the main
+  camera's name and chips open its recordings again. The list starts at the moment that
+  phone or browser signed in (Home Assistant's own record of its session), or 24 hours
+  ago if that is later, and its end says which. Each scan of their code is a new
+  sign-in, so a guest who comes back and scans again starts from then. A phone kept
+  signed in, or opened again without a scan, sees only the last day. The grey chip only
+  shows a detection from that time. Nothing is offered while none of their endpoints is
+  open, and a smaller copy of a clip from before is refused them. This is the card's
+  limit only, as before: Home Assistant's own Media browser still serves any signed-in
+  user. Your own logins and the wall tablets see exactly what they did.
+- **Camera Commander: a recording that a device can't play is made smaller for it.**
+  Home Assistant's UniFi Protect integration always gives a camera's recordings at the
+  camera's full size in H.265, which the wall tablets can't decode. A clip played a
+  second of sound and noise, was then downloaded whole, and failed with
+  PIPELINE_ERROR_DECODE. Now, when a device can't decode a clip, the app makes a copy
+  at 720p in H.264, with its sound, and plays that. A notice under the picture says so
+  while the copy is made and while it plays. Making one can take a minute or two.
+  After that, the same camera's clips go straight to a smaller copy on that device,
+  until its browser is updated. Each copy is made once, and kept in the app's cache,
+  which its backups leave out.
+- **Camera Commander card: no Full button on a camera's full screen.** The camera already
+  fills the screen, so the button only changed the commander underneath it, and a tap
+  seemed to do nothing. It is still on the commander's own controls.
+- **Camera Commander card: the room before the first control is left only at the
+  screen's edge.** The controls leave a chip's height of room at each end, so a finger
+  can reach the first button past a wall tablet's frame. That room is now left only at
+  an end that is at the screen's edge, as on the full screen or a kiosk's Panel view.
+  In a Tablet Layout panel, below Home Assistant's header or beside the commander's
+  other cameras, the first control stands at the bar's usual 7 px from its end.
+- **Camera Commander card: an error from Home Assistant no longer ends in two full
+  stops**, as "Unknown command.." did.
+- **Jukebox no longer needs Home Assistant's Spotify integration.** Searching Spotify,
+  and opening an album, a playlist or an artist it finds, use Jukebox's own sign-in,
+  and the speakers play it through the Spotify account added to Sonos. If you installed
+  the Spotify integration only for Jukebox, you can remove it: it asks Spotify what is
+  playing every 30 seconds, and Spotify counts those requests against the same limit as
+  Jukebox's. An artist opens to show its first 50 albums and singles, but can't be
+  played itself. Spotify lists the songs only of the account's own playlists and those
+  it collaborates on, so anyone else's playlist can be played but not opened.
+- **Jukebox waits when Spotify asks it to, and says until when.** When Spotify refuses
+  because it has had too many requests, Jukebox asks it nothing until the time Spotify
+  gave, where it used to keep asking and so kept being refused. A search says "Spotify
+  has asked Jukebox to wait until 21:40", with Spotify's reason, such as
+  QUOTA_EXCEEDED, and the wait is written to the log once. Any other refusal shows
+  Spotify's own reason beside its number.
+- **Jukebox keeps a copy of every Sonos playlist, so Home Assistant's backups hold
+  them.** The copy is in Home Assistant's own storage (`casa_mia_jukebox.playlists`),
+  with every song's address and what Sonos says of it, which is enough to put a
+  playlist back later. Each playlist keeps the 5 versions it had before the current
+  one, and a playlist deleted from Sonos stays in the copy with the time it went. The
+  copy is brought up to date straight after Jukebox changes a playlist, and at a search
+  when Sonos says a playlist has changed, which covers a change made in the Sonos app.
+  It is also copied in full every day at 04:00 and when Home Assistant starts. The new
+  Playlists copied sensor shows when that last happened, how many playlists and songs
+  the copy holds, and any problem; a time more than a day old means the copying has
+  stopped. Nothing can be put back from the copy yet.
+- **Jukebox: a song a search finds says which playlists it is in.** Under the song's
+  name and artist, a line such as "In Garden Party and Rainy Days" names the Sonos
+  playlists that hold it, for a song from the music library or from Spotify. A song the
+  library holds twice, on an album and on a best-of, shows the playlists of each copy
+  on that copy's own row. If the speaker can't be asked, the search says so above its
+  results.
+- **Jukebox fetches each song's picture once, for the whole house, and keeps it.** Until
+  now a song's picture in a queue, a playlist, a search or the phone's list was fetched
+  from a speaker each time it was shown, in each room and on each device. Each album's
+  cover is now fetched once and kept in Home Assistant's `.cache` folder, which its
+  backups leave out. It has one address in every room, on every device and after a
+  restart, and the browser keeps it for a year. A song with no picture isn't asked
+  about again, and one that couldn't be fetched is tried again when it is next shown. A
+  playlist's tile is made of these covers, chosen from the copy of the playlists, so
+  showing the favourites no longer asks the speaker about every playlist. The new
+  **Fetch the pictures again** button, on Jukebox's device, forgets them all, for a
+  cover you have changed in your music library.
+- **Jukebox looks up a radio song's cover once.** What Spotify answered for each song,
+  its cover or that it has none, is kept in Home Assistant's storage. Each restart used
+  to look every song up again, with three searches each.
+- **Jukebox: the playlist editor and the queue editor are told apart.** They look
+  alike, and a playlist played on a phone fills its queue with the same songs. So each
+  title now starts with a **Playlist** or **Queue** label, and the line under it says
+  what a change there changes: a playlist's changes are kept in the playlist and don't
+  change what is playing, and the queue's change no playlist.
+- **Jukebox: Play from here in a playlist.** A song chosen in a playlist's editor can
+  be played from: the playlist plays in place of the room's queue from that song, in a
+  Sonos room or on a phone or tablet, and the player offers to put the queue back.
+- **Jukebox: Let go is now Done.** It unchooses the song in the editor, and it was read
+  as "Let's go".
+- **Jukebox on a phone or tablet: a song tapped after the music stopped is tried.** The
+  music stops when three songs in a row can't be played. The count now starts again
+  whenever someone asks for something, so a song tapped straight after that is tried,
+  and the songs after it too.
+- **Jukebox: a Spotify song paused on an iPhone's lock screen plays again from the lock
+  screen.** After about 30 seconds paused with the phone locked, iOS put the page to
+  sleep with Spotify's player in it, and play did nothing until the phone was unlocked.
+  While a Spotify song is paused, the page now plays silence to stay awake, for up to
+  half an hour. If Spotify's player is still slow to answer, the player says so and
+  that unlocking the phone carries on, where before it said nothing.
+- **Casa Mia Clock: a Kitchen face.** An open-frame iron wall clock: Roman numerals of
+  flat bars between two rings, spokes to a black hub, and brass spear hands, the minute
+  hand with a leaf-shaped counterweight, casting a soft shadow. It has the analogue
+  clock's options: ticks choose which hours have a numeral, the face style gives numbers
+  or plain bars in place of Roman numerals, and seconds, the date, a title and the time
+  zone work as on Home Assistant's clock. The frame is black on a light theme and light
+  on a dark one; the hands are brass on both. Like the other styles, it fills the place
+  it is in.
+- **Casa Mia Clock: the clock style is a list** of Digital, Analogue and Kitchen, in place
+  of Home Assistant's two boxes. The rest of the editor is still Home Assistant's own
+  clock form, so options Home Assistant adds later still appear; for Kitchen it shows only
+  the options the Kitchen face uses.
+
 ## 2026.11.15
 
 - **Breaking:** Jukebox searches Spotify, and looks up the covers of songs on the

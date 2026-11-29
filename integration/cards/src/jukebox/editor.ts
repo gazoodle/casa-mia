@@ -8,6 +8,7 @@
 // Everything is asked of Jukebox.
 import { LitElement, css, html, nothing } from "lit";
 import { type Hass } from "../ha.ts";
+import { PILLS } from "../pills.ts";
 import { type Favourite, type House, type Song, ask, curates, favourites, follow, groupOf, mmss, names, reason } from "./common.ts";
 import { PICK, type Pick, type Sure, asking, chooser, create, put, sent } from "./pick.ts";
 import { type Queue } from "./queue.ts";
@@ -279,6 +280,18 @@ export class Editor extends LitElement {
     if (drop && lift && mark !== undefined) this._add(lift.item, mark + 1, sel !== undefined && mark <= sel);
   };
 
+  /** The playlist in place of the room's queue, from its song number `at` (counted from
+   * 0). The player then offers to put the queue back, as for any playlist played. Not
+   * through `_run`: the playlist isn't changed, so a sort can still be put back. */
+  private _play(at: number) {
+    const list = this.playlist!;
+    const data = { media_content_id: list.media_content_id, media_content_type: list.media_content_type, enqueue: "replace", value: at + 1 };
+    this._busy.during("play_media", ask(this.hass, "play_media", this.room, data)).then(
+      () => this._say(`Playing ${list.title}`),
+      (err) => this._say(reason(err)),
+    );
+  }
+
   /** The chosen song, whole: a row cuts its names short. With none chosen, how to. */
   private _pane() {
     const [sel, song] = [this._sel, this._sel === undefined ? undefined : this._songs[this._sel]];
@@ -293,7 +306,9 @@ export class Editor extends LitElement {
         ${song.album ? html`<p class="album">${song.album}</p>` : nothing}
         <small>${facts.join(" · ")}</small>
         <div class="acts">
-          ${this.playlist ? nothing : html`<button class=${this._busy.on("queue_play")} @click=${() => this._run("queue_play", { value: sel + 1 })}>${icon("play")}Play from here</button>`}
+          ${this.playlist
+            ? html`<button class=${this._busy.on("play_media")} @click=${() => this._play(sel)}>${icon("play")}Play from here</button>`
+            : html`<button class=${this._busy.on("queue_play")} @click=${() => this._run("queue_play", { value: sel + 1 })}>${icon("play")}Play from here</button>`}
           <button ?disabled=${sel === 0} @click=${() => this._move(1)}>To the top</button>
           <button ?disabled=${sel >= total - 1} @click=${() => this._move(total)}>To the end</button>
           <button @click=${() => this._run(this.playlist ? "playlist_remove" : "queue_remove", { ...this._which(), value: sel + 1 })}>${icon("close")}Take out</button>
@@ -301,7 +316,7 @@ export class Editor extends LitElement {
             ? html`<button class=${this._busy.on("playlist_send")} @click=${() => this._send(sel, song, false)}>Move to another playlist…</button>
                 <button class=${this._busy.on("playlist_copy")} @click=${() => this._send(sel, song, true)}>Copy to another playlist…</button>`
             : nothing}
-          <button @click=${() => (this._sel = undefined)}>Let go</button>
+          <button @click=${() => (this._sel = undefined)}>Done</button>
         </div>
       </div>
     </div>`;
@@ -355,7 +370,13 @@ export class Editor extends LitElement {
     const house = this._house;
     const group = house && groupOf(house, this.room);
     const lift = this._lift;
-    const what = this.playlist ? this.playlist.title : group && house ? `The queue in ${names(house, group)}` : "The queue";
+    const where = group && house ? names(house, group) : "";
+    const what = this.playlist ? this.playlist.title : where ? `The queue in ${where}` : "The queue";
+    // The two look alike, and a playlist played on a phone fills its queue with the same
+    // songs: each says what it is and what a change here changes (owner, 2026-11-28).
+    const [kind, says] = this.playlist
+      ? ["Playlist", "Changes are kept in this Sonos playlist. What is playing doesn't change."]
+      : ["Queue", `What ${where || "this room"} plays next. No playlist changes.`];
     const songs = this._total === undefined ? "" : this._total === 1 ? "1 song" : `${this._total} songs`;
     const more = (this._total ?? 0) - this._songs.length;
     const tidy = this.playlist && curates(house);
@@ -365,9 +386,9 @@ export class Editor extends LitElement {
       return Math.round(Math.max(25, Math.min(75, (100 * (e.clientX - box.left)) / box.width)));
     };
     return html`<div class="page ${lift ? "carrying" : ""}">
-      <header>
+      <header class=${kind.toLowerCase()}>
         <button class="ib" @click=${() => this.remove()} aria-label="Close the editor">${icon("back")}</button>
-        <h1>${what}<small>Tap a song on the left to choose it. Press + beside something on the right to add it, or rest a finger on it until it lifts and drag it to its place.</small></h1>
+        <h1><span><span class="cm-pill">${kind}</span> ${what}</span><small class="says">${says}</small><small>Tap a song on the left to choose it. Press + beside something on the right to add it, or rest a finger on it until it lifts and drag it to its place.</small></h1>
       </header>
       ${group
         ? html`<div class="cols" style="grid-template-columns:minmax(0,${split}fr) auto minmax(0,${100 - split}fr)">
@@ -401,6 +422,7 @@ export class Editor extends LitElement {
   static styles = [
     shared,
     grips,
+    PILLS,
     css`
       :host { position: fixed; inset: 0; z-index: 1001; font: 14px/1.4 var(--ha-font-family-body, Roboto, system-ui, sans-serif); color: #fff; --line: rgb(255 255 255 / 14%); --muted: rgb(255 255 255 / 60%); }
       .page { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; padding: max(14px, env(safe-area-inset-top)) 16px 16px; box-sizing: border-box; background: #171512; }
@@ -408,6 +430,9 @@ export class Editor extends LitElement {
       header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
       h1 { display: grid; margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; min-width: 0; }
       h1 small { font-size: 13px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+      header.playlist { --tone: #c3a6ff; }
+      header.queue { --tone: #7fd0ff; }
+      h1 .says { color: var(--tone); font-weight: 600; }
       .cols { display: grid; gap: 2px; min-height: 0; }
       section { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border-radius: 22px; background: #26231f; }
       section.list { grid-template-rows: auto auto auto minmax(0, 1fr); }

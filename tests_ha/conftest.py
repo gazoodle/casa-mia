@@ -14,6 +14,13 @@ def _custom_integrations(enable_custom_integrations):
     yield
 
 
+@pytest.fixture
+def hass_config_dir(hass_tmp_config_dir):
+    """A config folder of each test's own: Jukebox keeps the songs' pictures in its
+    `.cache` (art.py), which one test mustn't find another's in."""
+    return hass_tmp_config_dir
+
+
 @pytest.fixture(autouse=True)
 def recorder_and_history_running(hass):
     """The test instance runs neither, which Sensor Watch rightly counts as critical:

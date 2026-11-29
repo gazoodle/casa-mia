@@ -1,7 +1,7 @@
 // The guest's goodbye: when a page moves to the goodbye, and when it stays.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { goodbye, isGuest } from "./guest-goodbye.ts";
+import { codeOpen, goodbye, isGuest } from "./guest-goodbye.ts";
 
 const ME = { id: "u1" };
 const sw = (id: string, state: string, attrs: object = {}) => ({
@@ -64,4 +64,16 @@ test("until Home Assistant has sent its user and entities, a user counts as a gu
   const states = { "switch.oak": sw("oak", "on") };
   assert.equal(isGuest({ states, user: { id: "u2" } }), true);
   assert.equal(isGuest({ states, entities: {} }), true);
+});
+
+test("a guest's code is open while one of their endpoints is, to the second of a timed one", () => {
+  const entities = { "switch.oak": { platform: "casa_mia_guest_login" }, "switch.barn": { platform: "casa_mia_guest_login" } };
+  const page = (oak: string, barn: string, attrs: object = {}) => ({ states: { "switch.oak": sw("oak", oak, attrs), "switch.barn": sw("barn", barn) }, entities, user: ME });
+  assert.equal(codeOpen(page("off", "off")), false);
+  assert.equal(codeOpen(page("off", "on")), true);
+  assert.equal(codeOpen(page("on", "off", { closes_at: 1000 }), 999_000), true);
+  assert.equal(codeOpen(page("on", "off", { closes_at: 1000 }), 1_000_000), false);
+  // another's open endpoint, or nothing known yet: closed
+  assert.equal(codeOpen({ ...page("on", "on"), user: { id: "u2" } }), false);
+  assert.equal(codeOpen({ states: page("on", "on").states, user: ME }), false);
 });

@@ -72,7 +72,7 @@ PLAY_SCHEMA = vol.Schema(
     }
 )
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.NUMBER, Platform.SENSOR]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 # Read once, at import: a reload must not take newer files as loaded.
 LOADED_VERSION = manifest_version()
@@ -237,6 +237,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             registry.async_remove(entity.entity_id)
 
     entry.runtime_data = Jukebox(hass, entry)
+    # Before the sensors, which show it: the copy of the Sonos playlists (kept.py),
+    # copied again once a day while Jukebox is set up.
+    entry.async_on_unload(await hass.data[page.FEED].kept.start())
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     await page.show(hass, entry.options.get(CONF_SIDEBAR, True))
     # Started again when the options change. Not when the entry's data does: that is

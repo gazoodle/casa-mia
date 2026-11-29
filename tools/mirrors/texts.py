@@ -79,8 +79,8 @@ reported here, in this repository's [issues](https://github.com/{mirror}/issues)
 BOTH = "With HACS or the Marketplace"
 
 # What differs between the two kinds of mirror: HACS's category for it (its validation's,
-# and the workflow's), the repository's topics, how it is installed, and what a house that
-# also has the Casa Mia app should know.
+# and the workflow's), the repository's topics, how it is installed (and how before HACS's
+# default list has it), and what a house that also has the Casa Mia app should know.
 KINDS = {
     "integration": {
         "category": "integration",
@@ -89,7 +89,8 @@ KINDS = {
 1. In HACS, or in Home Assistant's Marketplace (2026.11 and later), search for {name},
    download it, then restart Home Assistant.
 2. In Settings → Devices & services, choose Add integration and pick {name}.
-
+{unlisted}""",
+        "unlisted": """
 A search finds it once it is in HACS's default list. Until then, add
 `https://github.com/{mirror}` as a custom repository of the type Integration first.
 """,
@@ -107,7 +108,8 @@ nothing else of Casa Mia.
 1. In HACS, or in Home Assistant's Marketplace (2026.11 and later), search for {name}
    and download it, then reload the page when asked.
 2. The rest of this page says how to use it.
-
+{unlisted}""",
+        "unlisted": """
 A search finds it once it is in HACS's default list. Until then, add
 `https://github.com/{mirror}` as a custom repository first. It is a dashboard resource:
 HACS calls that type Dashboard.

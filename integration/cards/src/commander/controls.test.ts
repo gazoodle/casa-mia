@@ -2,7 +2,7 @@
 // and what gives way where they don't fit.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { controlsAt, foldPresets, previewStyle, twoTaps, zoomOf, zoomPct, zoomStep } from "../../../../app/web/src/cameras/controls.ts";
+import { controlsAt, foldPresets, previewStyle, roomAt, twoTaps, zoomOf, zoomPct, zoomStep } from "../../../../app/web/src/cameras/controls.ts";
 
 test("a lock, a valve, a siren and a garage door, gate or door take two taps, unless a camera's control says otherwise", () => {
   for (const entity of ["lock.front", "valve.mains", "siren.yard"]) assert.equal(twoTaps({ entity }), true, entity);
@@ -28,6 +28,27 @@ test("the Cameras page previews the style guide's chip at its screen's scale", (
   assert.equal(look["--cm-chip-end"], "11px");
   assert.equal(previewStyle(controlsAt({ align: "end" }), 1)["--cm-chip-align"], "flex-end");
   assert.equal(previewStyle(controlsAt({ opacity: 30 }), 1)["--cm-chip-alpha"], "30%");
+});
+
+test("a chip's height of room at an end of the bar only by the screen's edge", () => {
+  const screen = { top: 0, right: 0, bottom: 0, left: 0 };
+  // full screen: both ends, along any edge
+  for (const edge of ["top", "bottom", "left", "right"] as const) assert.equal(roomAt(edge, screen), "start end", edge);
+  // a main area under Home Assistant's header (56 px) and over other tiles: down its
+  // right, neither end; along its top, both, as it is wall to wall
+  const below = { top: 56, right: 0, bottom: 200, left: 0 };
+  assert.equal(roomAt("right", below), "");
+  assert.equal(roomAt("top", below), "start end");
+  // on the right of the screen, tiles to its left: only the right end of a bar along its foot
+  assert.equal(roomAt("bottom", { top: 0, right: 0, bottom: 0, left: 300 }), "end");
+  // at the edge: less than the bar's own 7 px from it, as the commander's own 2 px edge
+  assert.equal(roomAt("left", { ...screen, top: 2 }), "start end");
+  assert.equal(roomAt("left", { ...screen, top: 6 }), "start end");
+  assert.equal(roomAt("left", { ...screen, top: 7 }), "end");
+  // a Tablet Layout's panel: its 8 px margin, 2 px padding and the commander's 2 px
+  assert.equal(roomAt("right", { top: 12, right: 12, bottom: 12, left: 12 }), "");
+  // running past the screen's foot (a page that scrolls): kept
+  assert.equal(roomAt("right", { ...below, bottom: -400 }), "end");
 });
 
 test("only the presets give way, behind PTZ: the chips always keep their names", () => {

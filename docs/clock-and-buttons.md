@@ -7,14 +7,15 @@ and **Casa Mia Buttons**.
 
 ## Casa Mia Clock
 
-Home Assistant's own clock card, made as big as the space it is given. Every option of
-Home Assistant's clock works here, with Home Assistant's own editor for it: a title, digital
-or analogue, the size, seconds, the date in the parts and order you choose, 12 or 24
-hours, the time zone, and for the analogue face its border, ticks, numbers (plain or
-Roman) and whether the second hand sweeps or ticks. Home Assistant's
-[clock card documentation](https://www.home-assistant.io/dashboards/clock/) describes them.
-A clock you already have becomes this one by changing its `type: clock` to
-`type: custom:casa-mia-clock`.
+Home Assistant's own clock card, made as big as the space it is given, with faces of its
+own beside Home Assistant's digital and analogue ones. Every option of Home Assistant's
+clock works here, in Home Assistant's own form for it: a title, the size, seconds, the date
+in the parts and order you choose, 12 or 24 hours, the time zone, and for the analogue face
+its border, ticks, numbers (plain or Roman) and whether the second hand sweeps or ticks.
+Home Assistant's [clock card documentation](https://www.home-assistant.io/dashboards/clock/)
+describes them. The one change to the form is **Clock style**: a list of Digital, Analogue
+and Kitchen, in place of Home Assistant's two boxes. A clock you already have becomes this
+one by changing its `type: clock` to `type: custom:casa-mia-clock`.
 
 What it adds is the size. Home Assistant draws its clock at one of three fixed sizes
 (**Size**: small, medium or large). This card scales the whole clock, title and date
@@ -37,6 +38,38 @@ date_format:
   - day-numeric
   - month-short
 ```
+
+### The Kitchen face
+
+An open-frame iron wall clock: two rings with Roman numerals made of flat bars between
+them, four thin spokes to a black hub, and brass hands with spear tips. The minute hand
+has a leaf-shaped counterweight. The wall, or the card, shows through the frame, and the
+frame and hands cast a soft shadow below them. Set **No background** for the clock to sit
+on the dashboard as it would on a wall.
+
+The frame takes the theme's text colour, so it is black on a light theme, as the real
+clock is, and light on a dark one, where black would not show. The hands are brass on both.
+
+It has the analogue face's options, and some mean something of their own:
+
+| Option | On the Kitchen face |
+|---|---|
+| **Ticks** | Which hours have a numeral: none (the rings and spokes only), the quarters (XII, III, VI and IX), every hour, or every hour with 60 minute marks just inside the inner ring. |
+| **Clock face style** | Roman numerals (the default), numbers, or markers: one plain bar across the band for each hour. |
+| **Display seconds** | A slim brass seconds hand with a round counterweight. It sweeps or ticks, as set in **Seconds motion**. |
+| **Date** | Inside the inner circle, below the hub. The spoke at six stops either side of it, and a long date is made narrower to fit the circle. |
+
+The border option isn't offered, since the outer ring is the border. Choosing Kitchen sets
+Roman numerals at every hour, which can then be changed.
+
+```yaml
+type: custom:casa-mia-clock
+clock_style: kitchen
+no_background: true
+```
+
+Home Assistant's own clock card doesn't know Kitchen: a config with `type: clock` and
+`clock_style: kitchen` shows its digital clock.
 
 ## Casa Mia Buttons
 
