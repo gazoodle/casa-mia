@@ -147,6 +147,27 @@ async def test_a_queue_that_couldnt_be_put_back_is_still_kept_and_offered(hass, 
     assert speaker.saved == {} and not room.offered()
 
 
+async def test_the_copy_of_a_queue_doesnt_have_every_playlist_read_again(hass, room):
+    """The copy of the Sonos playlists (kept.py) leaves Jukebox's own copies out, so
+    making or deleting one, which moves the playlists' change number, leaves it current
+    (owner, 2026-11-29)."""
+    kept = hass.data[FEED].kept
+    await kept.copy()
+    copied = kept.data["copied"]
+
+    assert (await room.do("queue_clear"))["success"]
+    assert (await room.do("queue_back"))["success"]
+    await hass.async_block_till_done()
+    assert room.speaker.changes == 2
+    await kept.current()
+    assert kept.data["copied"] == copied
+
+    # A change from another app is still copied.
+    room.speaker.changes += 1
+    await kept.current()
+    assert kept.data["copied"] != copied
+
+
 async def test_no_copy_is_left_in_sonos_when_home_assistant_stops(hass, room):
     assert (await room.do("queue_clear"))["success"]
     assert len(room.speaker.saved) == 1

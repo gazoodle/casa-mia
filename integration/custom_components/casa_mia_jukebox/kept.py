@@ -22,7 +22,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable, Iterable
+from collections.abc import AsyncIterator, Callable, Iterable
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any
 from xml.etree.ElementTree import ParseError, fromstring
@@ -141,6 +142,9 @@ class Kept:
         # The Sonos players. Any one that answers will do: the playlists are the
         # house's, not a room's.
         self._rooms = rooms
+        # The room whose speaker the copy was last read from or checked with. The
+        # playlists' pictures are fetched from it, since it listed them (art.tiled).
+        self.room = ""
         self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.playlists")
         # The change number the copy was read at, when it was read, and the playlists.
         self.data: dict[str, Any] = {"changed": None, "copied": None, "playlists": []}
@@ -220,6 +224,28 @@ class Kept:
             self.current(), "Jukebox: copying a changed playlist"
         )
 
+    @asynccontextmanager
+    async def own(self) -> AsyncIterator[None]:
+        """Around Jukebox making or deleting a playlist of its own (upnp.COPIES), which
+        the copy leaves out. That moves the change number as any change does, and every
+        playlist was read again for nothing: twice for each favourite played, when the
+        queue was kept to put back (undo.py) and when that copy went. So if the copy
+        was current before, it is taken as current after. A change from another app at
+        the same moment is copied with the daily copy."""
+        async with self._lock:
+            before = await self._changes()
+            yield
+            if before is not None and before == self.data["changed"]:
+                self.data["changed"] = await self._changes()
+
+    async def _changes(self) -> int | None:
+        """The change number, or None when no speaker answers: the next reading then
+        reads every playlist, and says why if it can't."""
+        try:
+            return await upnp.changes(*self._speaker(), upnp.SAVED_QUEUES)
+        except HomeAssistantError:
+            return None
+
     async def _reading(self, full: bool) -> str | None:
         try:
             async with self._lock:
@@ -243,6 +269,7 @@ class Kept:
             state = self.hass.states.get(room)
             answering = state is not None and state.state != STATE_UNAVAILABLE
             if answering and (host := address(self.hass, room)):
+                self.room = room
                 return async_get_clientsession(self.hass), host
         raise HomeAssistantError(
             "No Sonos speaker is answering, and the playlists are read from one"

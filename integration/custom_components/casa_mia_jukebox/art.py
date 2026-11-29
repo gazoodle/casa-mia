@@ -78,8 +78,14 @@ async def tiled(feed: Feed, room: str, favourites: list[dict[str, Any]]) -> None
     change number for them, where the speaker had been asked about every playlist each
     time the favourites were shown (owner, 2026-11-29: "only do it once"). If it can't
     be asked, which is logged, the pictures are as the copy was last read: they only
-    remind a person of what is in a playlist."""
+    remind a person of what is in a playlist.
+
+    The playlists are the house's, so their pictures are fetched from the speaker the
+    copy is read from, whichever room shows them: each picture then has one address
+    in every room, which the browser keeps (View). With the room's own speaker, every
+    room fetched them all again (owner, 2026-11-29)."""
     await feed.kept.current()
+    room = feed.kept.room or room
     for playlist in favourites:
         if playlist["playlist"]:
             found = feed.kept.pictures(playlist["media_content_id"])
@@ -138,6 +144,8 @@ class View(HomeAssistantView):
                 err or type(err).__name__,
             )
             return web.Response(status=502)
-        # A song's picture doesn't change; the key in the address does, at a restart.
-        keep = {"Cache-Control": "private, max-age=86400"}
+        # Kept for a year, never asked about again: a song's picture doesn't change, and
+        # the key in the address does at every restart, which is when a cover changed
+        # in the music library is first shown.
+        keep = {"Cache-Control": "private, max-age=31536000, immutable"}
         return web.Response(body=picture, content_type=kind, headers=keep)

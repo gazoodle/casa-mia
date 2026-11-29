@@ -136,15 +136,16 @@ async def test_a_playlists_tile_is_made_of_the_covers_of_its_first_albums(
     ]
     await art.tiled(feed, KITCHEN, found)
 
-    # Four, one for each album and not two of the same; a favourite is left alone.
-    start = f"{art.URL}/{feed.art_key}/{KITCHEN}?u="
-    assert found[0]["pictures"] == [
-        start + quote(f"/getaa?u={n}", safe="") for n in (0, 2, 3, 4)
-    ]
+    # Four, one for each album and not two of the same; a favourite is left alone. From
+    # the speaker the copy was read from, which listed them.
+    start = f"{art.URL}/{feed.art_key}/{feed.kept.room}?u="
+    pictures = [start + quote(f"/getaa?u={n}", safe="") for n in (0, 2, 3, 4)]
+    assert found[0]["pictures"] == pictures
     assert "pictures" not in found[1]
 
     # From the copy of the playlists (kept.py): shown again with nothing changed, the
-    # speaker is asked for its change number alone, not about every playlist.
+    # speaker is asked for its change number alone, not about every playlist. Shown in
+    # another room, each picture has the same address, which the browser has kept.
     asked.clear()
-    await art.tiled(feed, KITCHEN, found)
-    assert asked == ["SQ:"] and len(found[0]["pictures"]) == 4
+    await art.tiled(feed, GARDEN, found)
+    assert asked == ["SQ:"] and found[0]["pictures"] == pictures

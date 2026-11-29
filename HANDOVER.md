@@ -513,13 +513,20 @@ search, the party lock, sensors) and what was measured for it are in `BACKLOG.md
   daily pull). 5 earlier versions per playlist (`EARLIER`), a deleted one kept as
   `gone`. Searched songs get `in` by `upnp.same` (library addresses unquoted: one real
   playlist entry differed from the index in encoding only), or `playlists_unknown`
-  says why not. Playlist tiles come from the copy too (`kept.tiles`, b7).
-- **Spotify's limit** (b7, owner 2026-11-29: a 429 for minutes on end): it is per
-  developer app, and the guide has Jukebox share HA's Spotify integration's app, so
-  that integration's requests count too and aren't in Jukebox's log. After a 429,
-  `find._seek` keeps `Retry-After` (`waiting`) and asks nothing until then. Covers'
-  answers are kept in `casa_mia_jukebox.covers` ("only do it once": each restart had
-  asked again). The browsers' `me/player/play` (`sound.ts`) doesn't know the wait.
+  says why not. Playlist tiles come from the copy too (`kept.tiles`, b7), their
+  pictures through the room the copy was read from (`Kept.room`, b9: the house's, not
+  each room's, owner 2026-11-29). Undo's copies of a queue are made and deleted inside
+  `Kept.own`, which keeps the copy current across the change number they move (each
+  favourite played had cost two full readings). The party lock's copy isn't (two
+  readings a party).
+- **Spotify's limit** (b7, owner 2026-11-29: a 429 for minutes on end): since 2026-07
+  Spotify counts all of one developer account's apps together, so HA's Spotify
+  integration (a 30 s poll) counted against Jukebox. b8 dropped Jukebox's use of it and
+  the guide says it can be removed (the owner installed it for Jukebox alone). After a
+  429, `find._asked` keeps `Retry-After` and Spotify's `reason` (`waiting`) and asks
+  nothing until then. Covers' answers are kept in `casa_mia_jukebox.covers` ("only do
+  it once": each restart had asked again). The browsers' `me/player/play` (`sound.ts`)
+  doesn't know the wait.
 - **Songs' pictures** (b21): a speaker lists every playlist song's picture as a path
   on itself (`/getaa?…`), for library, Spotify and other streamed songs alike (read
   from real speakers 2026-11-24, with title and album for all of them). `art.py`
@@ -611,13 +618,13 @@ search, the party lock, sensors) and what was measured for it are in `BACKLOG.md
   sees the change first. The thumbs on the big player are its own element
   (`casa-mia-thumbs`), drawn only where its bundle has defined it.
 - **Search and browse** (`find.py`, `find.ts`): the library through HA's
-  `media_player.search_media` on a Sonos entity, Spotify through the Spotify
-  integration's own signed-in client (`entry.runtime_data.coordinator.client.search`:
-  another integration's inside, so its shape is checked and its absence said). Each
-  source answers by itself, with its results or its reason. A Spotify result is given
-  the address Spotify's browsing gives (`spotify://<entry>/<uri>`), so Sonos browses and
-  plays it, and HA's `play_media` honours `enqueue` for these (not for favourites).
-  Not yet seen against the owner's library or Spotify account.
+  `media_player.search_media` on a Sonos entity, Spotify with Jukebox's own sign-in
+  (`_asked`, b8). Each source answers by itself, with its results or its reason. A
+  Spotify result carries Spotify's own name (`spotify:album:…`), which HA's Sonos plays
+  as a share link, honouring `enqueue`. An album, playlist or artist is opened by
+  `find.opened` (Spotify's dev-mode rules from 2026-03: another account's playlist is
+  403, an artist's albums 10 a page, `ARTIST_ALBUMS` 50 shown); an artist can't be
+  played (no share link).
 - **The playlists in Favourites are read from the speaker** (`upnp.playlists`), and one
   is played in place of the queue by the speaker too. HA renews its list of Sonos
   playlists only when a favourite changes, so it misses one saved or deleted since

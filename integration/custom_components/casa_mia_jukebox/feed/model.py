@@ -59,8 +59,10 @@ class Feed:
         self.sources: dict[str, str] = {}
         # Tidying a playlist as a whole, and its memory of a sort to put back.
         self.curator = Curator()
+        # A copy of every Sonos playlist, for Home Assistant's backups (kept.py).
+        self.kept = Kept(hass, lambda: self.rooms)
         # A queue Jukebox replaced or cleared, kept for a while to put back.
-        self.undo = Undo(hass, self._changed)
+        self.undo = Undo(hass, self._changed, self.kept)
         # The cover of the song a station is playing, found on Spotify (find.Covers).
         self.covers = find.Covers(hass, self._changed)
         # What a page shows a song's picture with (art.py): new at each start.
@@ -68,8 +70,6 @@ class Feed:
         # The order the owner arranged the page's players in, kept across restarts.
         self._store: Store[dict[str, list[str]]] = Store(hass, 1, f"{DOMAIN}.order")
         self.order: list[str] = []
-        # A copy of every Sonos playlist, for Home Assistant's backups (kept.py).
-        self.kept = Kept(hass, lambda: self.rooms)
 
     async def load(self) -> None:
         """Read the saved order, and the songs' covers already looked for. Once, before

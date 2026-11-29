@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026.11.16-b9
+
+- **Jukebox: a playlist's tile is fetched once for the whole house.** Its pictures were
+  fetched through the speaker of the room being shown, so each room had its own address
+  for the same cover and fetched every tile again. They now come from the speaker the
+  copy of the playlists is read from, with one address in every room.
+
+- **Jukebox: the browser keeps a song's picture for a year** instead of a day, and
+  doesn't ask about it again. A song's picture doesn't change, and its address changes
+  at every restart of Home Assistant anyway.
+
+- **Jukebox: playing a favourite no longer has every playlist read again.** Before a
+  favourite replaces the queue, Jukebox saves the queue as a playlist of its own to put
+  back, and deletes it two minutes later. Each step moved the speaker's one change
+  number for its playlists, so the next search read every playlist again, twice for
+  each favourite played. The copy now stays current through Jukebox's own changes.
+
 ## 2026.11.16-b8
 
 - **Camera Commander card: Around then.** The clips dialog has a line under the chosen
