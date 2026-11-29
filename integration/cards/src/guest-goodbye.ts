@@ -40,19 +40,33 @@ export function goodbye(
  * replaces when the registry changes): found once, not by a pass over every state. */
 const access = new WeakMap<object, string[]>();
 
-/** Whether this page's user is a guest: one a guest-login endpoint signs visitors in as
- * (its Access switch names them, as goodbye reads it). Never an administrator. Until Home
- * Assistant has sent its user and entities, yes, so what a guest mustn't see (a camera's
- * recordings) stays hidden until it is known. */
-export function isGuest(hass: { states: { [id: string]: { attributes?: { [key: string]: any } } }; entities?: { [id: string]: { platform?: string } }; user?: { id: string; is_admin?: boolean } }): boolean {
+type Page = { states: { [id: string]: { state?: string; attributes?: { [key: string]: any } } }; entities?: { [id: string]: { platform?: string } }; user?: { id: string; is_admin?: boolean } };
+
+/** The Access switches of the endpoints that sign this page's user in: none for an
+ * administrator, null until Home Assistant has sent its user and entities. */
+function accessOf(hass: Page): string[] | null {
   const me = hass.user;
-  if (me?.is_admin) return false;
+  if (me?.is_admin) return [];
   const entities = hass.entities;
-  if (!me || !entities) return true;
+  if (!me || !entities) return null;
+
   let ids = access.get(entities);
   if (!ids) access.set(entities, (ids = Object.keys(entities).filter((id) => id.startsWith("switch.") && entities[id].platform === "casa_mia_guest_login")));
-  return ids.some((id) => hass.states[id]?.attributes?.guest_user_id === me.id);
+  return ids.filter((id) => hass.states[id]?.attributes?.guest_user_id === me.id);
 }
+
+/** Whether this page's user is a guest: one a guest-login endpoint signs visitors in as
+ * (its Access switch names them, as goodbye reads it). Never an administrator. Until Home
+ * Assistant has sent its user and entities, yes, so what is kept from a guest (a camera's
+ * recordings from before they came) stays hidden until it is known. */
+export function isGuest(hass: Page): boolean {
+  const mine = accessOf(hass);
+  return mine === null || mine.length > 0;
+}
+
+/** Whether an endpoint that signs this guest in is open now: a guest sees recordings only
+ * then, so a phone left signed in after the stay sees none (owner, 2026-11-29). */
+export const codeOpen = (hass: Page, now = Date.now()): boolean => (accessOf(hass) ?? []).some((id) => open(hass.states[id] as State, now));
 
 /** Look every second, in a page of Home Assistant's. */
 export function watchForGoodbye(): void {

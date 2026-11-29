@@ -12,7 +12,10 @@
 // EMPTY_STOP empty days in a row (clips.ts: goesOn). A clip this device can't decode is
 // made smaller by the app and that copy played, said in a callout while it is made and
 // while it plays, and the camera's later clips go straight to one (clips.ts:
-// afterFailure, needsSmaller; owner, 2026-11-28). Its leaving the page
+// afterFailure, needsSmaller; owner, 2026-11-28). A guest's list starts when their browser
+// signed in, or a day ago if later, and says so at its end (clips.ts: SignedIn,
+// guestSince, startedSince; owner, 2026-11-29).
+// Its leaving the page
 // (disconnectedCallback) stops the video, any fetch and the watch on the list's end, and
 // gives back a clip held in memory.
 import { html, LitElement, nothing } from "lit";
@@ -22,13 +25,18 @@ import { clipsStyles } from "./clips-styles.ts";
 import {
   afterFailure,
   type Clip,
+  type Day,
+  dayAt,
   dayClips,
+  dayMs,
   dayName,
   download,
   EMPTY_STOP,
   emptyRun,
   FOLDERS,
   goesOn,
+  GUEST_WINDOW_MS,
+  guestSince,
   needsSmaller,
   nextDay,
   nothingOn,
@@ -39,8 +47,10 @@ import {
   type Shelf,
   SHELVES,
   type Shown,
+  SIGNED_IN,
   smaller,
   truncated,
+  whenSaid,
 } from "./clips.ts";
 
 /** The clip playing: its address once resolved (in memory after the fallback), how much
@@ -77,6 +87,8 @@ export class ClipsDialog extends LitElement {
   doorbell = false;
   /** The camera's picture's shape (width / height), which the preview takes. */
   shape = 16 / 9;
+  /** A guest's page: only the recordings since this browser signed in. */
+  guest = false;
 
   _shelf: Shelf = "smart";
   _days: Shown[] = [];
@@ -90,6 +102,11 @@ export class ClipsDialog extends LitElement {
   _view: View = localStorage.getItem(VIEW) === "rows" ? "rows" : "tiles";
   /** Where the count of empty days starts: Look further back starts it again. */
   private from = 0;
+  /** A guest's: when this browser signed in (ms), where the list starts (that, or a day
+   * ago if later: guestSince), and that day, where it stops. */
+  private signedIn = 0;
+  private since = 0;
+  private first?: Day;
   private folder = "";
   private list = 0; // the list shown: a reply for an older one (another kind) is dropped
   private plays = 0; // the clip asked for: likewise
@@ -104,6 +121,15 @@ export class ClipsDialog extends LitElement {
       if (!this.folder) return this.lose("UniFi Protect's media library has no folder for this camera");
     } catch (err) {
       return this.lose(`UniFi Protect's recordings could not be listed (${reason(err)}). Close this and open it again to try again`);
+    }
+    if (this.guest) {
+      try {
+        this.signedIn = await SIGNED_IN.of(this.hass);
+      } catch (err) {
+        return this.lose(`Your recordings start when you signed in, and that could not be found (${reason(err)}). Close this and open it again to try again`);
+      }
+      this.since = guestSince(this.signedIn);
+      this.first = dayAt(this.hass.config?.time_zone, this.since);
     }
     // Closed while it looked: nothing more starts (more() would go on, as off the page every
     // position is 0, so the end always looks in view).
@@ -151,12 +177,17 @@ export class ClipsDialog extends LitElement {
    * the end calls it as it scrolls into view. Never off the page. */
   private more = async () => {
     if (!this.isConnected || !this.folder || !goesOn(this._days, this.from) || !this.endInView()) return;
-    const shown: Shown = { day: nextDay(this._days.map((s) => s.day), this.hass.config?.time_zone) };
+    const day = nextDay(this._days.map((s) => s.day), this.hass.config?.time_zone);
+    if (this.first && dayMs(day) < dayMs(this.first)) return; // a guest's: from the day they signed in
+    const shown: Shown = { day };
     this._days = [...this._days, shown];
     if (!(await this.fill(shown))) return;
     await this.updateComplete;
     await this.more();
   };
+
+  /** Whether it is the day a guest signed in. */
+  private isFirst = (day: Day) => this.first !== undefined && dayMs(day) === dayMs(this.first);
 
   private endInView(): boolean {
     const end = this.renderRoot.querySelector(".end")?.getBoundingClientRect();
@@ -171,7 +202,7 @@ export class ClipsDialog extends LitElement {
     const list = this.list;
     const shelf = this._shelf;
     try {
-      shown.clips = await dayClips(this.hass, this.folder, shelf, shown.day);
+      shown.clips = await dayClips(this.hass, this.folder, shelf, shown.day, this.isFirst(shown.day) ? this.since : undefined);
     } catch (err) {
       shown.failed = reason(err);
       console.warn(`casa-mia: ${this.camera}: its ${shelf} recordings of ${dayName(shown.day)} could not be listed: ${shown.failed}`);
@@ -380,8 +411,13 @@ export class ClipsDialog extends LitElement {
           : html`<div class=${this._view}>${s.clips.map((c) => this.item(c))}</div>`}`;
   }
 
-  /** At the end, after EMPTY_STOP empty days in a row: said, and a way to go on. */
+  /** At the end: a guest's first day reached, where their recordings start; else, after
+   * EMPTY_STOP empty days in a row, said, and a way to go on. */
   private tail() {
+    if (this._days.some((s) => this.isFirst(s.day))) {
+      const when = whenSaid(this.since, this.hass.config?.time_zone, Date.now());
+      return html`<p class="note">${this.since === this.signedIn ? `Your recordings start when you signed in, ${when}` : `Your recordings go back ${GUEST_WINDOW_MS / 3600_000} hours, to ${when}`}.</p>`;
+    }
     if (emptyRun(this._days, this.from) < EMPTY_STOP) return nothing;
     return html`<p class="note">It stops looking after ${EMPTY_STOP} days in a row with nothing recorded.</p>
       <button class="cm-chip" @click=${this.further}>Look further back</button>`;

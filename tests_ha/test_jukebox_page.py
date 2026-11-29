@@ -611,9 +611,15 @@ async def test_the_queue_is_cleared_and_saved_and_a_playlist_deleted(
     aioclient_mock.post(TRANSPORT, text=saved)
 
     def asked(url, action):
-        (_, to, body, headers) = aioclient_mock.mock_calls[-1]
-        assert str(to) == url and f"#{action}" in headers["SOAPACTION"]
-        return body.decode()
+        # The last `action` sent to `url`: a playlist saved or deleted is followed at
+        # once by the copy of the playlists asking for their change number (kept.py).
+        sent_it = [
+            c
+            for c in aioclient_mock.mock_calls
+            if str(c[1]) == url and f"#{action}" in c[3]["SOAPACTION"]
+        ]
+        assert sent_it, f"{action} wasn't sent"
+        return sent_it[-1][2].decode()
 
     assert (await ask(client, DO, action="queue_clear", entity_id=GARDEN))["success"]
     asked(TRANSPORT, "RemoveAllTracksFromQueue")
@@ -667,8 +673,13 @@ def node(title, id, kind="track", play=True, expand=False):
 
 
 @pytest.fixture
-def library(hass, sent):
-    """Home Assistant's search of the Sonos music library, and its browsing."""
+def library(hass, sent, aioclient_mock):
+    """Home Assistant's search of the Sonos music library, and its browsing. The
+    speaker has no Sonos playlists, asked for with each search (kept.py)."""
+    aioclient_mock.post(
+        BROWSE,
+        text=answered("ContentDirectory", "Browse", Result="<x/>", UpdateID=1),
+    )
 
     async def search(call):
         kind, query = call.data["media_content_type"], call.data["search_query"]
@@ -772,7 +783,11 @@ async def test_the_library_and_spotify_are_searched_together(
     caplog.set_level(logging.INFO)
     found = (await ask(client, SEARCH, entity_id=KITCHEN, query="paper"))["result"]
     # Asked with Jukebox's own sign-in, never Home Assistant's Spotify integration's.
-    assert aioclient_mock.mock_calls[-1][3]["Authorization"] == "Bearer abc"
+    # (The speaker is asked too, for its playlists' change number, at the same time.)
+    [spotify_asked] = [
+        c for c in aioclient_mock.mock_calls if not str(c[1]).startswith(SPEAKER)
+    ]
+    assert spotify_asked[3]["Authorization"] == "Bearer abc"
 
     ours, spotify = found["sources"]
     assert (ours["name"], ours["why"]) == ("Music library", None)

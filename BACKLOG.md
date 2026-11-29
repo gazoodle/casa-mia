@@ -100,17 +100,21 @@ across Sonos, Spotify and the local library, in place of Music Assistant. The na
   Spotify. A new playlist is made before its song is put in, so if that fails an
   empty playlist is left (the reason is said). None of b4 to b7's playlist work has
   been tried on a real speaker: do that first.
-- **Every playlist change put back, once the playlists are copied** (owner, 2026-11-26).
-  The owner is to ask for Jukebox to copy all the Sonos playlists into the integration's
-  data, so that Home Assistant's backups hold them. With that copy, deleting a playlist,
+- **Every playlist change put back, from the copy of the playlists** (owner, 2026-11-26).
+  Jukebox copies all the Sonos playlists into Home Assistant's storage since
+  2026.11.16-b6 (`kept.py`: `.storage/casa_mia_jukebox.playlists`, each playlist's last
+  versions, and deleted ones kept), so Home Assistant's backups hold them. With that
+  copy, deleting a playlist,
   saving the queue over one and taking out repeated songs can be put back from the toast,
   as a replaced or cleared queue is since 2026.11.14-b8 (`undo.py`), and their red
   questions can go: red is for what can't be got back (the `Sure` tones in
   `integration/cards/src/jukebox/pick.ts`). Not yet tried on a real speaker: putting a
   queue back, its copy kept as "Jukebox undo copy (room)".
 - **Restoring the playlists from a backup** (owner, 2026-11-26: later, after the copy
-  above). Offer to put a playlist back from the copy in the integration's data, after
-  it was deleted or changed in Sonos, or after a restore of Home Assistant.
+  above). Offer to put a playlist back from the copy (`kept.py`), one of its versions,
+  after it was deleted or changed in Sonos, or after a restore of Home Assistant. Each
+  song's `about` is the speaker's own description of it, as `AddURIToSavedQueue` takes
+  it.
 - **Jukebox adds no media players** (owner, 2026-11-20). Each room stays the single
   entity that Home Assistant's Sonos integration makes. Jukebox's card, its services and
   the Sonos app all drive that one entity. Why: Music Assistant wraps each speaker in a
@@ -1190,23 +1194,12 @@ Beta since 2026.10.11. Its guide (`docs/applets/sensor-watch.md`) says what it d
 
 ## Next: Casa Mia, the public release
 
-- **The HACS catalog submissions (2026-11-20).** Love it or Loathe it (#14085) and Tablet
-  Layout (#14586) were merged on 2026-11-26. Open: Sensor Watch hacs/default#13883,
-  Dash-Bored #14577 and Jukebox #14999 (and ha-dial #14569, not Casa Mia's). Every review
-  Frenck left on Sensor Watch and Dash-Bored is answered in the mirrors' 2026.11.12 and
-  2026.11.13 releases, and the owner re-requested review on 2026-11-25. Dash-Bored's page
-  can still reload itself, but only when switched on in Configure; he asked for it to be
-  dropped, so it may come back. Don't request a review otherwise: HACS's template says
-  that gets a pull request closed.
-- **Jukebox's catalog submission** (hacs/default#14999, opened 2026-11-26). Frenck
-  asked for four changes on 2026-11-27. Done in 2026.11.15-b1: search with Jukebox's own
-  sign-in, stations a speaker named and a signed relay (`phone.Stream`), the Spotify
-  token for administrators only. Done in b2: no script of Spotify's in Home Assistant's
-  page (`spotify.ts` drives Spotify's frame). Open:
-  - Release the mirror and re-request review, replying that his sandboxed frame can't
-    play (Chromium refuses encrypted media in an opaque origin, measured) and that
-    Spotify's player now runs only in Spotify's own frame.
-  - Not raised yet: `art.View` is `requires_auth = False`, guarded by one key per start
+- **After the HACS catalog reviews.** All five are in HACS's default list: Sensor Watch,
+  Love it or Loathe it, Dash-Bored and Tablet Layout since 2026-11-26, Jukebox
+  (hacs/default#14999) since 2026-11-28. Dash-Bored's page can still reload itself, but
+  only when switched on in Configure; Frenck asked for it to be dropped, so it may come
+  back. Left over from Jukebox's review:
+  - Not raised: `art.View` is `requires_auth = False`, guarded by one key per start
     shared by every page; it also fetches from Spotify's picture servers. Fix as the
     relay was: addresses signed for each connection's login (`async_sign_path`).
   - Lesser, not raised: `upnp.py` asks the speakers directly over UPnP for what Home Assistant's

@@ -70,9 +70,9 @@ you go straight to "Setting it up".
 
 Love it or Loathe it is also published by itself, at
 [gazoodle/casa-mia-love-or-loathe](https://github.com/gazoodle/casa-mia-love-or-loathe),
-for a house without Casa Mia. Add that repository in HACS, or in Home Assistant's
-Marketplace (2026.11 and later), as a custom repository of the type Integration; its
-page says how. Everything in this guide works that way except the page in Casa Mia,
+for a house without Casa Mia. Search for Love it or Loathe it in HACS, or in Home
+Assistant's Marketplace (2026.11 and later), and download it; that repository's page
+says the rest. Everything in this guide works that way except the page in Casa Mia,
 which needs the app. It is the same integration either way, so the two can meet in one
 house:
 

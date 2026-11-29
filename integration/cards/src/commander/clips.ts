@@ -96,6 +96,9 @@ export function dayAt(zone: string | undefined, at = Date.now()): Day {
   return { y: n("year"), m: n("month"), d: n("day") };
 }
 
+/** A day as a number that orders days: its midnight in UTC, ms. */
+export const dayMs = ({ y, m, d }: Day): number => Date.UTC(y, m - 1, d);
+
 export function before({ y, m, d }: Day): Day {
   const t = new Date(Date.UTC(y, m - 1, d - 1));
   return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
@@ -113,8 +116,7 @@ export const dayName = ({ y, m, d }: Day): string =>
  * the time today, "yesterday" and the time, the weekday and time within the week, else
  * the date. `lang`: this browser's language unless given. */
 export function whenSaid(at: number, zone: string | undefined, now: number, lang?: string): string {
-  const utc = ({ y, m, d }: Day) => Date.UTC(y, m - 1, d);
-  const days = Math.round((utc(dayAt(zone, now)) - utc(dayAt(zone, at))) / 86_400_000);
+  const days = Math.round((dayMs(dayAt(zone, now)) - dayMs(dayAt(zone, at))) / 86_400_000);
   const say = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(lang, { timeZone: zone, ...o }).format(at);
   const time = say({ hour: "2-digit", minute: "2-digit" });
   if (days <= 0) return time;
@@ -194,10 +196,12 @@ export function clipOf(item: Media): Clip {
 }
 
 /** A camera's recordings of one kind on one day, newest first (Protect lists a day oldest
- * first), each thumbnail's address signed, so an <img> loads it with no login. */
-export async function dayClips(hass: Hass, folder: string, kind: Shelf, day: Day): Promise<Clip[]> {
+ * first), each thumbnail's address signed, so an <img> loads it with no login. `since`, on
+ * the day a guest signed in: only those that started then or later (startedSince). */
+export async function dayClips(hass: Hass, folder: string, kind: Shelf, day: Day, since?: number): Promise<Clip[]> {
   const listed = await browse(hass, dayId(folder, kind, day));
-  const clips = (listed.children ?? []).map(clipOf).reverse();
+  const all = (listed.children ?? []).map(clipOf).reverse();
+  const clips = since === undefined ? all : await startedSince(hass, all, since);
   return Promise.all(
     clips.map(async (c) => (c.thumb ? { ...c, thumb: (await hass.callWS({ type: "auth/sign_path", path: c.thumb, expires: SIGNED_S })).path } : c)),
   );
@@ -217,6 +221,73 @@ export async function truncated(hass: Hass, folder: string, kind: Shelf, day: Da
 export async function resolve(hass: Hass, id: string): Promise<string> {
   return (await hass.callWS({ type: "media_source/resolve_media", media_content_id: id })).url;
 }
+
+/** When a clip started, ms, from the address it resolves to: Home Assistant's UniFi Protect
+ * integration names a clip by its camera and times (/api/unifiprotect/video/<console>/
+ * <camera>/<start>/<end>, URL-encoded once signed), as Protect's titles are never read. An
+ * address that doesn't say throws, so a guest's first day says why rather than showing
+ * what came before them. */
+export function startOf(url: string): number {
+  const at = Date.parse(decodeURIComponent(url.match(/\/api\/unifiprotect\/video\/[^/]+\/[^/]+\/([^/?]+)\//)?.[1] ?? ""));
+  if (Number.isNaN(at)) throw new Error("Home Assistant's address for a recording no longer says when it started");
+  return at;
+}
+
+/** The clips (newest first) that started at `since` (ms) or later: each resolved in turn,
+ * newest first, until one started before it. Only for the day a guest signed in, so it
+ * costs a resolve per clip of their first day, and one more. */
+export async function startedSince(hass: Hass, clips: Clip[], since: number): Promise<Clip[]> {
+  let kept = 0;
+  while (kept < clips.length && startOf(await resolve(hass, clips[kept].id)) >= since) kept++;
+  return clips.slice(0, kept);
+}
+
+/** When this browser signed in, ms: Home Assistant's own record of it, the start of its
+ * session (auth/refresh_tokens: the current one's created_at), asked once per page load; a
+ * failure is not kept, so the next opening of the dialog asks again. A guest's recordings
+ * start there (owner, 2026-11-29). Asked only for a guest. */
+export class SignedIn {
+  at?: number;
+  private asked?: Promise<number>;
+  private tried = false;
+
+  of(hass: Hass): Promise<number> {
+    return (this.asked ??= this.ask(hass));
+  }
+
+  private async ask(hass: Hass): Promise<number> {
+    try {
+      const sessions: { is_current?: boolean; created_at?: string }[] = await hass.callWS({ type: "auth/refresh_tokens" });
+      const at = Date.parse(sessions.find((s) => s.is_current)?.created_at ?? "");
+      if (Number.isNaN(at)) throw new Error("Home Assistant didn't say when this browser signed in");
+      return (this.at = at);
+    } catch (err) {
+      this.asked = undefined;
+      throw err;
+    }
+  }
+
+  /** When, once known; the first call looks (`again` redraws with the answer), a redraw
+   * never does, as that would be a poll. */
+  known(hass: Hass, again: () => void): number | undefined {
+    if (!this.tried) {
+      this.tried = true;
+      this.of(hass).then(again, (err) => console.warn(`casa-mia: when this browser signed in could not be found: ${reason(err)}`));
+    }
+    return this.at;
+  }
+}
+
+export const SIGNED_IN = new SignedIn();
+
+/** How far back a guest's recordings go at most (owner, 2026-11-29): the codes stay open,
+ * so a phone kept signed in after a stay, or opened again without a scan, sees only the
+ * last day. clips.py's GUEST_WINDOW is the same. */
+export const GUEST_WINDOW_MS = 24 * 3600_000;
+
+/** Where a guest's recordings start: when they signed in, or GUEST_WINDOW_MS ago if that is
+ * later. */
+export const guestSince = (signedIn: number, now = Date.now()): number => Math.max(signedIn, now - GUEST_WINDOW_MS);
 
 /** A clip made smaller by the app for a screen that couldn't decode it
  * (casa_mia_commander/clips.py): the link to it, signed for this login, its size, and what

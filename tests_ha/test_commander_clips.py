@@ -1,22 +1,41 @@
 """A recording made smaller for a screen that can't play it, through Home Assistant
 (casa_mia_commander/clips.py), against a stand-in for the app."""
 
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 from aiohttp import web
 from custom_components.casa_mia_commander import clips
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 
 PROTECT = "media-source://unifiprotect/nvr1:event:ev1"
-CLIP = "/api/unifiprotect/video/nvr1/cam1/2026-11-27T10:00:00+00:00/2026-11-27T10:00:10+00:00"
+
+
+def _video(start: datetime) -> str:
+    """A clip's address as Home Assistant's UniFi Protect integration resolves it."""
+    end = start + timedelta(seconds=10)
+    return f"/api/unifiprotect/video/nvr1/cam1/{start.isoformat()}/{end.isoformat()}"
+
+
+CLIP = _video(datetime(2026, 11, 27, 10, tzinfo=UTC))
 COPY = bytes(range(256)) * 40  # the made copy, as the app sends it
 KEY = "k" * 32
 
 
-async def _setup(hass, aiohttp_server, monkeypatch, tmp_path, guests=(), failing=""):
+async def _setup(
+    hass,
+    aiohttp_server,
+    monkeypatch,
+    tmp_path,
+    guests=(),
+    failing="",
+    open_code=True,
+    clip=CLIP,
+):
     """The app, Protect's clip and the Commander's copies, with `guests` a guest-login
-    endpoint signs in as; `failing`, why the app can't make a copy."""
+    endpoint signs in as (open or not); `failing`, why the app can't make a copy."""
     (tmp_path / "copy.mp4").write_bytes(COPY)
     asked = []
 
@@ -36,7 +55,10 @@ async def _setup(hass, aiohttp_server, monkeypatch, tmp_path, guests=(), failing
 
     app.router.add_get(f"/clips/{KEY}.mp4", send)
     upstream = await aiohttp_server(app)
-    endpoints = {f"ep{i}": {"user_id": user.id} for i, user in enumerate(guests)}
+    endpoints = {
+        f"ep{i}": {"user_id": user.id, "enabled": open_code}
+        for i, user in enumerate(guests)
+    }
     coordinator = SimpleNamespace(
         url=str(upstream.make_url("")).rstrip("/"),
         data={"modules": {"guest_login": {"endpoints": endpoints}}},
@@ -45,7 +67,7 @@ async def _setup(hass, aiohttp_server, monkeypatch, tmp_path, guests=(), failing
 
     async def resolve(hass, media_content_id, target):
         assert media_content_id == PROTECT and target is None
-        return SimpleNamespace(url=CLIP, mime_type="video/mp4")
+        return SimpleNamespace(url=clip, mime_type="video/mp4")
 
     monkeypatch.setattr(clips.media_source, "async_resolve_media", resolve)
     assert await async_setup_component(hass, "websocket_api", {})  # brings http
@@ -108,7 +130,45 @@ async def test_only_a_protect_recording_is_made_smaller(
     assert asked == []
 
 
-async def test_a_guest_is_refused(
+async def _as_guest(
+    hass,
+    ws_client,
+    aiohttp_server,
+    monkeypatch,
+    tmp_path,
+    user,
+    token,
+    *,
+    started,
+    signed_in=timedelta(0),
+    open_code=True,
+):
+    """A guest whose browser signed in `signed_in` ago asking for a clip that started
+    `started` ago, while their code is open (or not): what the app was asked, and the
+    answer."""
+    now = dt_util.utcnow()
+    hass.auth.async_validate_access_token(token).created_at = now - signed_in
+    started = now - started
+    asked = await _setup(
+        hass,
+        aiohttp_server,
+        monkeypatch,
+        tmp_path,
+        [user],
+        open_code=open_code,
+        clip=_video(started),
+    )
+    return asked, await _ask(await ws_client(hass, token))
+
+
+MINUTE, HOUR = timedelta(minutes=1), timedelta(hours=1)
+
+
+# Signed in a moment ago, a clip since; signed in two days ago, a clip of the last day.
+@pytest.mark.parametrize(
+    ("signed_in", "started"), [(MINUTE, timedelta(0)), (48 * HOUR, 23 * HOUR)]
+)
+async def test_a_guest_gets_a_clip_of_their_stay_in_the_last_day(
     hass,
     hass_ws_client,
     aiohttp_server,
@@ -116,14 +176,61 @@ async def test_a_guest_is_refused(
     tmp_path,
     hass_read_only_user,
     hass_read_only_access_token,
+    signed_in,
+    started,
 ):
-    asked = await _setup(
-        hass, aiohttp_server, monkeypatch, tmp_path, [hass_read_only_user]
+    asked, answer = await _as_guest(
+        hass,
+        hass_ws_client,
+        aiohttp_server,
+        monkeypatch,
+        tmp_path,
+        hass_read_only_user,
+        hass_read_only_access_token,
+        signed_in=signed_in,
+        started=started,
     )
 
-    answer = await _ask(await hass_ws_client(hass, hass_read_only_access_token))
+    assert answer["success"], answer
+    assert len(asked) == 1
 
-    assert not answer["success"] and "guest" in answer["error"]["message"]
+
+# Before they signed in; more than a day ago; their code closed.
+@pytest.mark.parametrize(
+    ("signed_in", "started", "open_code", "why"),
+    [
+        (MINUTE, 2 * MINUTE, True, "since they signed in"),
+        (48 * HOUR, 25 * HOUR, True, "of the last 24 hours"),
+        (MINUTE, timedelta(0), False, "only while their code is"),
+    ],
+)
+async def test_a_guest_is_refused_a_clip_from_outside_their_stay(
+    hass,
+    hass_ws_client,
+    aiohttp_server,
+    monkeypatch,
+    tmp_path,
+    hass_read_only_user,
+    hass_read_only_access_token,
+    signed_in,
+    started,
+    open_code,
+    why,
+):
+    asked, answer = await _as_guest(
+        hass,
+        hass_ws_client,
+        aiohttp_server,
+        monkeypatch,
+        tmp_path,
+        hass_read_only_user,
+        hass_read_only_access_token,
+        signed_in=signed_in,
+        started=started,
+        open_code=open_code,
+    )
+
+    assert not answer["success"] and why in answer["error"]["message"]
     assert asked == []
 
 

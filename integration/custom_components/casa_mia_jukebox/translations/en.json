@@ -96,6 +96,23 @@
       },
       "put_back": {
         "name": "Changes put back"
+      },
+      "playlists": {
+        "name": "Playlists copied",
+        "state_attributes": {
+          "playlists": {
+            "name": "Playlists"
+          },
+          "songs": {
+            "name": "Songs"
+          },
+          "deleted": {
+            "name": "Deleted from Sonos"
+          },
+          "problem": {
+            "name": "Problem"
+          }
+        }
       }
     }
   },

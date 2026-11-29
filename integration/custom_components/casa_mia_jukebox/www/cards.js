@@ -4018,9 +4018,9 @@ var Sr = "casa-mia-jukebox-queue", $ = 56, Cr = class extends E {
       .ib { color: var(--muted); }
     `];
 	}
-}, wr = "casa-mia-jukebox-find", Tr = 400, Er = class extends E {
+}, wr = "casa-mia-jukebox-find", Tr = 400, Er = new Intl.ListFormat("en-GB", { type: "conjunction" }), Dr = class extends E {
 	constructor(...e) {
-		super(...e), this.room = "", this.waiting = () => "", this.changes = 0, this.fresh = 0, this.carry = !1, this._hold = new _n(), this._dropped = !1, this._query = "", this._trail = [], this._asked = 0, this._moved = (e) => {
+		super(...e), this.room = "", this.waiting = () => "", this.changes = 0, this.fresh = 0, this.carry = !1, this._hold = new _n(), this._dropped = !1, this._query = "", this._unknown = null, this._trail = [], this._asked = 0, this._moved = (e) => {
 			this._hold.moved(e), this._carried && D(this, "jb-carry", {
 				x: e.clientX,
 				y: e.clientY
@@ -4042,6 +4042,7 @@ var Sr = "casa-mia-jukebox-queue", $ = 56, Cr = class extends E {
 			_query: { state: !0 },
 			_found: { state: !0 },
 			_why: { state: !0 },
+			_unknown: { state: !0 },
 			_trail: { state: !0 }
 		};
 	}
@@ -4081,9 +4082,13 @@ var Sr = "casa-mia-jukebox-queue", $ = 56, Cr = class extends E {
 		Gt(this.hass, this.room, e).then((e) => n({ items: e.items }), (e) => n({ why: I(e) }));
 	}
 	_type(e) {
-		this._query = e.target.value, this._trail = this._trail.slice(0, 1), clearTimeout(this._typed), [this._found, this._why] = [void 0, void 0];
+		this._query = e.target.value, this._trail = this._trail.slice(0, 1), clearTimeout(this._typed), [this._found, this._why, this._unknown] = [
+			void 0,
+			void 0,
+			null
+		];
 		let t = ++this._asked, n = this._query.trim();
-		n && (this._typed = setTimeout(() => Wt(this.hass, this.room, n).then((e) => t === this._asked && (this._found = e.sources), (e) => t === this._asked && (this._why = I(e))), Tr));
+		n && (this._typed = setTimeout(() => Wt(this.hass, this.room, n).then((e) => t === this._asked && ([this._found, this._unknown] = [e.sources, e.playlists_unknown]), (e) => t === this._asked && (this._why = I(e))), Tr));
 	}
 	_clear() {
 		let e = this.renderRoot.querySelector("input");
@@ -4108,18 +4113,18 @@ var Sr = "casa-mia-jukebox-queue", $ = 56, Cr = class extends E {
 		return x`
       <button class="t" ?disabled=${!n && !e.can_play} @click=${() => n ? this._open(e) : t()}>
         ${q(this.hass, e.picture, e.title)}
-        <span><b>${e.title}</b>${e.by ? x`<small>${e.by}</small>` : C}</span>
+        <span><b>${e.title}</b>${e.by ? x`<small>${e.by}</small>` : C}${e.in?.length ? x`<small>In ${Er.format(e.in)}</small>` : C}</span>
         ${n ? W("chevron") : C}
       </button>
       ${e.can_play ? x`<button class="ib" @click=${t} aria-label="Play ${e.title}, or add it to the queue">${W("plus")}</button>` : C}`;
 	}
 	_results() {
-		return this._why ? x`<p class="note">The search couldn't be made: ${this._why}</p>` : this._found ? this._found.map((e) => {
+		return this._why ? x`<p class="note">The search couldn't be made: ${this._why}</p>` : this._found ? [this._unknown ? x`<p class="note">Which playlists these songs are in isn't known: ${this._unknown}</p>` : C, ...this._found.map((e) => {
 			let t = [...new Set(e.items.map((e) => e.folder))];
 			return x`<h3>${e.name}</h3>
         ${e.why ? x`<p class="note">${e.name} couldn't be searched: ${e.why}</p>` : e.items.length ? C : x`<p class="note">Nothing found.</p>`}
         ${t.map((t) => x`<h4>${t}</h4>${e.items.filter((e) => e.folder === t).map((e) => this._row(e))}`)}`;
-		}) : x`<p class="note">Searching the music library and Spotify…</p>`;
+		})] : x`<p class="note">Searching the music library and Spotify…</p>`;
 	}
 	_browsing() {
 		let e = this._trail[this._trail.length - 1];
@@ -4164,7 +4169,7 @@ var Sr = "casa-mia-jukebox-queue", $ = 56, Cr = class extends E {
       .row.lifted { opacity: 0.35; }
     `];
 	}
-}, Dr = "casa-mia-jukebox-rooms", Or = class extends E {
+}, Or = "casa-mia-jukebox-rooms", kr = class extends E {
 	constructor(...e) {
 		super(...e), this.heading = !0, this.silent = !0;
 	}
@@ -4196,5 +4201,5 @@ var Sr = "casa-mia-jukebox-queue", $ = 56, Cr = class extends E {
     `];
 	}
 };
-O(xn, wn), O(Tn, En), O(vr, yr), O(Sr, Cr), O(wr, Er), O(Dr, Or), O(Nn, zn), O(On, Mn), O(Bn, Gn), O(Kn, qn), O(ir, or), O(sr, lr), O(ur, dr), O(Jn, tr), O(Yn, _r), O(fr, Ye), k(Kn, "Casa Mia Jukebox: players", "What is playing on the Sonos speakers, with pause, skip and volume. A tap opens the big player."), k(Jn, "Casa Mia Jukebox: micro player", "Only the picture of what a room is playing, small enough for a sidebar, marked when it is playing, paused or muted. A tap opens the big player."), k(ir, "Casa Mia Jukebox: quiet rooms", "The rooms that are playing nothing, each a tap from its favourites."), k(sr, "Casa Mia Jukebox: shortcut", "A button that plays one favourite in the rooms you choose."), k(ur, "Casa Mia Jukebox: now playing", "The whole player for one room, in place: artwork, controls, queue, rooms, favourites and search."), xr(), tt("Jukebox", It, Ft);
+O(xn, wn), O(Tn, En), O(vr, yr), O(Sr, Cr), O(wr, Dr), O(Or, kr), O(Nn, zn), O(On, Mn), O(Bn, Gn), O(Kn, qn), O(ir, or), O(sr, lr), O(ur, dr), O(Jn, tr), O(Yn, _r), O(fr, Ye), k(Kn, "Casa Mia Jukebox: players", "What is playing on the Sonos speakers, with pause, skip and volume. A tap opens the big player."), k(Jn, "Casa Mia Jukebox: micro player", "Only the picture of what a room is playing, small enough for a sidebar, marked when it is playing, paused or muted. A tap opens the big player."), k(ir, "Casa Mia Jukebox: quiet rooms", "The rooms that are playing nothing, each a tap from its favourites."), k(sr, "Casa Mia Jukebox: shortcut", "A button that plays one favourite in the rooms you choose."), k(ur, "Casa Mia Jukebox: now playing", "The whole player for one room, in place: artwork, controls, queue, rooms, favourites and search."), xr(), tt("Jukebox", It, Ft);
 //#endregion

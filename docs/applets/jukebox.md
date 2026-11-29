@@ -34,8 +34,8 @@ you go straight to "Setting it up". Jukebox needs nothing else from Casa Mia.
 
 Jukebox is also published by itself, at
 [gazoodle/casa-mia-jukebox](https://github.com/gazoodle/casa-mia-jukebox), for a house
-without Casa Mia. Add that repository in HACS, or in Home Assistant's Marketplace
-(2026.11 and later), as a custom repository of the type Integration; its page says how.
+without Casa Mia. Search for Jukebox in HACS, or in Home Assistant's Marketplace
+(2026.11 and later), and download it; that repository's page says the rest.
 Everything in this guide works that way except the Jukebox tile on Casa Mia's own page,
 which needs the app. It is the same integration either way, so the two can meet in one
 house:
@@ -195,7 +195,11 @@ Tap a player to open it over the whole screen. There you have:
   [Spotify integration](https://www.home-assistant.io/integrations/spotify), which
   must be set up too, and Spotify must be linked to Sonos as a music service for its
   music to play. If one of the two can't be searched, the player says
-  why and still shows the other's results.
+  why and still shows the other's results. A song that is in any Sonos playlists has a
+  line under its name saying which, such as "In Garden Party and Rainy Days". The line
+  is about that copy of the song: if the library holds a song twice, on an album and on
+  a best-of, each row names the playlists that use that copy. The playlists come from
+  Jukebox's [copy of them](#the-copy-of-the-sonos-playlists).
 
 On a phone the queue, rooms, favourites and search open as a sheet over the player. On a wide screen,
 such as a wall tablet, they sit beside it.
@@ -592,6 +596,34 @@ triggers:
       - partly
       - nothing
 ```
+
+## The copy of the Sonos playlists
+
+The Sonos playlists live on the speakers, so a playlist deleted or emptied by mistake
+is gone, and no Home Assistant backup has it. Jukebox keeps a copy of every playlist in
+Home Assistant's own storage, in `.storage/casa_mia_jukebox.playlists`, which every Home
+Assistant backup includes. For each song it keeps the song's address and what Sonos says
+of it, which is enough to put the playlist back later. Putting one back can't be done from
+Jukebox yet.
+
+A copy that followed Sonos exactly wouldn't protect anything, so the copy keeps history:
+
+- Each playlist keeps the 5 versions it had before the one it has now. A new version is
+  kept whenever its name changes, or a song is added, taken out or moved.
+- A playlist deleted from Sonos stays in the copy, with the time it went.
+
+Sonos keeps one change number for all its playlists, which moves whenever any of them
+changes, from Jukebox or from the Sonos app. Asking for it takes a tenth of a second,
+and reading every playlist takes a few seconds. Jukebox asks for the number with each
+search, and reads the playlists again only when it has moved. It also reads them
+straight after it changes a playlist itself, in full every day at 04:00, and when Home
+Assistant starts.
+
+The **Playlists copied** sensor shows when the playlists were last copied. Its
+attributes say how many playlists and songs the copy holds, how many playlists have been
+deleted from Sonos, and the problem if the last try failed. As the copy is made at least
+once a day, a time more than a day old means the copying has stopped, and the reason is
+in Home Assistant's log as well.
 
 ## Limits
 

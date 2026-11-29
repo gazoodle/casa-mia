@@ -163,9 +163,10 @@ labels did: `compositor_enabled` is **Camera Commander**, `camera_dashboard_enab
   `guest_login/guest.py: is_guest`, relay view with Range); app
   `compositor/clips.py` (read `/compositor/clip`, PyAV to 720p H.264, served at the
   compositor's `/clips/<key>.mp4`). Spec: commander-detections.md, "A smaller copy".
-  **Not yet seen on the box:** the Linux PyAV wheel's x264, the Supervisor proxy passing
-  `/core/api/unifiprotect/video/…`, and how long a real 4K clip takes on the N150 (each
-  copy logs it).
+  **Worked on the box and a wall tablet** (owner, 2026-11-28: "worked perfectly"), so the
+  Linux PyAV wheel's x264 and the Supervisor proxy passing
+  `/core/api/unifiprotect/video/…` are proven. How long a 4K clip takes on the N150 is
+  not recorded yet (each copy logs it).
 - **A closer look at the full screen** (b29, `docs/design/commander-zoom.md`):
   `commander/closer.ts` (`Closer`, on the card) enlarges the `.closer` element inside
   `_full`'s `.seen`, writing its transform directly; the card redraws only when the chip's
@@ -496,7 +497,17 @@ search, the party lock, sensors) and what was measured for it are in `BACKLOG.md
   back (a playlist deleted, saved over, or rid of repeated songs), amber (`caution`)
   for what has to be put together again by hand (Stop), and plain (`ask`) where
   nothing is lost. What Jukebox can put back isn't asked about. The playlist questions
-  lose their red when Jukebox keeps a copy of the playlists (BACKLOG).
+  lose their red once a playlist can be put back from the copy below (BACKLOG).
+- **The copy of the Sonos playlists** (`kept.py`, b6 of 2026.11.16, owner 2026-11-29):
+  in HA's storage (`casa_mia_jukebox.playlists`) for HA's backups, not the component's
+  folder, which the app rewrites. `SQ:`'s UpdateID is one change number for every
+  playlist (0.1 s to read; every playlist took 2.5 s, as the speaker answers one at a
+  time): read with each search, after each playlist action that ran (`asks._copy`),
+  and the whole copy is read daily at 04:00 and at HA start (the owner approved the
+  daily pull). 5 earlier versions per playlist (`EARLIER`), a deleted one kept as
+  `gone`. Searched songs get `in` by `upnp.same` (library addresses unquoted: one real
+  playlist entry differed from the index in encoding only), or `playlists_unknown`
+  says why not.
 - **Songs' pictures** (b21): a speaker lists every playlist song's picture as a path
   on itself (`/getaa?…`), for library, Spotify and other streamed songs alike (read
   from real speakers 2026-11-24, with title and album for all of them). `art.py`
@@ -1969,12 +1980,13 @@ CLAUDE.md has them all. What trips agents here:
 - **Next: Sensor Watch's testers and clean installs** (phase 5, steps 6 to 8 of
   `docs/design/marketplace-mirrors.md`). Casa Mia 2026.11.3 was released on 2026-11-10,
   and Sensor Watch is published by itself at `gazoodle/casa-mia-sensor-watch` (2026.11.3;
-  HACS's action and hassfest pass; 2026.11.4 added its code owner). Its catalog
-  submission is hacs/default#13883 (2026-11-11; reviews take months). Until then testers
-  add it as a custom repository; the test VM installed and updated it that way from the
+  HACS's action and hassfest pass; 2026.11.4 added its code owner). It is in HACS's
+  default list (hacs/default#13883, merged 2026-11-26), so a search finds it; before
+  that, the test VM installed and updated it as a custom repository from the
   Marketplace on 2026-11-11.
   Love it or Loathe it is published the same way at `gazoodle/casa-mia-love-or-loathe`
-  (2026.11.7, released 2026-11-13); its catalog submission is hacs/default#14085.
+  (2026.11.7, released 2026-11-13); hacs/default#14085 was merged on 2026-11-26, as
+  were Dash-Bored's and Tablet Layout's, and Jukebox's on 2026-11-28.
   2026.11.8-b38 made songs played too often the entry's strike (owner, 2026-11-15: "a
   repetition is a strike", whatever a group says of the song), with a Repeats switch;
   `__init__._repeats_to_entry` moves 2026.11.7's group settings once. **Screenshots to

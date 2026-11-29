@@ -239,9 +239,10 @@ clear notice; a wait is fine, as it is not live viewing.
   fetched whole would fail the same way. Another error is still fetched whole first, and
   a failure from memory then goes to the copy too (`clips.ts: afterFailure`).
 - The card asks `casa_mia_commander/clip_copy` with the clip's media-source id, never an
-  address. The integration (`casa_mia_commander/clips.py`) refuses a guest's login and
-  anything but `media-source://unifiprotect/`, resolves it through Home Assistant's media
-  sources, and asks the app's read `/compositor/clip?path=`, which fetches only
+  address. The integration (`casa_mia_commander/clips.py`) refuses anything but
+  `media-source://unifiprotect/`, resolves it through Home Assistant's media sources,
+  refuses a guest's login a clip from outside their stay (below), and asks the app's read
+  `/compositor/clip?path=`, which fetches only
   `/api/unifiprotect/video/…` from Home Assistant. The answer is a link signed for the
   login that asked, to a view that passes the app's copy on with Range.
 - The app (`compositor/clips.py`) makes it with PyAV: 720 px high, H.264 (x264
@@ -261,11 +262,50 @@ kept; the truncation callout; no folder, no press.
 
 ## After use on the box (owner, 2026-11-27; built in 2026.11.14-b30)
 
-- **Guests don't get the recordings.** `isGuest` (`guest-goodbye.ts`, by the guest-login
-  endpoints' Access switches, as the goodbye reads them; never an administrator; until
-  the user and entities are known, a guest) turns the name's and chips' press into the
-  main picture's. The card's limit only: Home Assistant has no permission on its media
-  library, so its own Media browser still serves any signed-in user.
+- **Guests don't get the recordings** (reversed 2026-11-29, below). `isGuest`
+  (`guest-goodbye.ts`, by the guest-login endpoints' Access switches, as the goodbye reads
+  them; never an administrator; until the user and entities are known, a guest) turns
+  the name's and chips' press into the main picture's. The card's limit only: Home
+  Assistant has no permission on its media library, so its own Media browser still
+  serves any signed-in user.
+
+## A guest's own recordings (owner, 2026-11-29; built in 2026.11.16-b6)
+
+A guest minding a pet reviews its clips, so a guest gets the recordings since they signed
+in, not those from before. Your household's logins and the wall tablets are unchanged:
+everything below runs only where `isGuest` holds. The card's limit only, as above.
+
+- **Since when:** this browser's sign-in, Home Assistant's own record of it: the current
+  session's `created_at` from `auth/refresh_tokens` (`clips.ts: SignedIn`), asked once per
+  page load. Nothing is stored. A second device counts from its own sign-in. Each scan
+  is a new session (the landing URL's `auth_callback` code is used before a stored
+  login), so a guest who comes back and scans starts again from then.
+- **At most the last 24 hours** (owner: "that'd fix 99% of issues"): the start is the
+  later of the sign-in and 24 hours ago (`guestSince`; `clips.py: GUEST_WINDOW` is the
+  same). A code is often left open all the time, so without it a phone kept signed in
+  after a stay, or opened from Safari's history without a scan, would see everything
+  since its first sign-in.
+- **Only while their code is open** (`codeOpen`: an Access switch of theirs on, to the
+  second of a timed opening).
+- **The list stops at that day**, and on it keeps only the clips that started since.
+  Protect's titles are never read, so each clip of that day is resolved, newest first,
+  until one started earlier (`startedSince`): the start is in the address Home Assistant's
+  Protect integration resolves to, `/api/unifiprotect/video/<console>/<camera>/<start>/
+  <end>` (checked on core's dev and master, 2026-11-29). An address without it fails that
+  day with the reason, rather than show what came before. The list's end says "Your
+  recordings start when you signed in, …" or "Your recordings go back 24 hours, to …".
+- **The grey chip** only shows a detection from that time.
+- **A smaller copy** (`clip_copy`) is refused a guest for a clip that started before that
+  time, or while no code of theirs is open.
+- **Ceiling:** the dialog doesn't follow the code closing while it is open; the next
+  opening does.
+
+**Tests:** `startOf` on the encoded and plain addresses and the event-id form; the first
+day's cut, a resolve per clip and one more, and only the kept clips signed; `SignedIn` once,
+not keeping a failure, refusing a list without the current session; `guestSince`;
+`codeOpen`; in Home Assistant, `clip_copy` for a guest's clip after their sign-in, before
+it, of the last day for a sign-in two days ago, older than that, and with their code
+closed.
 - **A chip says there is something to watch.** While no detection is current, a muted
   chip at rest shows the latest detection (motion left out) and when, in Home
   Assistant's time zone (`clips.ts: whenSaid`), or "Recordings" with none known. From
@@ -316,5 +356,5 @@ kept; the truncation callout; no folder, no press.
 ## Open, for the owner
 
 - The words on screen: "Detections", "Doorbell", "Sounds", "Motion", "Look further back".
-- ~~Whether guests' logins should be able to open the dialog.~~ Decided 2026-11-27: no
-  (above).
+- ~~Whether guests' logins should be able to open the dialog.~~ Decided 2026-11-27: no;
+  then 2026-11-29: their own stay's only (above).

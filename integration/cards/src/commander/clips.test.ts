@@ -3,7 +3,7 @@
 // cameras and plates.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { afterFailure, before, clipOf, DECODE, dayAt, dayClips, download, EMPTY_STOP, emptyRun, Folders, goesOn, needsSmaller, nextDay, nothingOn, parts, reason, rememberSmaller, resolve, ROOT, shelfOf, type Shown, smaller, truncated, whenSaid } from "./clips.ts";
+import { afterFailure, before, clipOf, DECODE, dayAt, dayClips, download, EMPTY_STOP, emptyRun, Folders, goesOn, guestSince, needsSmaller, nextDay, nothingOn, parts, reason, rememberSmaller, resolve, ROOT, shelfOf, type Shown, SignedIn, smaller, startedSince, startOf, truncated, whenSaid } from "./clips.ts";
 
 const P = `${ROOT}/`;
 const folder = (nvr: string, camera: string, entity?: string) => ({
@@ -134,6 +134,79 @@ test("a day is asked by kind and date, turned newest first, each thumbnail signe
   );
   assert.equal(clips[0].thumb, "/api/unifiprotect/thumbnail/nvr1/e2?width=185&height=185&authSig=s");
   assert.ok(asked.filter((m) => m.type === "auth/sign_path").every((m) => m.expires >= 3600));
+});
+
+// A clip's address as Home Assistant resolves and signs it: its path URL-encoded.
+const video = (start: string) => `/api/unifiprotect/video/nvr1/cam1/${encodeURIComponent(start)}/${encodeURIComponent(start)}?authSig=s`;
+
+test("a clip's start is read from its address, encoded or not; an address that doesn't say throws", () => {
+  assert.equal(startOf(video("2026-11-27T10:00:00+00:00")), Date.parse("2026-11-27T10:00:00Z"));
+  assert.equal(startOf("/api/unifiprotect/video/nvr1/cam1/2026-11-27T10:00:00+00:00/2026-11-27T10:00:09+00:00"), Date.parse("2026-11-27T10:00:00Z"));
+  assert.throws(() => startOf("/api/unifiprotect/video/nvr1/event/e1/video.mp4?authSig=s"), /no longer says when it started/);
+});
+
+test("a guest's first day: only the clips since they signed in, a resolve each and one more, only those signed", async () => {
+  const day = `${P}nvr1:browse:cam1:smart:range:2026:11:7`;
+  const item = (n: number) => ({ title: `${n}`, media_content_id: `${P}nvr1:event:e${n}`, thumbnail: `/t/e${n}?w=1` });
+  const starts: Record<string, string> = { e1: "08:00", e2: "09:00", e3: "10:00", e4: "11:00" };
+  const { hass, asked } = ha((msg) =>
+    msg.type === "auth/sign_path"
+      ? { path: `${msg.path}&authSig=s` }
+      : msg.type === "media_source/resolve_media"
+        ? { url: video(`2026-11-07T${starts[msg.media_content_id.split(":").pop()]}:00+00:00`) }
+        : msg.media_content_id === day && { title: "07/11/2026 (4)", children: [1, 2, 3, 4].map(item) },
+  );
+  const clips = await dayClips(hass, `${P}nvr1:browse:cam1`, "smart", { y: 2026, m: 11, d: 7 }, Date.parse("2026-11-07T09:00:00Z"));
+  assert.deepEqual(
+    clips.map((c) => c.id),
+    [`${P}nvr1:event:e4`, `${P}nvr1:event:e3`, `${P}nvr1:event:e2`],
+  );
+  assert.equal(asked.filter((m) => m.type === "media_source/resolve_media").length, 4);
+  assert.deepEqual(
+    asked.filter((m) => m.type === "auth/sign_path").map((m) => m.path),
+    ["/t/e4?w=1", "/t/e3?w=1", "/t/e2?w=1"],
+  );
+  // nothing since: none, after the newest is resolved
+  assert.deepEqual(await startedSince(hass, clips, Date.parse("2026-11-07T12:00:00Z")), []);
+});
+
+test("when this browser signed in: its current session's start, asked once; a failure is not kept", async () => {
+  let answer: unknown = Promise.reject({ message: "Timed out" });
+  const { hass, asked } = ha(() => answer);
+  const signedIn = new SignedIn();
+  await assert.rejects(signedIn.of(hass), (err) => reason(err) === "Timed out");
+  answer = [
+    { is_current: false, created_at: "2026-11-01T09:00:00+00:00" },
+    { is_current: true, created_at: "2026-11-28T15:04:05.123456+00:00" },
+  ];
+  assert.equal(await signedIn.of(hass), Date.parse("2026-11-28T15:04:05.123Z"));
+  assert.equal(await signedIn.of(hass), Date.parse("2026-11-28T15:04:05.123Z"));
+  assert.deepEqual(
+    asked.map((m) => m.type),
+    ["auth/refresh_tokens", "auth/refresh_tokens"],
+  );
+  // a session list without the current one: said, not taken as "always"
+  answer = [{ is_current: false, created_at: "2026-11-01T09:00:00+00:00" }];
+  await assert.rejects(new SignedIn().of(hass), /didn't say when this browser signed in/);
+});
+
+test("a guest's recordings start at their sign-in, or 24 hours ago if that is later", () => {
+  const now = Date.parse("2026-11-29T12:00:00Z");
+  assert.equal(guestSince(Date.parse("2026-11-29T09:00:00Z"), now), Date.parse("2026-11-29T09:00:00Z"));
+  // a phone kept signed in since a stay two days ago: the last day only
+  assert.equal(guestSince(Date.parse("2026-11-27T09:00:00Z"), now), Date.parse("2026-11-28T12:00:00Z"));
+});
+
+test("the caption asks when this browser signed in once, however often it redraws", async () => {
+  const { hass, asked } = ha(() => [{ is_current: true, created_at: "2026-11-28T15:04:05+00:00" }]);
+  const signedIn = new SignedIn();
+  let redrawn = 0;
+  assert.equal(signedIn.known(hass, () => redrawn++), undefined);
+  assert.equal(signedIn.known(hass, () => redrawn++), undefined);
+  await signedIn.of(hass);
+  assert.equal(redrawn, 1);
+  assert.equal(signedIn.known(hass, () => redrawn++), Date.parse("2026-11-28T15:04:05Z"));
+  assert.equal(asked.length, 1);
 });
 
 test("the list is said to be cut short only when the console's all-cameras folder says so", async () => {

@@ -21,6 +21,7 @@ from .common import (
     SAVED_QUEUES,
     SONOS,
     UPNP,
+    _described,
     _everything,
     _glance,
     _listed,
@@ -151,6 +152,20 @@ async def detailed(
     address, and its track number where the speaker has one."""
     items, _ = await _everything(session, host, playlist, "playlist")
     return [_song(item) for item in items]
+
+
+async def for_keeping(
+    session: aiohttp.ClientSession, host: str, playlist: str
+) -> tuple[list[dict[str, str]], int]:
+    """Every song of a Sonos playlist as it could be put back (kept.py): its address
+    and everything the speaker says of it, as `AddURIToSavedQueue` takes it; and how
+    many songs the playlist has, which is more than were read past MOST."""
+    items, total = await _everything(session, host, playlist, "playlist")
+    songs = [
+        {"uri": item.findtext(f"{DIDL}res") or "", "about": _described(item)}
+        for item in items
+    ]
+    return songs, total
 
 
 async def queue(

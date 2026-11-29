@@ -20,6 +20,7 @@ from .. import art, cover, find, house, upnp
 from ..announce import address, room_name
 from ..const import DOMAIN
 from ..curate import Curator
+from ..kept import Kept
 from ..love import Love
 from ..may import Who
 from ..party import Parties
@@ -67,6 +68,8 @@ class Feed:
         # The order the owner arranged the page's players in, kept across restarts.
         self._store: Store[dict[str, list[str]]] = Store(hass, 1, f"{DOMAIN}.order")
         self.order: list[str] = []
+        # A copy of every Sonos playlist, for Home Assistant's backups (kept.py).
+        self.kept = Kept(hass, lambda: self.rooms)
 
     async def load(self) -> None:
         """Read the saved order. Once, before the page is shown."""

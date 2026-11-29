@@ -445,8 +445,10 @@ export class CommanderCard extends CommanderTalk {
             ${live ? this.caption(card.cameras[main].title, whole, live, () => (this._full = ""), closerChip(this.closer)) : nothing}
             ${
               // the screen's shape as drawn: the once-a-second redraw while live (live.ts)
-              // follows the tablet being turned round
-              controlsBar(this, this.hass!, card.cameras[main], whole, screenPlace, onScreen, [...sound, ...fills], this.lines(main))
+              // follows the tablet being turned round. No Full button: the camera already
+              // fills the screen, and it only took the commander under it there, which a
+              // tap showed nothing of (owner, 2026-11-29).
+              controlsBar(this, this.hass!, card.cameras[main], whole, screenPlace, onScreen, sound, this.lines(main))
             }
             ${this.talkParts(card, whole, nameIn)}
             ${debug}

@@ -6,7 +6,9 @@ best channel, H.265 at the sensor's full size, which the wall tablets can't deco
 The card asks with the clip's media-source id (websocket casa_mia_commander/clip_copy),
 never an address: only a UniFi Protect clip is looked up, through Home Assistant's media
 sources, and only that clip's address is passed to the app, which accepts no other. A
-guest's login is refused, as the card never offers them the recordings. The answer is a
+guest's login gets only a clip of their own stay, as the card shows them (owner,
+2026-11-29): one that started after their browser signed in and in the last 24 hours,
+while their code is open. The answer is a
 link to /api/casa_mia_commander/clip/<name>.mp4, signed for the login that asked, as
 Home Assistant signs the clip itself for a <video>, which can't sign in. That view
 passes the app's copy on, with Range, which Safari asks with before it plays."""
@@ -14,8 +16,10 @@ passes the app's copy on, with Range, which Safari asks with before it plays."""
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+import re
+from datetime import datetime, timedelta
 from typing import Any
+from urllib.parse import unquote
 
 import aiohttp
 import voluptuous as vol
@@ -26,20 +30,24 @@ from homeassistant.components.http.auth import async_sign_path
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util import dt as dt_util
 
 from ..casa_mia import _ask_app
-from ..casa_mia.coordinator import running_coordinator
-from ..casa_mia_guest_login.guest import is_guest
+from ..casa_mia.coordinator import CasaMiaCoordinator, running_coordinator
+from ..casa_mia_guest_login.guest import guest_module, is_guest
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
 PROTECT = "media-source://unifiprotect/"
+VIDEO = re.compile(r"/api/unifiprotect/video/[^/]+/[^/]+/([^/?]+)/")
 CLIP = f"/api/{DOMAIN}/clip"
 WAIT = 330  # s: the app gives a copy up after 300 (clips.py DEADLINE)
 LINK = timedelta(days=1)  # as long as Home Assistant signs the clip itself
 COPIES = f"{DOMAIN}_clip_copies"  # hass.data: a copy's name -> the app's address of it
 KEPT = 500  # names remembered; the app keeps fewer copies than that
+# How far back a guest's recordings go at most: the card's GUEST_WINDOW_MS (clips.ts).
+GUEST_WINDOW = timedelta(hours=24)
 # What is passed on of the app's answer, so a part of it (Range) reaches the player.
 PASSED = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges")
 
@@ -86,12 +94,12 @@ async def _copy(
     coordinator = running_coordinator(hass)
     if coordinator is None:
         raise HomeAssistantError("the Casa Mia app is not running")
-    if is_guest(coordinator, connection.user):
-        raise HomeAssistantError("a guest's login can't open the recordings")
     if not clip.startswith(PROTECT):
         raise HomeAssistantError("only a UniFi Protect recording can be made smaller")
 
     found = await media_source.async_resolve_media(hass, clip, None)
+    if is_guest(coordinator, connection.user):
+        _of_their_stay(hass, coordinator, connection, found.url)
     made = await _ask_app(
         hass,
         coordinator,
@@ -112,6 +120,44 @@ async def _copy(
         refresh_token_id=connection.refresh_token_id,
     )
     return {k: made[k] for k in ("width", "height", "was", "took_s")} | {"url": signed}
+
+
+def _of_their_stay(
+    hass: HomeAssistant,
+    coordinator: CasaMiaCoordinator,
+    connection: websocket_api.ActiveConnection,
+    url: str,
+) -> None:
+    """Refuse a guest a clip from outside their stay, the card's rule (clips.ts:
+    guestSince): while no code that signs them in is open, or one that started before
+    this browser signed in (its session's start) or more than GUEST_WINDOW ago."""
+    user = connection.user
+    endpoints = guest_module(coordinator).get("endpoints", {}).values()
+    if not any(ep.get("user_id") == user.id and ep.get("enabled") for ep in endpoints):
+        raise HomeAssistantError(
+            "a guest's recordings are open only while their code is"
+        )
+
+    session = hass.auth.async_get_refresh_token(connection.refresh_token_id or "")
+    started = _start_of(url)
+    if session is None or started is None:
+        raise HomeAssistantError("it isn't known when this recording or sign-in began")
+    if started < max(session.created_at, dt_util.utcnow() - GUEST_WINDOW):
+        raise HomeAssistantError(
+            "a guest can open only the recordings since they signed in, "
+            "of the last 24 hours"
+        )
+
+
+def _start_of(url: str) -> datetime | None:
+    """When a clip started, from the address Home Assistant's UniFi Protect integration
+    gives it (/api/unifiprotect/video/<console>/<camera>/<start>/<end>); None if it
+    doesn't say."""
+    found = VIDEO.search(unquote(url))
+    try:
+        return datetime.fromisoformat(found[1]) if found else None
+    except ValueError:
+        return None
 
 
 class ClipView(HomeAssistantView):

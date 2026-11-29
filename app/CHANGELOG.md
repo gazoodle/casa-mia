@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026.11.16-b6
+
+- **Camera Commander card: a guest gets the recordings since they signed in, of the last
+  24 hours.** Someone staying to look after a pet can watch its clips, but not what
+  happened before they came. For a user a Guest Login endpoint signs in as, the main
+  camera's name and chips open its recordings again. The list starts at the moment that
+  phone or browser signed in (Home Assistant's own record of its session), or 24 hours ago
+  if that is later, and its end says which. Each scan of their code is a new sign-in, so a
+  guest who comes back and scans again starts from then. A phone kept signed in, or
+  opened again without a scan, sees only the last day. The grey chip only shows a
+  detection from that time. Nothing is offered while none of their endpoints is open. A
+  smaller copy for a screen that can't play a clip is refused them for a clip from before.
+  This is the card's limit only, as before: Home Assistant's own Media browser still
+  serves any signed-in user. Your own logins and the wall tablets see exactly what they
+  did.
+
+- **Camera Commander card: no Full button on a camera's full screen.** The camera already
+  fills the screen, so the button only changed the commander underneath it, and a tap
+  seemed to do nothing. It is still on the commander's own controls.
+
+- **Jukebox: a song a search finds says which playlists it is in.** Under the song's
+  name and artist, a line such as "In Garden Party and Rainy Days" names the Sonos
+  playlists that hold it, for a song from the music library or from Spotify. A song the
+  library holds twice, on an album and on a best-of, shows the playlists of each copy
+  on that copy's own row. If the speaker can't be asked, the search says so above its
+  results.
+
+- **Jukebox keeps a copy of every Sonos playlist, so Home Assistant's backups hold
+  them.** The copy is in Home Assistant's own storage (`casa_mia_jukebox.playlists`),
+  with every song's address and what Sonos says of it, which is enough to put a
+  playlist back later. Each playlist keeps the 5 versions it had before the current
+  one, and a playlist deleted from Sonos stays in the copy with the time it went. The
+  copy is brought up to date straight after Jukebox changes a playlist, and at a search
+  when Sonos says a playlist has changed, which covers a change made in the Sonos app.
+  It is also copied in full every day at 04:00 and when Home Assistant starts. The new
+  Playlists copied sensor shows when that last happened, how many playlists and songs
+  the copy holds, and any problem; a time more than a day old means the copying has
+  stopped. Nothing can be put back from the copy yet.
+
 ## 2026.11.16-b5
 
 - **Camera Commander card: no gap before the first control in a Tablet Layout.** b4

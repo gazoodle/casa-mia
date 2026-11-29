@@ -101,6 +101,8 @@ export type Favourite = {
   picture: string | null;
   media_content_id: string;
   media_content_type: string;
+  /** Something a search found: the Sonos playlists it is in, by title. */
+  in?: string[];
 };
 /** One song of a queue. */
 export type Song = { title: string; artist: string; album: string; duration: number | null; picture?: string | null; /** Where it is from: the music library, Spotify, or another service. */ source?: string };
@@ -158,9 +160,13 @@ export function queue(hass: Asking, room: string, playlist?: string): Promise<{ 
 /** What one source of a search found, or why it found nothing. */
 export type Source = { name: string; items: Favourite[]; why: string | null };
 
+/** What a search found, and why the playlists each song is in aren't known, if they
+ * aren't (the speaker couldn't be asked). */
+export type Found = { sources: Source[]; playlists_unknown: string | null };
+
 /** Search the music library and Spotify together, for the group `room` is in. */
-export function search(hass: Asking, room: string, query: string): Promise<{ sources: Source[] }> {
-  return send(hass, "search", room, { query }).then((found: { sources: Source[] }) => (found.sources.forEach((source) => noted(source.items)), found));
+export function search(hass: Asking, room: string, query: string): Promise<Found> {
+  return send(hass, "search", room, { query }).then((found: Found) => (found.sources.forEach((source) => noted(source.items)), found));
 }
 
 /** What is in one place of what a speaker can play: the top when `at` is none. */
