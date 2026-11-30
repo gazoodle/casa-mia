@@ -1,15 +1,6 @@
 # Changelog
 
-## 2026.11.17-b6
-
-- **Jukebox: a lost connection to Home Assistant is said in words everywhere.** b5 did
-  this for a device's own music only, and only when the failure came as a number.
-  Checked in WebKit against a real Home Assistant (2026-11-30): a page hidden and
-  suspended can also fail with a result saying the code, which showed as "[object
-  Object]". Every Jukebox card now says "the connection to Home Assistant was lost",
-  and a refusal over a web request gives Jukebox's reason.
-
-## 2026.11.17-b5
+## 2026.11.17
 
 - **Jukebox: music on your own device carries on while it is locked.** A playlist on an
   iPad stopped a few minutes after the iPad locked. Home Assistant's page closes its
@@ -21,14 +12,9 @@
   locked: where a library song or a station is fetched from, Spotify's sign-in for its
   player, and the request that tells Spotify's player what to play. A lost connection
   is now described in words, not as a number.
-
-## 2026.11.17-b4
-
 - **Camera compositor: Casa Mia keeps its video decoding within what the box can spare.**
   On an ODROID-N2+ with 4 GB, the board of a Home Assistant Blue, the kernel killed the
-  app seconds after it started, as the survey decoded four 4K streams at once.
-  Measured with the app's PyAV: decoding a 4K H.265 stream's first frame takes 113 to
-  217 MB, almost all of it the decoder; reading its size and codec takes 3 MB. Now:
+  app seconds after it started, as the survey decoded four 4K streams at once. Now:
   - The survey reads each channel's size and codec from the stream's own description,
     decoding nothing. Only a camera's own (smallest) channel is decoded, for the picture
     on its tile and the Cameras page.
@@ -43,12 +29,8 @@
     until the box has its tenth free again.
   - The log has the app's memory and the box's at start and after each survey, so a box
     that runs short leaves a trail. The kernel's kill leaves none of its own.
-  - The app's allocator is set to give freed memory back (`MALLOC_ARENA_MAX=2` and a
-    fixed mmap threshold); before, each thread that had decoded a 4K frame could go on
-    holding its buffers. This part is untested on Linux: the new log lines will show it.
-
-## 2026.11.17-b3
-
+  - The app's allocator is set to give the memory a decoder has finished with back to
+    the box.
 - **Camera Commander: the debug box no longer has EDIT and RECORD.** They tried other
   sizes for the names and the motion dot on one device and wrote them to the log. Since
   2026.11.14 those sizes are the same on every device, so there is nothing left for them
@@ -59,9 +41,6 @@
   clip's time and a smaller copy of a clip are refused to a login that isn't an
   administrator, where before they were given. With guest login switched off nothing
   changes: the wall tablets' logins still get both.
-
-## 2026.11.17-b2
-
 - **Jukebox: a Spotify device shows what Jukebox asks of Spotify.** On 2026-11-29
   Spotify refused searches until the next morning for its quota, which it counts across
   all of a developer account's Development Mode apps and doesn't publish. The device has
@@ -77,17 +56,11 @@
   on playing songs on an iPad while it refused searches. A refusal with no reason, for
   Spotify's limit over 30 seconds, holds back everything. A phone's Spotify player is
   now told what to play by Jukebox, so that request is counted and waits as well.
-  Jukebox's entities other than the
-  announcement volumes are no longer taken out and made again at every start, so one
-  that is disabled stays disabled.
-- **Jukebox's sign-in dialog gives its redirect address as a placeholder.** Home
-  Assistant's own check of a component (hassfest) refuses an address written in a
-  translation, and Jukebox's own repository for 2026.11.16 failed it. The dialog says
-  the same as before. Publishing a component by itself now checks for this first, and
-  so do the tests.
-
-## 2026.11.17-b1
-
+  Jukebox's entities other than the announcement volumes are no longer taken out and
+  made again at every start, so one that is disabled stays disabled.
+- **Jukebox's sign-in dialog gives its redirect address as a placeholder**, as Home
+  Assistant's check of a component (hassfest) refuses an address in a translation. The
+  dialog says the same as before.
 - **Camera compositor: a flush is no longer undone by a picture being drawn at that
   moment.** Flush empties the pictures for them to be drawn afresh, but a picture
   already being drawn, from what was there before, was kept once it was done. The same
