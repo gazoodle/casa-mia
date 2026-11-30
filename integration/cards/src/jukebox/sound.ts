@@ -1,8 +1,9 @@
 // The sound of the room that is this device (phone.ts): the two players a browser has.
 // A file of the music library and a radio station play in an <audio> element. A song
 // from Spotify plays in Spotify's own player for web pages, in a frame of Spotify's that
-// spotify.ts drives, which makes this page a device of the Spotify account and is told
-// what to play through Spotify's web API.
+// spotify.ts drives, which makes this page a device of the Spotify account. It is told
+// what to play by Jukebox (phone.py `play`), through Spotify's web API, so that the
+// request is counted and held back during a wait as all of Jukebox's are.
 //
 // Measured on an iPhone (2026-11-24, Safari and Home Assistant's app) with a throwaway
 // page, which is where each oddity below comes from:
@@ -35,7 +36,9 @@ export type Hears = {
   note(text: string): void;
 };
 
-const PLAY = "https://api.spotify.com/v1/me/player/play";
+/** Has Spotify's player in this page (Spotify's `device`) play a song from `start`
+ * seconds in: false when Spotify has forgotten the player. */
+export type Play = (device: string, uri: string, start: number) => Promise<boolean>;
 /** How long Spotify's player may take to connect, in ms. */
 const READY = 15_000;
 /** How long Spotify's player may take to answer before the page says it is waiting, in ms. */
@@ -81,6 +84,7 @@ export class Sound {
   private _hears: Hears;
   /** Jukebox's sign-in to Spotify, asked for whenever Spotify's player wants it. */
   private _token: () => Promise<string>;
+  private _play: Play;
   private _audio?: HTMLAudioElement;
   private _silence?: string;
   /** Spotify's player, made once for the page. */
@@ -97,8 +101,8 @@ export class Sound {
   private _awake?: HTMLAudioElement;
   private _awakeEnds?: ReturnType<typeof setTimeout>;
 
-  constructor(hears: Hears, token: () => Promise<string>) {
-    [this._hears, this._token] = [hears, token];
+  constructor(hears: Hears, token: () => Promise<string>, play: Play) {
+    [this._hears, this._token, this._play] = [hears, token, play];
   }
 
   /** Called in a tap, before anything else is waited for: lets both players start
@@ -233,24 +237,16 @@ export class Sound {
     this._audio?.pause();
     await this._connect();
     [this.on, this._heard] = ["spotify", false];
-    const answer = await fetch(`${PLAY}?device_id=${this._device}`, {
-      method: "PUT",
-      headers: { Authorization: `Bearer ${await this._token()}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ uris: [uri], position_ms: Math.round(from * 1000) }),
+    const played = await this._play(this._device, uri, from).catch((err) => {
+      // Jukebox's own words: a refusal of Spotify's, or the wait it asked for.
+      throw new Error(`Spotify wouldn't play it (${err?.message ?? err})`);
     });
-    if (answer.status === 404 && again) {
-      // Spotify has forgotten this page's player while the page slept.
-      this._hears.note("Connecting to Spotify again…");
-      await this._connect(true);
-      return this.spotify(uri, from, false);
-    }
-    if (!answer.ok) {
-      const said = await answer.json().then(
-        (body) => body?.error?.message,
-        () => undefined,
-      );
-      throw new Error(`Spotify wouldn't play it (${said || answer.status})`);
-    }
+    if (played) return;
+    if (!again) throw new Error("Spotify wouldn't play it (it has forgotten this page's player)");
+    // Spotify has forgotten this page's player while the page slept.
+    this._hears.note("Connecting to Spotify again…");
+    await this._connect(true);
+    return this.spotify(uri, from, false);
   }
 
   private _spotifySaid(state: any): void {

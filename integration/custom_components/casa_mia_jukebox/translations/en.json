@@ -29,7 +29,7 @@
     }
   },
   "application_credentials": {
-    "description": "Jukebox signs in to Spotify itself, to search it, open what it finds and play it on a phone. Enter the client ID and client secret of your Spotify developer app, made on Spotify's developer dashboard. That app needs the Web API and the Web Playback SDK ticked among its APIs, and https://my.home-assistant.io/redirect/oauth among its redirect URIs."
+    "description": "Jukebox signs in to Spotify itself, to search it, open what it finds and play it on a phone. Enter the client ID and client secret of your Spotify developer app, made on Spotify's developer dashboard. That app needs the Web API and the Web Playback SDK ticked among its APIs, and {redirect_url} among its redirect URIs."
   },
   "options": {
     "step": {
@@ -78,6 +78,29 @@
     "binary_sensor": {
       "party": {
         "name": "Party"
+      },
+      "spotify_waiting": {
+        "name": "Asked to wait",
+        "state_attributes": {
+          "until": {
+            "name": "Until"
+          },
+          "reason": {
+            "name": "Reason"
+          },
+          "retry_after": {
+            "name": "Retry-After (seconds)"
+          },
+          "refused_at": {
+            "name": "Refused at"
+          },
+          "kind": {
+            "name": "Refused for"
+          },
+          "holding_back": {
+            "name": "Holding back"
+          }
+        }
       }
     },
     "button": {
@@ -116,6 +139,62 @@
           },
           "problem": {
             "name": "Problem"
+          }
+        }
+      },
+      "spotify_today": {
+        "name": "Requests today"
+      },
+      "spotify_day": {
+        "name": "Requests in the last 24 hours"
+      },
+      "spotify_search": {
+        "name": "Searches"
+      },
+      "spotify_cover": {
+        "name": "Radio covers"
+      },
+      "spotify_opened": {
+        "name": "Opened"
+      },
+      "spotify_play": {
+        "name": "Played on phones"
+      },
+      "spotify_held": {
+        "name": "Held back"
+      },
+      "spotify_refused": {
+        "name": "Last refusal",
+        "state_attributes": {
+          "until": {
+            "name": "Asked to wait until"
+          },
+          "kind": {
+            "name": "Refused for"
+          },
+          "holds_back": {
+            "name": "Held back"
+          },
+          "reason": {
+            "name": "Reason"
+          },
+          "retry_after": {
+            "name": "Retry-After (seconds)"
+          },
+          "last_30_seconds": {
+            "name": "Requests in the 30 seconds before"
+          },
+          "last_hour": {
+            "name": "Requests in the hour before"
+          },
+          "today": {
+            "name": "Requests that day"
+          },
+          "last_24_hours": {
+            "name": "Requests in the 24 hours before"
+          },
+          "last_24_hours_by_kind": {
+            "name": "Each kind in the 24 hours before"
           }
         }
       }

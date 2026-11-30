@@ -7,11 +7,16 @@
 //
 // What the page can't do by itself it asks Jukebox for (the integration's phone.py): the
 // songs of a favourite or a playlist, where a library song or a station is fetched from,
-// and the sign-in for Spotify's player.
+// and the sign-in for Spotify's player. What a song's start asks goes over plain HTTP
+// (`_ask`), not the websocket: Home Assistant's page closes that 5 minutes after it is
+// hidden and opens it again only once it is seen, so on a phone locked while it played
+// the next song could ask nothing, and the music stopped (an iPad, 2026-11-29).
 //
 // The queue is kept on the device, so it is there when the page is opened again. The
 // phone's own volume buttons set how loud it is: a page can't on an iPhone.
-import type { Favourite, Group, House, Song } from "./common.ts";
+// `reason` is only called when something fails, never as the modules load: common.ts
+// imports this module too.
+import { type Favourite, type Group, type House, type Song, reason } from "./common.ts";
 import { EMPTY, type Lineup, type Track, after, before, move, put, remove } from "./lineup.ts";
 import { Sound, type Told } from "./sound.ts";
 
@@ -59,7 +64,6 @@ function kept(): { line: Lineup; station?: Track } {
   return { line: EMPTY };
 }
 
-const reason = (err: any): string => err?.message ?? String(err);
 
 class Phone {
   private _line: Lineup;
@@ -100,6 +104,7 @@ class Phone {
         note: (text) => ((this._note = text), this._changed()),
       },
       () => this._spotifyToken(),
+      async (device, uri, start) => (await this._ask("play", { device, uri, start })).played,
     );
   }
 
@@ -275,6 +280,17 @@ class Phone {
     return this._hass!.connection.sendMessagePromise(message);
   }
 
+  /** What a song's start asks of Jukebox (phone.py `Asked`), over HTTP: a page that
+   * is playing can still fetch while its phone is locked (see the header). Fails
+   * with Jukebox's reason, or with how the request failed. */
+  private async _ask(asked: "address" | "token" | "play", data: object = {}): Promise<any> {
+    try {
+      return await this._hass!.callApi("POST", `${DOMAIN}/phone/${asked}`, data);
+    } catch (err) {
+      throw new Error(reason(err));
+    }
+  }
+
   /** Something chosen to play: its songs are asked for, and go where `where` says. A
    * station plays now, in place of the queue, which is left as it is. */
   private async _add(data: any, where?: string, to?: number): Promise<void> {
@@ -353,7 +369,7 @@ class Phone {
 
     if (track.uri.startsWith("spotify:")) await this._sound.spotify(track.uri, from);
     else {
-      const { url } = await this._send({ type: `${DOMAIN}/phone/address`, uri: track.uri, secure: location.protocol === "https:" });
+      const { url } = await this._ask("address", { uri: track.uri, secure: location.protocol === "https:" });
       if (mine !== this._serial) return; // something else was asked for meanwhile
       await this._sound.audio(url.startsWith("/") ? (this._hass!.hassUrl?.(url) ?? url) : url, from);
     }
@@ -443,7 +459,7 @@ class Phone {
   private async _spotifyToken(): Promise<string> {
     const now = Date.now() / 1000;
     if (this._token && this._token.until > now + 60) return this._token.token;
-    const { token, expires } = await this._send({ type: `${DOMAIN}/phone/token` });
+    const { token, expires } = await this._ask("token");
     this._token = { token, until: expires };
     return token;
   }

@@ -229,11 +229,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.async_on_unload(hass.bus.async_listen(INSTALLED_EVENT, installed))
 
-    # A room taken out of the options takes its volume with it.
+    # A room taken out of the options takes its volume with it. Only volumes: any other
+    # entity removed here came back at once, but lost what was set for it (one disabled
+    # was enabled again at every start).
     registry = er.async_get(hass)
     wanted = {volume_id(entry, p) for p in entry.options.get(CONF_PLAYERS, [])}
     for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
-        if entity.unique_id not in wanted | {last_id(entry)}:
+        if entity.domain == "number" and entity.unique_id not in wanted:
             registry.async_remove(entity.entity_id)
 
     entry.runtime_data = Jukebox(hass, entry)

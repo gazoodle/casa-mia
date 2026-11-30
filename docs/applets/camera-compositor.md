@@ -38,7 +38,8 @@ The page refreshes itself every few seconds. **Restart**, at the top, stops the 
 compositor and starts it again: every picture on screen stops for a moment.
 
 - **Health:** one sentence on how your panels are doing, and what to do about it: all well,
-  nothing watching, the gatherer paused, streams failing, go2rtc out of reach, the CPU the
+  nothing watching, the gatherer paused, streams failing, streams not read because the box
+  is short of memory, go2rtc out of reach, the CPU the
   limit (gathering or drawing), drawing behind, or the network the limit. It judges the last
   30 seconds, so one odd moment doesn't flip it. The integration's **Health** sensor carries
   the same, to automate on.
@@ -53,10 +54,17 @@ compositor and starts it again: every picture on screen stops for a moment.
 - **Gatherer:** fetches each camera channel that is wanted, at its **pace** (0: as fast as
   each answers). **Picture age allowed** lets a stream decode keyframes only when a picture
   that old will do, which saves most of the CPU a stream takes. The **survey** looks at
-  every channel of every camera in turn, for its picture and size, with a pause between
-  passes and a number of streams at once. The table has a row per channel: its state, size,
+  every channel of every camera in turn, with a pause between passes and a number of
+  streams at once. It reads each channel's size and codec from the stream's own
+  description, and decodes only a camera's own (smallest) channel, for its picture. The table has a row per channel: its state, size,
   rate, CPU, who wants it, missed fetches, its last survey, and a live view. **Restart**
   reads every stream again and forgets every failure, keeping the pictures.
+- **Memory:** decoding a stream is what takes memory: over 100 MB for a 4K camera. The
+  decoders together may hold a quarter of the box's memory, and none starts that would
+  leave the box with less than a tenth of it free. A stream that doesn't fit isn't read:
+  its camera shows a smaller channel or a snapshot, it is tried again every 30 seconds,
+  and Health says so. If something else on the box grows, the largest stream read stops
+  first. The log has the app's and the box's memory at start and after each survey.
 - **Cache:** every picture kept, each camera channel's newest and each drawn commander, as
   tiles or a list. Tap one for a live view; a bin purges it, **Purge all** purges the lot
   (each is fetched or drawn again).

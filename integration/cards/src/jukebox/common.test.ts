@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Group, type House, average, colours, groupOf, initials, latest, mmss, names, playing, position, standing, wanted } from "./common.ts";
+import { type Group, type House, average, colours, groupOf, initials, latest, mmss, names, playing, position, reason, standing, wanted } from "./common.ts";
 
 const group = (over: Partial<Group>): Group => ({
   id: "media_player.den", rooms: ["media_player.den"], state: "playing", kind: "queue", quiet: false, title: "Paper Lanterns", artist: "The Marigolds",
@@ -80,4 +80,19 @@ test("a dragged slider sends one value at a time, then the newest", async () => 
   release();
   await new Promise((r) => setTimeout(r));
   assert.deepEqual(sent, [1, 3]);
+});
+
+test("a failure is said in words, however Home Assistant gave it", () => {
+  // The websocket not connected (a page hidden 5 minutes, its phone locked), or lost
+  // while a request was waiting: never "3" or "[object Object]" (2026-11-29).
+  const lost = "the connection to Home Assistant was lost";
+  assert.equal(reason(3), lost);
+  assert.equal(reason({ type: "result", success: false, error: { code: 3, message: "Connection lost" } }), lost);
+  assert.equal(reason(1), "Home Assistant's connection failed (its code 1)");
+  // A websocket command refused, an HTTP request refused with Jukebox's reason, or one
+  // that never got an answer.
+  assert.equal(reason({ code: "failed", message: "There are no songs in it" }), "There are no songs in it");
+  assert.equal(reason({ error: "Response error: 400", status_code: 400, body: { message: "Only a library song or a radio station is fetched here" } }), "Only a library song or a radio station is fetched here");
+  assert.equal(reason({ error: "Request error", status_code: undefined, body: undefined }), "Request error");
+  assert.equal(reason(new Error("Spotify wouldn't play it")), "Spotify wouldn't play it");
 });

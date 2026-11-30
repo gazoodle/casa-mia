@@ -10,3 +10,8 @@ async def async_get_authorization_server(hass: HomeAssistant) -> AuthorizationSe
         authorize_url="https://accounts.spotify.com/authorize",
         token_url="https://accounts.spotify.com/api/token",
     )
+
+
+async def async_get_description_placeholders(hass: HomeAssistant) -> dict[str, str]:
+    """The dialog's addresses: hassfest refuses one written in a translation."""
+    return {"redirect_url": "https://my.home-assistant.io/redirect/oauth"}

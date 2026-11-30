@@ -242,8 +242,13 @@ class Cache:
         self._waiting.discard(entity)
         if fresh := self._fresh.pop(entity, None):
             fresh.set()
-        if not streamed and entity in self._streamed:
-            return
+        if streamed or entity not in self._streamed:
+            self.sized(entity, size, streamed)
+
+    def sized(self, entity: str, size: tuple[int, int], streamed: bool) -> None:
+        """A channel's size, its stream's or its snapshot's: logged and kept when first
+        known or changed (a picture's, through `keep`, or a stream's as it describes
+        itself, read by the survey without decoding it)."""
         if self.res.get(entity) != size or (streamed and entity not in self._streamed):
             self.res[entity] = size
             if streamed:

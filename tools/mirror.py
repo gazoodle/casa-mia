@@ -380,7 +380,28 @@ def all_problems(
     """Every check that can be run here on a generated mirror and its release's file."""
     found = problems(out, domain, repo, ref) + archive_problems(archive, domain, ref)
     if domain not in PLUGINS:  # a plugin has no manifest, and nothing for hassfest
-        found += home_problems(manifest, domain) + hassfest(out)
+        found += home_problems(manifest, domain) + url_problems(out) + hassfest(out)
+    return found
+
+
+def url_problems(out: Path) -> list[str]:
+    """hassfest's rule that a translation holds no URL, checked without docker too: the
+    address comes in as a description placeholder. Jukebox's mirror of 2026.11.16 failed
+    on one, found only by the mirror's own workflow."""
+    found = []
+
+    def walk(node: object, where: str, file: Path) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                walk(value, f"{where}.{key}" if where else key, file)
+        elif isinstance(node, str) and re.search(r"https?://", node):
+            found.append(
+                f"{file.name} has a URL at {where}, which hassfest refuses: give it as "
+                "a description placeholder"
+            )
+
+    for file in sorted(out.glob("**/translations/*.json")):
+        walk(json.loads(file.read_text("utf-8")), "", file)
     return found
 
 

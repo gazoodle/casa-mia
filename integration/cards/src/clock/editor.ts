@@ -8,7 +8,7 @@
 // is, saying Kitchen can't be chosen there: nothing is lost, and the reason is on screen.
 import { LitElement, css, html, nothing } from "lit";
 import { type CardConfig, fire, type Hass } from "../ha.ts";
-import { KITCHEN, forHa, fromB23, schemaFor, shown, tidy } from "./common.ts";
+import { KITCHEN, forHa, schemaFor, shown, tidy } from "./common.ts";
 
 type HaEditor = HTMLElement & { hass?: Hass; setConfig(config: CardConfig): void; updateComplete: Promise<unknown> };
 type Form = HTMLElement & { schema?: any[]; computeLabel?: unknown; computeHelper?: unknown };
@@ -38,7 +38,7 @@ export class ClockEditor extends LitElement {
   /** HA's editor checks each config, as for its own clock: one it rejects throws, and HA's
    * dialog says why and offers YAML. */
   setConfig(config: CardConfig) {
-    this._config = fromB23(config);
+    this._config = config;
     this.ha?.setConfig(forHa(this._config));
   }
 

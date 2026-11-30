@@ -245,7 +245,8 @@ Some things are different from a Sonos room:
 - It plays by itself. It can't be joined to the Sonos rooms, and there is no party
   lock for it.
 - The lock screen shows the song, and its buttons, like the buttons on earbuds, play,
-  pause and skip through Jukebox's queue.
+  pause and skip through Jukebox's queue. The music carries on from song to song while
+  the device is locked.
 - A station shows its name, but not the song it is playing.
 - A login listed under **The house's own screens**, such as a wall tablet's, isn't
   offered itself as a room.
@@ -287,12 +288,37 @@ Spotify limits how many requests can be made with a developer's apps, and counts
 one developer's apps together: Jukebox's searches, opening what it finds and the covers,
 Spotify's player on your devices, and Home Assistant's Spotify integration if it uses an
 app of the same developer. When Spotify refuses a request for that reason, it says how
-long to wait. Jukebox then asks Spotify nothing until that time, because asking during
+long to wait. Jukebox then waits that long before asking again, because asking during
 the wait keeps Spotify refusing, and a search says "Spotify has asked Jukebox to wait
 until 21:40, as it has had too many requests". Spotify's reason follows in brackets
 when it gives one, such as QUOTA_EXCEEDED when the quota is used up. The wait and the
 reason, as Spotify gave them, are written to Home Assistant's log once. Any other
-refusal shows Spotify's own words.
+refusal shows Spotify's own words. The wait is kept across a restart of Home Assistant.
+
+Spotify counts its quota by groups of requests, so a refusal for the quota holds back
+only the kind of request it refused. When searches are refused, the covers of songs on
+the radio wait with them, as they are found by searching, but albums still open and
+songs from Spotify still play on phones until Spotify refuses those too. A refusal with
+no reason is for Spotify's limit over 30 seconds, which counts every request, and holds
+back everything for the short time it asks.
+
+Spotify doesn't publish how many requests its limits allow, so Jukebox counts its own
+on a device called **Spotify**, under Jukebox in **Settings**, **Devices & services**:
+
+- **Requests today** and **Requests in the last 24 hours**.
+- **Asked to wait**, shown as a problem while Spotify's wait lasts, with until when,
+  Spotify's reason and what is held back. Sensor Watch can watch it like any other
+  problem.
+- **Last refusal**: when Spotify last refused a request for too many, which kind it
+  was, and how many requests Jukebox had made in the 30 seconds, the hour and the 24
+  hours before.
+- As diagnostics, how many of each kind Jukebox has made since it began counting
+  (searches, radio covers, albums, playlists and artists opened, and songs played on
+  phones), and how many it held back during a wait.
+
+The counts are Jukebox's alone. The graph on your app's page of Spotify's developer
+dashboard (the device's **Visit** link) shows every request made with the app,
+including those of Spotify's player in a page.
 
 Only administrators can then listen to Spotify on their own device. The page is given
 a key to the Spotify account to play with, and whoever holds it can act as that

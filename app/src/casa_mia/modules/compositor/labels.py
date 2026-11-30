@@ -107,18 +107,8 @@ def look(cmd: dict) -> Look:
     being drawn, in its own pixels."""
     o = {**DEFAULTS, **(cmd.get("labels") or {})}
     scale = float(cmd.get("scale", 1))
-    # A card being tuned (its debug on, compositor.sized): the sizes it asked for, CSS px.
-    tuned = cmd.get("tuned") or {}
-    tile_px = (
-        round(tuned["tile"] * scale)
-        if tuned.get("tile")
-        else name_px("tile", o["tile_scale"], scale)
-    )
-    main_px = (
-        round(tuned["main"] * scale)
-        if tuned.get("main")
-        else name_px("main", o["main_scale"], scale)
-    )
+    tile_px = name_px("tile", o["tile_scale"], scale)
+    main_px = name_px("main", o["main_scale"], scale)
     return Look(
         font(o["font"], tile_px),
         font(o["font"], main_px),

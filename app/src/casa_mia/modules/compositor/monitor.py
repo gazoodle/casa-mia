@@ -11,6 +11,7 @@ import time
 from typing import Any
 
 from ... import swap
+from .budget import short
 from .common import (
     GO2RTC_CHECK,
     HEALTH_S,
@@ -18,6 +19,7 @@ from .common import (
     LINGER,
     MONITOR_EVERY,
     PACES,
+    STREAM_RETRY,
     enlarged,
     memory,
 )
@@ -77,6 +79,7 @@ class Monitor(Survey):
                     (gone(k) for k in totals if k.startswith("draw_s:")), default=0.0
                 )
                 mem = memory()
+                self._shed(mem)
                 self.history.append(
                     {
                         "t": round(time.time(), 1),
@@ -103,7 +106,8 @@ class Monitor(Survey):
 
     def verdict(self) -> dict[str, str]:
         """How the panels are doing, and what to do about it: the first that holds of
-        HA's go2rtc out of reach, most streams failed, the gatherer paused, the CPU the
+        HA's go2rtc out of reach, streams not read as the box is short of memory (in
+        the last HEALTH_S seconds), most streams failed, the gatherer paused, the CPU the
         limit (gathering's or drawing's), a generator unable to keep up with its pace,
         the network the limit (pictures queue on the way: panels lag), nothing
         watching, or all well. Judged on the last
@@ -128,6 +132,26 @@ class Monitor(Survey):
                 f"It is looked at every {GO2RTC_CHECK:.0f} s and comes back by itself "
                 "(after Home Assistant restarts, say). If it doesn't within a minute, "
                 "restart the Casa Mia app.",
+            )
+        # A refusal is tried again every STREAM_RETRY s, so one still short is recent.
+        starved = [
+            e
+            for e in failing
+            if short(self._no_stream[e][1])
+            and self._no_stream[e][0] > time.monotonic() - HEALTH_S
+        ]
+        if starved:
+            n = len(starved)
+            return said(
+                "short_of_memory",
+                "warn",
+                f"{n} camera stream{'s' if n > 1 else ''} not read: "
+                f"{self._no_stream[starved[0]][1]}",
+                "A smaller channel of the camera, or its snapshot, stands in, and each "
+                f"is tried again every {STREAM_RETRY:.0f} s. To have them all read, "
+                "show fewer cameras live or free some of the box's memory (another "
+                "app, or Home Assistant itself, may be using it). The log has the "
+                "app's and the box's memory at each survey.",
             )
         if len(failing) >= 2 and 2 * len(failing) >= len(channels):
             why = collections.Counter(self._no_stream[e][1] for e in failing)

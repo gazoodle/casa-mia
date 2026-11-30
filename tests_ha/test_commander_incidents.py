@@ -126,19 +126,15 @@ async def test_a_week_is_kept_across_a_restart(hass, hass_storage):
     log.unload()
 
 
-async def _ask(hass, ws_client, monkeypatch, token=None, guests=(), log=True):
-    coordinator = SimpleNamespace(
-        data={
-            "modules": {
-                "guest_login": {
-                    "endpoints": {
-                        f"ep{i}": {"user_id": user.id, "enabled": True}
-                        for i, user in enumerate(guests)
-                    }
-                }
-            }
-        }
-    )
+async def _ask(
+    hass, ws_client, monkeypatch, token=None, guests=(), log=True, state="running"
+):
+    # As the app's /health has it: no state is an app too old to say.
+    guest_login = {"state": state} if state else {}
+    guest_login["endpoints"] = {
+        f"ep{i}": {"user_id": user.id, "enabled": True} for i, user in enumerate(guests)
+    }
+    coordinator = SimpleNamespace(data={"modules": {"guest_login": guest_login}})
     monkeypatch.setattr(incidents, "running_coordinator", lambda hass: coordinator)
     assert await async_setup_component(hass, "websocket_api", {})
     incidents.setup(hass)
@@ -191,3 +187,26 @@ async def test_a_guest_or_no_commanders_gets_no_incident(
     )
     assert not answer["success"]
     assert answer["error"]["code"] == code
+
+
+@pytest.mark.parametrize(("state", "answered"), [(None, False), ("disabled", True)])
+async def test_a_login_that_isnt_an_administrator_while_guest_login_is_unknown_or_off(
+    hass,
+    hass_ws_client,
+    monkeypatch,
+    hass_read_only_access_token,
+    state,
+    answered,
+):
+    """Unknown (an app too old to say) fails closed: it might be a guest's. Switched
+    off, no login is a guest's, so a wall tablet's login is still answered."""
+    answer = await _ask(
+        hass,
+        hass_ws_client,
+        monkeypatch,
+        hass_read_only_access_token,
+        state=state,
+    )
+    assert answer["success"] is answered, answer
+    if not answered:
+        assert answer["error"]["code"] == "unauthorized"

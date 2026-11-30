@@ -307,8 +307,6 @@ def test_a_size_asked_for_grows_gap_and_text_by_the_screens_scale():
         1280,
         800,
         1.5,
-        0,
-        0,
         False,
     )
     for nonsense in (
@@ -318,7 +316,7 @@ def test_a_size_asked_for_grows_gap_and_text_by_the_screens_scale():
         {"w": "9000", "h": "9000"},
     ):
         assert asked_size(nonsense) is None
-    cmd = sized({**EMPTY_COMMANDER, "gap": 4}, (1280, 800, 1.5, 0, 0, False))
+    cmd = sized({**EMPTY_COMMANDER, "gap": 4}, (1280, 800, 1.5, False))
     assert (cmd["width"], cmd["height"], cmd["gap"], cmd["scale"]) == (
         1280,
         800,

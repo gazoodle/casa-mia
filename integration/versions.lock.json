@@ -4,28 +4,28 @@
     "version": "2026.11.16"
   },
   "casa_mia": {
-    "digest": "4c024c3e7ffcf0f16e347babf83b0e0b70becb5aec1620cd780f5793864a5c5e",
-    "version": "2026.11.16"
+    "digest": "3590ffc85d3a4bf447480bf2c13de776a6e8141aad72211f1244ce2b95137391",
+    "version": "2026.11.17"
   },
   "casa_mia_commander": {
-    "digest": "ea5729b9a698afe51f2422ab59da1c3e7aa95d03263db089e03fa0c9ee7a7db8",
-    "version": "2026.11.16"
+    "digest": "850660e0adaf9fe7a485e6547f194308295e55c388e7953b5f2a698bd0c4c079",
+    "version": "2026.11.17"
   },
   "casa_mia_dash_bored": {
     "digest": "0a7c4d46348b3c836ce3a575b9b6bb2d16611c48158de38ec074122ee4647e4c",
     "version": "2026.11.14"
   },
   "casa_mia_guest_login": {
-    "digest": "d5e94f0e80df2c900d82be178f8608cddedfaee01d0c000e66b088c67527f9d4",
-    "version": "2026.11.16"
+    "digest": "324237ff75c593fb8c2b8e638a9dae04a6f5ec41327b171821a0f6a26b220eca",
+    "version": "2026.11.17"
   },
   "casa_mia_intercom": {
     "digest": "bc96ffb339bea88bfb34273d0ac77622d8027085ef27e41edaa1712cbcda81f5",
     "version": "2026.11.14"
   },
   "casa_mia_jukebox": {
-    "digest": "36a960ba94d762fcdf044329c9440165ef6c04ad817b1108e48aa3ae7039b4d8",
-    "version": "2026.11.16"
+    "digest": "bd51707de8246943b3d9e91bf1b782e296924423b6060d8b400aba7e96b0b1a7",
+    "version": "2026.11.17"
   },
   "casa_mia_love_or_loathe": {
     "digest": "bb1314bb19910dfacb3e63b0ddf6f45e0476805a8dbadf23548315b6ef351fe7",

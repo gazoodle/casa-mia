@@ -30,9 +30,19 @@ def guest_module(coordinator: CasaMiaCoordinator) -> dict[str, Any]:
 def is_guest(coordinator: CasaMiaCoordinator, user: User) -> bool:
     """Whether a login is one a guest-login endpoint signs visitors in as. Never an
     administrator. The cards' isGuest (guest-goodbye.ts), for what they ask of Home
-    Assistant: the card's hiding something is not a limit on what a page may ask."""
-    endpoints = guest_module(coordinator).get("endpoints", {}).values()
-    return not user.is_admin and any(ep.get("user_id") == user.id for ep in endpoints)
+    Assistant: the card's hiding something is not a limit on what a page may ask.
+
+    Fails closed: while the app hasn't said what guest login is doing (an app too old to
+    say), every login but an administrator counts as a guest. Switched off, guest login
+    has no endpoints and no login is a guest's, so the wall tablets' logins, which are
+    not administrators, keep what they are offered."""
+    if user.is_admin:
+        return False
+    module = guest_module(coordinator)
+    if "state" not in module:
+        return True
+    endpoints = module.get("endpoints", {}).values()
+    return any(ep.get("user_id") == user.id for ep in endpoints)
 
 
 def login_device(entry: ConfigEntry, coordinator: CasaMiaCoordinator) -> DeviceInfo:
