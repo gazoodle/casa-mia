@@ -1,5 +1,72 @@
 # Changelog
 
+## 2026.11.17
+
+- **Jukebox: music on your own device carries on while it is locked.** A playlist on an
+  iPad stopped a few minutes after the iPad locked. Home Assistant's page closes its
+  connection to Home Assistant 5 minutes after it is hidden, and opens it again only
+  once it is seen. The page asked Jukebox for each next song over that connection, so
+  the next song couldn't be asked for. Three were skipped as unplayable, with the
+  reason "3", and the music stopped. Now each song's start asks Jukebox over ordinary
+  web requests, which a page that is playing can still make while the device is
+  locked: where a library song or a station is fetched from, Spotify's sign-in for its
+  player, and the request that tells Spotify's player what to play. A lost connection
+  is now described in words, not as a number.
+- **Camera compositor: Casa Mia keeps its video decoding within what the box can spare.**
+  On an ODROID-N2+ with 4 GB, the board of a Home Assistant Blue, the kernel killed the
+  app seconds after it started, as the survey decoded four 4K streams at once. Now:
+  - The survey reads each channel's size and codec from the stream's own description,
+    decoding nothing. Only a camera's own (smallest) channel is decoded, for the picture
+    on its tile and the Cameras page.
+  - Every decoder (a stream being read, the survey's decode, a recording made smaller)
+    takes its share of the memory before it starts. Together they may use a quarter of
+    the box's memory, and none starts that would leave the box less than a tenth free.
+    A stream that doesn't fit isn't read: its camera shows a smaller channel or a
+    snapshot, it is tried again every 30 seconds, and the compositor's **Health** (and
+    the integration's Health sensor) says **Short of memory**, with the figures. A
+    recording that can't be made smaller now says so on the card.
+  - If something else on the box grows, the largest stream being read stops first,
+    until the box has its tenth free again.
+  - The log has the app's memory and the box's at start and after each survey, so a box
+    that runs short leaves a trail. The kernel's kill leaves none of its own.
+  - The app's allocator is set to give the memory a decoder has finished with back to
+    the box.
+- **Camera Commander: the debug box no longer has EDIT and RECORD.** They tried other
+  sizes for the names and the motion dot on one device and wrote them to the log. Since
+  2026.11.14 those sizes are the same on every device, so there is nothing left for them
+  to find. The box still gives its figures; to change a size, use the commander's **Tile
+  name size** and **Main camera name size**.
+- **Camera Commander: a guest's limits hold while Casa Mia hasn't said what guest login
+  is doing.** Until the app has said which logins are guests', the recordings around a
+  clip's time and a smaller copy of a clip are refused to a login that isn't an
+  administrator, where before they were given. With guest login switched off nothing
+  changes: the wall tablets' logins still get both.
+- **Jukebox: a Spotify device shows what Jukebox asks of Spotify.** On 2026-11-29
+  Spotify refused searches until the next morning for its quota, which it counts across
+  all of a developer account's Development Mode apps and doesn't publish. The device has
+  Requests today and Requests in the last 24 hours. As diagnostics it has the searches,
+  radio covers, things opened and songs played on phones since the record began, and
+  the requests held back while Spotify asked Jukebox to wait. Asked to wait is a problem
+  for as long as Spotify's wait lasts. Last refusal keeps how many requests had been
+  made in the 30 seconds, the hour and the 24 hours before each refusal, so the next one
+  shows what the quota allows. The record and the wait are kept across restarts: a
+  restart had forgotten the wait, and Jukebox asked Spotify again during it, which only
+  makes the wait longer. A refusal for the quota holds back only the kind of request
+  refused, since Spotify counts its quota by groups of requests: that evening it went
+  on playing songs on an iPad while it refused searches. A refusal with no reason, for
+  Spotify's limit over 30 seconds, holds back everything. A phone's Spotify player is
+  now told what to play by Jukebox, so that request is counted and waits as well.
+  Jukebox's entities other than the announcement volumes are no longer taken out and
+  made again at every start, so one that is disabled stays disabled.
+- **Jukebox's sign-in dialog gives its redirect address as a placeholder**, as Home
+  Assistant's check of a component (hassfest) refuses an address in a translation. The
+  dialog says the same as before.
+- **Camera compositor: a flush is no longer undone by a picture being drawn at that
+  moment.** Flush empties the pictures for them to be drawn afresh, but a picture
+  already being drawn, from what was there before, was kept once it was done. The same
+  happened after a commander's layout was saved, which could show the old layout until
+  the next drawing. Found by the tests of release 2026.11.16, which failed on it.
+
 ## 2026.11.16
 
 - **Camera Commander card: Around then.** The clips dialog has a line under the chosen

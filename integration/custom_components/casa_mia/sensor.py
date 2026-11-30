@@ -335,6 +335,7 @@ class CompositorHealthSensor(CasaMiaEntity, SensorEntity):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = [
         "go2rtc_down",
+        "short_of_memory",
         "streams_failing",
         "paused",
         "cpu_gathering",

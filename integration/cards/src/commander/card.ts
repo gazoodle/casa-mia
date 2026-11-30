@@ -9,10 +9,10 @@ import { heightForMain, pyRound, type Rect } from "../layout.ts";
 import { camerasOf, placed } from "../placed.ts";
 import { back, family, keepPosition, labelsOf, NAME, nameSize, useFont } from "../labels.ts";
 import { dot, dotSize } from "./motion.ts";
-import { debugBox, dialogOpen, type Figures, recordOf, reference, toggleDialog, tunedAt, tuneDialog, tuneStyles, whereOf } from "./tune.ts";
+import { debugBox, debugStyles, whereOf } from "./debug.ts";
 import { ARMED_MS, controlsBar, fullStyles, PTZ_NOTE_MS, ZOOM_PENDING_MS, type Line, type Lines, type Own } from "./full.ts";
 import { barRoom, canFill, fill, filling, SCREEN_EVENTS } from "./screen.ts";
-import { Config, Card, BLANK, type Preset, Size, columnHeight, commanders, pictureDown, VERSION } from "./common.ts";
+import { Config, Card, BLANK, type Preset, Size, columnHeight, commanders, pictureDown } from "./common.ts";
 import { PILLS } from "../pills.ts";
 import { CommanderTalk, talkStyles } from "./talk.ts";
 import { styles } from "./styles.ts";
@@ -20,7 +20,7 @@ import { cardsOf, PlaceCards } from "./place.ts";
 import { Closer, closerChip, closerLimits } from "./closer.ts";
 
 export class CommanderCard extends CommanderTalk {
-  static properties = { ...CommanderTalk.properties, _sound: { state: true }, _screen: { state: true }, _opened: { state: true }, _zoomTo: { state: true }, _ptzFailed: { state: true }, _tuneNote: { state: true }, _armed: { state: true } };
+  static properties = { ...CommanderTalk.properties, _sound: { state: true }, _screen: { state: true }, _opened: { state: true }, _zoomTo: { state: true }, _ptzFailed: { state: true }, _armed: { state: true } };
   /** The camera heard (its Sound button), "" for none: a camera's own, so another main
    * camera (a tap, Track motion) is never heard without a tap of its own. */
   _sound = "";
@@ -36,8 +36,6 @@ export class CommanderCard extends CommanderTalk {
   /** Why the last preset or zoom didn't go, said with the controls for PTZ_NOTE_MS. */
   _ptzFailed = "";
   private ptzNoteGone = 0;
-  /** What came of the last tuning record (tune.ts): its reference, or why it failed. */
-  _tuneNote = "";
   /** The control armed by its first tap (Two taps, full.ts) and whose camera, until
    * ARMED_MS lapses or a tap lands anywhere else. */
   _armed: { camera: string; key: string } | null = null;
@@ -111,9 +109,6 @@ export class CommanderCard extends CommanderTalk {
     // The closer look's view on the element drawn now; whole once the full screen is left.
     if (this._full) this.closer.show();
     else this.closer.whole();
-    // Debug switched off while the sizes dialog is open: closed, and Track motion back on.
-    const select = this._config?.entity ?? "";
-    if (card && !card.layout.debug?.on && dialogOpen(select)) toggleDialog(this.hass!, select, false);
     this.watchFrame();
     this.measure(); // its rows may have been set or cleared (a new config, or layout)
     if (this.streaming && this.editing()) this.done("editing");
@@ -167,10 +162,8 @@ export class CommanderCard extends CommanderTalk {
     const down = editing ? null : pictureDown(this.downSince, this.lastError, Date.now());
     // Laid out for the picture asked for, as the compositor draws it (compositor.sized).
     const own = card.layout;
-    // While its debug is on, sizes can be set by hand on this device (tune.ts), each where
-    // the card is (in the page, with the whole screen, the main camera full screen).
-    const select = this._config!.entity!;
-    const tuning = Boolean(own.debug?.on);
+    // While its debug is on, the card says where it is and the sizes in use (debug.ts).
+    const debugOn = Boolean(own.debug?.on);
     // In HA's card picker: drawn at its own size and shrunk, so its gaps and labels keep
     // their proportions (asked for at the picker's size, they'd crowd the cameras out).
     const sized: Size | null = inPicker(this) ? [own.width, own.height, 1] : this._size;
@@ -268,53 +261,36 @@ export class CommanderCard extends CommanderTalk {
       ? { top: g.top + mainRect[1] * ky, left: g.left + mainRect[0] * kx, bottom: g.bottom + (h - mainRect[1] - mainRect[3]) * ky, right: g.right + (w - mainRect[0] - mainRect[2]) * kx }
       : onScreen;
     // The names are one size on every device (labels.ts: nameSize), a % of it by the
-    // commander's settings; with its debug on, as set by hand on this device (tune.ts).
-    const ruleName = nameSize("main", labels.main_scale);
-    const where = whereOf(this._screen, full);
-    const set = tuning ? tunedAt(select, where) : {};
-    const nameIn = set.main ?? ruleName;
+    // commander's settings.
+    const nameIn = nameSize("main", labels.main_scale);
     const labelled = `--cm-label-font:${family(labels.font)};--cm-label-size:${nameIn}px;--cm-label-colour:${labels.colour};--cm-label-back:${back(labels)}`;
     // The commander's smallest tile, in CSS px, for the debug figures. The motion dots are
     // half the tiles' names.
     const css = ([, , rw, rh]: Rect): [number, number] => [(rw / w) * this._box[0], (rh / h) * this._box[1]];
     const smallest = [...tiles.map((t) => t.rect), ...(laid.more ? [laid.more.rect] : [])].map(css).sort((a, b) => Math.min(...a) - Math.min(...b))[0] ?? [0, 0];
-    const tileRule = nameSize("tile", labels.tile_scale);
-    const dotRule = dotSize(set.tile ?? tileRule);
-    const dotPx = set.dot ?? dotRule;
-    // The app draws the picture's names at the same sizes (labels.py: name_px), so the
-    // picture is asked for with sizes only while they are set by hand here: it is then
-    // this card's own (compositor.sized). It is the page's or the whole screen's picture,
-    // never the main camera's full screen (live video).
-    const drawnSet = tuning ? tunedAt(select, whereOf(this._screen, false)) : {};
-    const tunedQuery = `${drawnSet.tile ? `&tile=${drawnSet.tile}` : ""}${drawnSet.main ? `&name=${drawnSet.main}` : ""}`;
-    const asked = sized && !editing ? this.pictureUrl(card, sized, tunedQuery) : "";
+    const tilePx = nameSize("tile", labels.tile_scale);
+    const dotPx = dotSize(tilePx);
+    // The app draws the picture's names at the same sizes (labels.py: name_px).
+    const asked = sized && !editing ? this.pictureUrl(card, sized) : "";
     // The card draws the main camera's name and clock (live.ts: caption), and with live
     // video it plays the main camera too.
     const src = asked && `${asked}&main=${live?.video ? "video" : "card"}`;
-    // The debug box's figures (tune.ts): each size as the settings give it, and how.
-    const place = full ? screenPlace : mainPlace;
+    // The debug box's figures (debug.ts): each size in use, and how it is worked out.
     const fixed = (which: "tile" | "main", pct: number) => `${NAME[which]} px at ${pct}%`;
-    const figures: Figures = {
-      where,
-      box: full ? screenPlace : this._box,
-      place,
-      tile: smallest,
-      rules: { main: ruleName, tile: tileRule, dot: dotRule },
-      sums: { main: fixed("main", labels.main_scale), tile: fixed("tile", labels.tile_scale), dot: `half the tile names in use, ${set.tile ?? tileRule}` },
-    };
-    // For a record (tune.ts): whether this device has a mouse.
-    const desk = matchMedia("(pointer: fine)").matches;
-    const debug = tuning
+    const debug = debugOn
       ? debugBox({
-          hass: this.hass!,
-          select,
           colour: own.debug?.colour ?? "#ffd60a",
           head: html`${this._fit?.mode ?? "?"} (in ${this._fit?.container || "?"}), room ${this._fit?.room ?? "?"} px; screen ${window.devicePixelRatio}x${pageZoom() === 1 ? "" : `, page zoom ${pageZoom()}x`}<br />
             asked ${this._size ? `${W} x ${H} @${scale}x` : "nothing yet"}; picture ${this._natural || "not loaded"} ${this.viaHa() ? "through Home Assistant" : "direct"}
             ${laid.gave.length ? html`<br />its limits gave way here: ${laid.gave.join(", ")}` : nothing}`,
-          figures,
-          note: this._tuneNote,
-          record: () => this.record(card, figures, card.cameras[main]?.title ?? main, desk),
+          figures: {
+            where: whereOf(this._screen, full),
+            box: full ? screenPlace : this._box,
+            place: full ? screenPlace : mainPlace,
+            tile: smallest,
+            sizes: { main: nameIn, tile: tilePx, dot: dotPx },
+            sums: { main: fixed("main", labels.main_scale), tile: fixed("tile", labels.tile_scale), dot: `half the tile names, ${tilePx}` },
+          },
           changed: () => this.requestUpdate(),
         })
       : nothing;
@@ -454,25 +430,8 @@ export class CommanderCard extends CommanderTalk {
             ${debug}
           </div>`
         : nothing}
-      ${tuning ? tuneDialog({ hass: this.hass!, select, where, rules: figures.rules, changed: () => this.requestUpdate() }) : nothing}${this.clipsDialog()}
+      ${this.clipsDialog()}
     </ha-card>`;
-  }
-
-  /** Record this device's sizes (the debug box's RECORD): to the app's log, by way of the
-   * integration, which takes it only while the commander's debug is on. Its reference, or
-   * why it failed, stays in the debug box. */
-  private async record(card: Card, figures: Figures, main: string, desk: boolean) {
-    const ref = reference();
-    const select = this._config!.entity!;
-    const picture = new URL(card.picture).pathname.match(/\/g\/(.+)\.mjpg$/)?.[1] ?? "";
-    try {
-      await this.hass!.callWS({ type: "casa_mia_commander/tuning", picture, entry: recordOf({ ref, select, figures, main, version: VERSION, desk }) });
-      this._tuneNote = `Recorded ${ref}`;
-      console.info(`casa-mia: tuning recorded as ${ref}`);
-    } catch (err) {
-      this._tuneNote = `${ref} not recorded: ${(err as { message?: string })?.message ?? String(err)}`;
-      console.warn(`casa-mia: ${this._tuneNote}`);
-    }
   }
 
   /** A tap on a panel camera makes it the main one, on every device showing the commander
@@ -545,5 +504,5 @@ export class CommanderCard extends CommanderTalk {
     }
   }
 
-  static styles = [...styles, PILLS, talkStyles, fullStyles, tuneStyles];
+  static styles = [...styles, PILLS, talkStyles, fullStyles, debugStyles];
 }

@@ -6,10 +6,9 @@ from custom_components.casa_mia_jukebox.const import CONF_HOSTS, DOMAIN
 from custom_components.casa_mia_jukebox.find import API
 from custom_components.casa_mia_jukebox.page import HOUSE
 from custom_components.casa_mia_jukebox.phone import (
-    ADDRESS,
+    ASKED,
     SONGS,
     STREAM,
-    TOKEN,
     TUNEIN,
 )
 from homeassistant.components.application_credentials import (
@@ -34,6 +33,14 @@ DIDL = (
     ' xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"'
     ' xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">{}</DIDL-Lite>'
 )
+
+
+async def phoned(web, asked, **data):
+    """What a song's start asks of Jukebox, over HTTP as the page asks it (phone.py
+    `Asked`), answered as the websocket answers: its result, or its error's message."""
+    got = await web.post(f"{ASKED}/{asked}", json=data)
+    said = await got.json()
+    return {"result": said} if got.status == 200 else {"error": said}
 
 
 def song(title, address, picture=""):
@@ -170,17 +177,17 @@ async def test_a_favourite_station_and_things_found_become_songs_for_a_phone(
 
 async def test_a_station_a_speaker_named_is_fetched_from_its_address_or_through_jukebox(
     hass,
-    hass_ws_client,
+    hass_client,
     hass_client_no_auth,
     sent,  # noqa: F811
     aioclient_mock,
 ):
-    client = await hass_ws_client(hass)
+    web = await hass_client()
     # A room playing it names it.
     held = "x-rincon-mp3radio://https://streams.example/harbour.mp3"
     playing = {"group_members": [KITCHEN], "media_channel": "Harbour FM"}
     hass.states.async_set(KITCHEN, "playing", playing | {"media_content_id": held})
-    found = await ask(client, ADDRESS, uri=held, secure=True)
+    found = await phoned(web, "address", uri=held, secure=True)
     assert found["result"]["url"] == "https://streams.example/harbour.mp3"
 
     # So does one of the favourites. TuneIn knows a station by its number. A plain
@@ -190,36 +197,36 @@ async def test_a_station_a_speaker_named_is_fetched_from_its_address_or_through_
     stream = "http://streams.example/h.mp3"
     offer = {"body": [{"url": stream, "media_type": "mp3", "is_direct": True}]}
     aioclient_mock.get(TUNEIN, json=offer)
-    assert (await ask(client, ADDRESS, uri=tuned))["result"]["url"] == stream
+    assert (await phoned(web, "address", uri=tuned))["result"]["url"] == stream
     assert aioclient_mock.mock_calls[-1][1].query["id"] == "s1234"
 
     # An address the page makes up isn't looked up: Home Assistant would fetch
     # whatever it names, anywhere on the house's network (hacs/default#14999).
-    made_up = await ask(client, ADDRESS, uri="aac://192.168.1.1/admin", secure=True)
+    made_up = await phoned(web, "address", uri="aac://192.168.1.1/admin", secure=True)
     assert "Only a station a Sonos room is playing" in made_up["error"]["message"]
-    refused = await ask(client, ADDRESS, uri="https://example.com/anything")
+    refused = await phoned(web, "address", uri="https://example.com/anything")
     assert "Only a library song" in refused["error"]["message"]
 
     # A page reached over https is given it through Jukebox, by a link signed for
     # the login that asked, which passes sound on and nothing else.
-    relayed = (await ask(client, ADDRESS, uri=tuned, secure=True))["result"]["url"]
+    relayed = (await phoned(web, "address", uri=tuned, secure=True))["result"]["url"]
     assert relayed.startswith(f"{STREAM}/") and "authSig=" in relayed
-    web = await hass_client_no_auth()
+    anyone = await hass_client_no_auth()
     aioclient_mock.get(stream, content=b"sound", headers={"Content-Type": "audio/mpeg"})
-    got = await web.get(relayed)
+    got = await anyone.get(relayed)
     assert got.status == 200 and await got.read() == b"sound"
     assert got.headers["Content-Type"] == "audio/mpeg"
     # Not without its signature.
-    assert (await web.get(relayed.partition("?")[0])).status == 401
+    assert (await anyone.get(relayed.partition("?")[0])).status == 401
 
     aioclient_mock.clear_requests()
     aioclient_mock.get(stream, text="<html>", headers={"Content-Type": "text/html"})
-    assert (await web.get(relayed)).status == 502
+    assert (await anyone.get(relayed)).status == 502
 
 
 async def test_a_library_song_is_a_signed_link_to_home_assistants_media(
     hass,
-    hass_ws_client,
+    hass_client,
     hass_client_no_auth,
     sent,  # noqa: F811
     tmp_path,
@@ -228,40 +235,49 @@ async def test_a_library_song_is_a_signed_link_to_home_assistants_media(
     (tmp_path / "tunes" / "The Marigolds" / "Paper Lanterns.mp3").write_bytes(b"song")
     hass.config.media_dirs = {"local": str(tmp_path)}
     assert await async_setup_component(hass, "media_source", {})
-    client = await hass_ws_client(hass)
+    # Asked over HTTP alone, with no websocket open: Home Assistant's page closes its
+    # websocket 5 minutes after a phone is locked, and the next song is still asked.
+    web = await hass_client()
 
     address = "x-file-cifs://nas.example/music/The%20Marigolds/Paper%20Lanterns.mp3"
-    url = (await ask(client, ADDRESS, uri=address))["result"]["url"]
+    url = (await phoned(web, "address", uri=address))["result"]["url"]
     assert url.startswith("/media/local/tunes/The%20Marigolds/Paper%20Lanterns.mp3?")
     # An <audio> can't sign in: the link itself is what lets it fetch the file.
-    web = await hass_client_no_auth()
-    got = await web.get(url)
+    anyone = await hass_client_no_auth()
+    got = await anyone.get(url)
     assert got.status == 200 and await got.read() == b"song"
 
-    missing = await ask(client, ADDRESS, uri="x-file-cifs://nas.example/music/no.mp3")
+    missing = await phoned(web, "address", uri="x-file-cifs://nas.example/music/no.mp3")
     assert "isn't among Home Assistant's media" in missing["error"]["message"]
+
+    # For a login only, only what a phone asks, and only as the page sends it.
+    asked = f"{ASKED}/address"
+    assert (await anyone.post(asked, json={"uri": address})).status == 401
+    assert (await web.post(f"{ASKED}/songs", json={})).status == 404
+    assert (await web.post(asked, json={"url": address})).status == 400
 
 
 async def test_spotifys_player_is_for_administrators_once_jukebox_is_signed_in(
     hass,
     hass_ws_client,
+    hass_client,
     hass_read_only_access_token,
     hass_read_only_user,
     sent,  # noqa: F811
 ):
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     running = entry.runtime_data
-    client = await hass_ws_client(hass)
+    client, web = await hass_ws_client(hass), await hass_client()
     assert (await ask(client, HOUSE))["success"]
     assert (await client.receive_json())["event"]["spotify"] is False
-    refused = await ask(client, TOKEN)
+    refused = await phoned(web, "token")
     assert "isn't signed in to Spotify" in refused["error"]["message"]
 
     # Signed in. Renewing the sign-in changes the entry's data every hour, which must
     # not start Jukebox again.
     await signed_in(hass)
     assert entry.state is ConfigEntryState.LOADED and entry.runtime_data is running
-    assert (await ask(client, TOKEN))["result"] == {"token": "abc", "expires": 9e12}
+    assert (await phoned(web, "token"))["result"] == {"token": "abc", "expires": 9e12}
 
     # Not for a login that may run a party but isn't an administrator: whoever holds
     # the token can act as the house's Spotify account (hacs/default#14999).
@@ -272,7 +288,8 @@ async def test_spotifys_player_is_for_administrators_once_jukebox_is_signed_in(
     assert (await ask(host, HOUSE))["success"]
     told = (await host.receive_json())["event"]
     assert (told["me"], told["spotify"]) == ("host", False)
-    refused = await ask(host, TOKEN)
+    host_web = await hass_client(hass_read_only_access_token)
+    refused = await phoned(host_web, "token")
     assert "Only an administrator" in refused["error"]["message"]
 
 

@@ -67,6 +67,7 @@
         "name": "Health",
         "state": {
           "go2rtc_down": "go2rtc out of reach",
+          "short_of_memory": "Short of memory",
           "streams_failing": "Streams failing",
           "paused": "Gatherer paused",
           "cpu_gathering": "CPU: gathering",

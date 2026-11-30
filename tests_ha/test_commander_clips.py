@@ -61,7 +61,7 @@ async def _setup(
     }
     coordinator = SimpleNamespace(
         url=str(upstream.make_url("")).rstrip("/"),
-        data={"modules": {"guest_login": {"endpoints": endpoints}}},
+        data={"modules": {"guest_login": {"state": "running", "endpoints": endpoints}}},
     )
     monkeypatch.setattr(clips, "running_coordinator", lambda hass: coordinator)
 

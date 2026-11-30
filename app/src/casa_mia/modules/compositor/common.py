@@ -167,30 +167,24 @@ def slug(text: str) -> str:
 # (see integration/cards/src/commander.ts), so it lays its taps out for the same canvas.
 MAX_PIXELS = 2560 * 1600
 MIN_SIDE = 64
-# Width and height in device pixels, the scale (dpr), the tile names' and the main
-# camera name's sizes a card is being tuned with (CSS px; 0: the commander's own), and
-# whether the card draws the main camera's name and the clock itself (?main=card, or
-# ?main=video), so the picture leaves them out.
-Size = tuple[int, int, float, int, int, bool]
-# The sizes a card may ask names to be drawn at while it is tuned (debug on), CSS px.
-TUNED_MOST = 60
+# Width and height in device pixels, the scale (dpr), and whether the card draws the
+# main camera's name and the clock itself (?main=card, or ?main=video), so the picture
+# leaves them out.
+Size = tuple[int, int, float, bool]
 
 
 def asked_size(query: Any) -> Size | None:
     """The size in a picture's address (?w=&h= in device pixels, dpr: the screen's
-    pixels per CSS pixel; tile= and name=: the names' sizes while the card is tuned;
-    main=card or main=video: the card draws the main camera's name and the clock);
+    pixels per CSS pixel; main=card or main=video: the card draws the main camera's name and the clock);
     None when there is none, or it is out of bounds."""
     try:
         w, h = int(query["w"]), int(query["h"])
         dpr = float(query.get("dpr", 1))
-        tile, name = int(query.get("tile", 0)), int(query.get("name", 0))
     except (KeyError, ValueError, TypeError):
         return None
     ok = MIN_SIDE <= min(w, h) and w * h <= MAX_PIXELS * 1.1 and 0.5 <= dpr <= 4
-    tuned = all(0 <= n <= TUNED_MOST for n in (tile, name))
     caption = query.get("main") in ("card", "video")
-    return (w, h, dpr, tile, name, caption) if ok and tuned else None
+    return (w, h, dpr, caption) if ok else None
 
 
 def viewer(request: web.BaseRequest) -> str | None:
@@ -213,9 +207,7 @@ def view_key(name: str, size: Size | None, live_main: bool = False) -> str:
     marked when the card draws the main camera's caption, and when its main camera is
     the card's live video (see `sized`)."""
     key = name if size is None else f"{name}@{size[0]}x{size[1]}x{size[2]:g}"
-    if size is not None and (size[3] or size[4]):  # a card being tuned: its own
-        key += f"~t{size[3]}n{size[4]}"
-    if size is not None and size[5]:
+    if size is not None and size[3]:
         key += CARD_CAPTION
     return key + LIVE_MAIN if live_main else key
 
@@ -226,14 +218,12 @@ def sized(cmd: dict, size: Size | None, live_main: bool = False) -> dict:
     main camera is played by the card as live video over the picture, so its main area
     is drawn from whatever the cache holds (its channel is not fetched for it). Then, or
     when the size says so (`card_caption`), the main camera's name and the clock are
-    left out: the card draws them, with its detection chips beside the name.
-    Names' sizes a card is tuned with are taken only while the commander's debug is on
-    (EMPTY_COMMANDER["debug"])."""
+    left out: the card draws them, with its detection chips beside the name."""
     if size is None and not live_main:
         return cmd
     out = dict(cmd)
     if size is not None:
-        w, h, dpr, tile, name, caption = size
+        w, h, dpr, caption = size
         out |= {
             "width": w,
             "height": h,
@@ -242,8 +232,6 @@ def sized(cmd: dict, size: Size | None, live_main: bool = False) -> dict:
             "scale": dpr,
             "card_caption": caption,
         }
-        if (tile or name) and (cmd.get("debug") or {}).get("on"):
-            out["tuned"] = {"tile": tile, "main": name}
     out["main_video"] = live_main
     out["view"] = view_key(slug(cmd["name"]), size, live_main)
     return out
@@ -369,6 +357,7 @@ LAG_WAITING = 10.0  # % of the streams' time sends wait, lasting, that means lag
 # sensor has the same.
 HEALTH_STATES = (
     "go2rtc_down",
+    "short_of_memory",
     "streams_failing",
     "paused",
     "cpu_gathering",

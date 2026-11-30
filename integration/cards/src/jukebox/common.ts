@@ -193,8 +193,16 @@ export function wanted(detail: any, tabs: readonly string[]): { room: string; ta
   return { room: order.room, tab: order.tab };
 }
 
-/** Why a failure happened, in words to show. */
-export const reason = (err: any): string => err?.message ?? String(err);
+/** Why a failure happened, in words to show. Home Assistant's websocket fails with a
+ * number of its own when it isn't connected (3: the connection lost), or with a result
+ * saying that code when it was lost while asking; a request over HTTP (`hass.callApi`)
+ * with what was answered, Jukebox's reason in its body. Measured in WebKit against a
+ * real Home Assistant, 2026-11-30: a page hidden and suspended gave the result form. */
+export const reason = (err: any): string => {
+  if (err === 3 || err?.error?.code === 3) return "the connection to Home Assistant was lost";
+  if (typeof err === "number") return `Home Assistant's connection failed (its code ${err})`;
+  return err?.body?.message ?? err?.message ?? err?.error?.message ?? err?.error ?? String(err);
+};
 
 export const groupOf = (house: House, room: string): Group | undefined => house.groups.find((g) => g.rooms.includes(room));
 

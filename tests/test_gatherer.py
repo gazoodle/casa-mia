@@ -208,7 +208,11 @@ def test_the_survey_reads_every_stream_and_pauses_with_the_gatherer(
     monkeypatch.setattr(
         mod.streams,
         "first_frame",
-        lambda url: (probed.append(url) or Image.new("RGB", (1280, 720)), "", 0.01),
+        lambda url, hold: (
+            probed.append(url) or Image.new("RGB", (1280, 720)),
+            "",
+            0.01,
+        ),
     )
 
     async def run():
@@ -328,7 +332,9 @@ def test_each_survey_is_recorded_with_why(tmp_path, monkeypatch):
     g._name = name  # type: ignore[method-assign]
     g._fetch_now = fetch  # type: ignore[method-assign]
     monkeypatch.setattr(
-        mod.streams, "first_frame", lambda url: (None, "no video frame for 15 s", 0.01)
+        mod.streams,
+        "first_frame",
+        lambda url, hold: (None, "no video frame for 15 s", 0.01),
     )
     assert asyncio.run(g._survey_one("camera.a")) == "snapshot"
     record = g.status()["channels"][0]["surveys"][0]
@@ -356,7 +362,7 @@ def test_the_survey_reads_as_many_streams_at_once_as_set(tmp_path, monkeypatch):
     reading, most = [0], [0]
     lock = threading.Lock()
 
-    def frame(url):
+    def frame(url, hold):
         with lock:
             reading[0] += 1
             most[0] = max(most[0], reading[0])
@@ -492,7 +498,9 @@ def test_go2rtc_refusing_is_no_streams_fault_and_it_is_found_again(
     g._fetch_now = fetch  # type: ignore[method-assign]
     g._names["camera.a"] = "old"
     refusal = "[Errno 111] Connection refused: 'rtsp://127.0.0.1:18554/x'"
-    monkeypatch.setattr(mod.streams, "first_frame", lambda url: (None, refusal, 0.0))
+    monkeypatch.setattr(
+        mod.streams, "first_frame", lambda url, hold: (None, refusal, 0.0)
+    )
     assert asyncio.run(g._survey_one("camera.a")) == "snapshot"
     assert g.go2rtc is False and "camera.a" not in g._no_stream
     set_compositor(monkeypatch, "go2rtc_reachable", lambda: True)
@@ -668,7 +676,7 @@ def test_a_stream_go2rtc_forgot_is_given_again_at_once(tmp_path, monkeypatch):
         g._names[entity] = "afresh"
         return "afresh"
 
-    def first_frame(url):
+    def first_frame(url, hold):
         if url.endswith("/before"):
             return None, f"Server returned 404 Not Found: '{url}'", 0.0
         return Image.new("RGB", (320, 180)), "", 0.0

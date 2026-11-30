@@ -365,7 +365,7 @@ export class CommanderLive extends CommanderBase {
       : html`<div class="caption ${style}" style=${at}>${name}${playing}${status}${chips}${more}${lost}${clock}</div>`;
   }
 
-  /** The recordings dialog while one is open (card.ts draws it beside the tuning dialog). */
+  /** The recordings dialog while one is open (card.ts draws it). */
   protected clipsDialog() {
     const c = this._clips;
     if (!c) return nothing;

@@ -6,10 +6,13 @@ doesn't change: it is asked for once (owner, 2026-11-29). And an album, a playli
 artist that Spotify found is opened by asking Spotify, never Home Assistant's Spotify
 integration, which a house need not have (owner, 2026-11-29)."""
 
+import json
+import re
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
-from custom_components.casa_mia_jukebox import find
+from custom_components.casa_mia_jukebox import application_credentials, find
 from custom_components.casa_mia_jukebox.const import DOMAIN
 from custom_components.casa_mia_jukebox.find import API, Covers
 from custom_components.casa_mia_jukebox.find import SEARCH as SPOTIFY_SEARCH
@@ -235,3 +238,16 @@ async def test_what_spotify_finds_is_opened_with_jukeboxs_own_sign_in(
     assert not [
         call for call in aioclient_mock.mock_calls if "offset=4" in str(call[1])
     ]
+
+
+async def test_the_sign_in_dialog_is_given_every_address_its_text_names(hass):
+    """hassfest refuses a URL in a translation (Jukebox's mirror of 2026.11.16), so the
+    dialog's address comes as a placeholder; one not given would show as {its_name}."""
+    text = json.loads(
+        (
+            Path(application_credentials.__file__).parent / "translations" / "en.json"
+        ).read_text()
+    )["application_credentials"]["description"]
+    given = await application_credentials.async_get_description_placeholders(hass)
+    assert set(re.findall(r"\{(\w+)\}", text)) == set(given)
+    assert "://" not in text
