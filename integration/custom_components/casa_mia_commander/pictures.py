@@ -44,7 +44,7 @@ TOKENS = f"{DOMAIN}_picture_tokens"  # hass.data: token -> (expires, user's name
 # Passed on, nothing else is: the card's size, its main camera as its own live video
 # (main=video), its name for the stream (sid, for /done), its version (v), and the
 # names' sizes while it is tuned (tile, name: the app takes them only with debug on).
-PASSED = ("w", "h", "dpr", "main", "sid", "v", "tile", "name")
+PASSED = ("w", "h", "dpr", "main", "sid", "v")
 
 
 def setup(hass: HomeAssistant) -> None:

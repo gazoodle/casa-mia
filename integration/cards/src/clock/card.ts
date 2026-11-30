@@ -15,7 +15,7 @@
 // The transform changes no layout, so measuring it again never loops.
 import { LitElement, css, html, nothing } from "lit";
 import type { CardConfig, Hass } from "../ha.ts";
-import { KITCHEN, forHa, fromB23, zoneOf } from "./common.ts";
+import { KITCHEN, forHa, zoneOf } from "./common.ts";
 
 type Inner = HTMLElement & { hass?: Hass; getGridOptions?(): object; getCardSize?(): number };
 
@@ -38,7 +38,7 @@ export class ClockCard extends LitElement {
   }
 
   setConfig(config: CardConfig) {
-    this._config = fromB23(config);
+    this._config = config;
   }
   getCardSize() {
     return this.inner?.getCardSize?.() ?? 2;

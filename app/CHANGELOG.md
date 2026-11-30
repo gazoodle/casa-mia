@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026.11.17-b3
+
+- **Camera Commander: the debug box no longer has EDIT and RECORD.** They tried other
+  sizes for the names and the motion dot on one device and wrote them to the log. Since
+  2026.11.14 those sizes are the same on every device, so there is nothing left for them
+  to find. The box still gives its figures; to change a size, use the commander's **Tile
+  name size** and **Main camera name size**.
+- **Camera Commander: a guest's limits hold while Casa Mia hasn't said what guest login
+  is doing.** Until the app has said which logins are guests', the recordings around a
+  clip's time and a smaller copy of a clip are refused to a login that isn't an
+  administrator, where before they were given. With guest login switched off nothing
+  changes: the wall tablets' logins still get both.
+
 ## 2026.11.17-b2
 
 - **Jukebox: a Spotify device shows what Jukebox asks of Spotify.** On 2026-11-29

@@ -110,8 +110,8 @@ def test_a_card_that_draws_the_caption_gets_no_main_name_bar_or_clock():
         asked_size({"w": "1280", "h": "800", **main})
         for main in ({"main": "card"}, {"main": "video"}, {})
     )
-    assert card and card[5] and view_key("cams", card).endswith("~c")
-    assert video and video[5] and plain and not plain[5]
+    assert card and card[3] and view_key("cams", card).endswith("~c")
+    assert video and video[3] and plain and not plain[3]
 
     c = labelled(main_style="bar", colour="#ff00ff")  # magenta text on a green bar
     x, y, w, h = placed(c, CAMS[1]).main
@@ -261,19 +261,17 @@ def test_the_part_to_keep_must_be_one_of_the_nine():
     assert any("part of the main camera to keep" in p for p in said)
 
 
-def test_a_card_being_tuned_gets_its_names_sizes_only_while_debug_is_on():
+def test_a_picture_asked_at_a_size_is_drawn_at_the_commanders_own_name_sizes():
+    """Names are one size on every device (CLAUDE.md, "Sizes are fixed CSS px"): a
+    picture's address carries its size and nothing that changes them."""
     from casa_mia.modules.compositor import EMPTY_COMMANDER, asked_size, sized, view_key
     from casa_mia.modules.compositor.labels import look
 
-    size = asked_size({"w": "1280", "h": "800", "dpr": "1", "tile": "14", "name": "19"})
-    assert size == (1280, 800, 1.0, 14, 19, False)
-    assert asked_size({"w": "1280", "h": "800", "tile": "200"}) is None  # out of bounds
-    # its own picture, so a tuned card changes no other device's
-    assert view_key("cams", size).endswith("~t14n19")
-    assert view_key("cams", (1280, 800, 1.0, 0, 0, False)) == "cams@1280x800x1"
+    size = asked_size({"w": "1280", "h": "800", "dpr": "2", "main": "card"})
+    assert size == (1280, 800, 2.0, True)
+    assert asked_size({"w": "1280", "h": "800", "dpr": "9"}) is None  # out of bounds
+    assert view_key("cams", (1280, 800, 1.0, False)) == "cams@1280x800x1"
+    assert view_key("cams", size) == "cams@1280x800x2~c"
 
-    on = {**EMPTY_COMMANDER, "debug": {**EMPTY_COMMANDER["debug"], "on": True}}
-    drawn = look(sized(on, (1280, 800, 2.0, 14, 19, False)))
-    assert (drawn.tile_px, drawn.main_px) == (28, 38)  # in the picture's own pixels
-    off = look(sized(EMPTY_COMMANDER, (1280, 800, 2.0, 14, 19, False)))
-    assert (off.tile_px, off.main_px) == (22, 28)  # debug off: the commander's own
+    drawn = look(sized(EMPTY_COMMANDER, size))
+    assert (drawn.tile_px, drawn.main_px) == (22, 28)  # 11 and 14 px, at 2x

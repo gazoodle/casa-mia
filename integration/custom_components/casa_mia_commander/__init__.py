@@ -34,7 +34,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.runtime_data = coordinator
     if not hass.data.get(f"{DOMAIN}_pictures"):  # once per HA run
         setup_pictures(hass)  # the commanders' pictures, for viewers away from home
-        setup_live(hass)  # the cards' reports (live video, tuning), for the logs
+        setup_live(hass)  # the cards' reports of their live video, for the log
         setup_clips(hass)  # recordings made smaller, for a screen that can't play them
         setup_incidents(hass)  # the recordings on every camera around a clip's time
         hass.data[f"{DOMAIN}_pictures"] = True

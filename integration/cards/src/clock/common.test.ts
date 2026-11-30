@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { forHa, fromB23, schemaFor, shown, tidy, zoneOf } from "./common.ts";
+import { forHa, schemaFor, shown, tidy, zoneOf } from "./common.ts";
 import { dateText, hasDate } from "./date.ts";
 import { BAR, INNER, RIM, RING, ROMAN, bars, dateLines, hoursFor, spokeGap } from "./face.ts";
 
@@ -45,13 +45,6 @@ test("HA's clock and editor are given Kitchen as Analog, the rest as they are", 
   assert.deepEqual(forHa({ type: "custom:casa-mia-clock", clock_style: "kitchen", ticks: "hour" }), { type: "custom:casa-mia-clock", clock_style: "analog", ticks: "hour" });
   const digital = { type: "custom:casa-mia-clock" };
   assert.equal(forHa(digital), digital);
-});
-
-test("b23's time formats become HA's", () => {
-  assert.equal(fromB23({ type: "x", time_format: "24" }).time_format, "twenty_four");
-  assert.equal(fromB23({ type: "x", time_format: "12" }).time_format, "am_pm");
-  assert.equal("time_format" in fromB23({ type: "x", time_format: "auto" }) && fromB23({ type: "x", time_format: "auto" }).time_format, undefined);
-  assert.equal(fromB23({ type: "x", time_format: "am_pm" }).time_format, "am_pm");
 });
 
 test("the form shows HA's defaults, Roman numerals for Kitchen", () => {

@@ -5,14 +5,6 @@ import type { CardConfig, Hass } from "../ha.ts";
 /** Ours, beside HA's digital and analog: drawn by this card (kitchen.ts). */
 export const KITCHEN = "kitchen";
 
-/** The time formats b23's own clock had, as HA names them. */
-const B23_FORMATS: Record<string, string | undefined> = { "12": "am_pm", "24": "twenty_four", auto: undefined };
-
-export function fromB23(config: CardConfig): CardConfig {
-  const format = config.time_format;
-  return format in B23_FORMATS ? { ...config, time_format: B23_FORMATS[format] } : config;
-}
-
 /** The config for HA's own clock and its editor, which know only digital and analog:
  * Kitchen is an analogue clock with the same options. */
 export function forHa(config: CardConfig): CardConfig {
