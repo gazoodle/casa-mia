@@ -209,15 +209,17 @@ def test_a_round_draws_from_the_channels_streams(tmp_path, monkeypatch):
     monkeypatch.setattr(
         streams, "Reader", lambda e, url, **kw: StubReader(e, url, sizes[e])
     )
+
+    def sized(url):
+        return sizes["camera." + url.rsplit("cam_", 1)[1]]
+
     monkeypatch.setattr(
         streams,
         "first_frame",
-        lambda url: (
-            Image.new("RGB", sizes["camera." + url.rsplit("cam_", 1)[1]]),
-            "",
-            0.01,
-        ),
+        lambda url, hold: (Image.new("RGB", sized(url)), "", 0.01),
     )
+    # A channel other than the camera's own is only probed: nothing decoded.
+    monkeypatch.setattr(streams, "probe", lambda url: (sized(url), "h264", "", 0.01))
 
     async def round_and_survey():
         comp.gather._bg = set()

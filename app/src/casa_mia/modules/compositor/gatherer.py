@@ -8,6 +8,7 @@ import threading
 
 import aiohttp
 
+from . import budget
 from .common import (
     FLAGS,
     GO2RTC_CHECK,
@@ -52,6 +53,11 @@ class Gatherer(Monitor):
                 "compositor (cameras): Home Assistant's go2rtc (RTSP, %s:%d): %s",
                 *GO2RTC_RTSP,
                 "reachable" if self.go2rtc else "not reachable",
+            )
+            # So that a box short of memory (an app killed by its kernel leaves no
+            # word of its own) is in the log from the start.
+            _LOGGER.info(
+                "compositor (cameras): memory at start: %s", budget.BUDGET.said()
             )
             ready = threading.Event()
 

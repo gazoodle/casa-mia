@@ -357,6 +357,7 @@ LAG_WAITING = 10.0  # % of the streams' time sends wait, lasting, that means lag
 # sensor has the same.
 HEALTH_STATES = (
     "go2rtc_down",
+    "short_of_memory",
     "streams_failing",
     "paused",
     "cpu_gathering",

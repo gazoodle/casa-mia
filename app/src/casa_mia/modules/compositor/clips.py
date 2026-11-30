@@ -43,6 +43,8 @@ from typing import Any
 
 import av
 
+from . import budget
+
 _LOGGER = logging.getLogger(__name__)
 
 HEIGHT = 720  # the copy's height (px): 720p H.264 is what every decoder takes
@@ -99,16 +101,22 @@ def shrink(src: Path, dst: Path, height: int, until: float) -> dict[str, Any]:
         vout.options = {"preset": "veryfast", "crf": "23"}
         aout = out.add_stream_from_template(ain) if ain else None
 
-        for packet in was.demux(*(s for s in (vin, ain) if s)):
-            _in_time(until)
-            if packet.stream.type == "video":
-                for frame in vin.decode(packet):
-                    small = frame.reformat(width=wide, height=high, format="yuv420p")
-                    out.mux(vout.encode(small))
-            elif aout and packet.dts is not None:  # not the demuxer's empty last one
-                packet.stream = aout
-                out.mux(packet)
-        out.mux(vout.encode())
+        # Every core decoding holds frames of its own: its share of the decoders'
+        # memory, or a MemoryError saying the box can't spare it now (budget.py).
+        need = budget.cost((vin.width, vin.height), budget.CLIP_PER_PIXEL)
+        with budget.BUDGET.hold(need):
+            for packet in was.demux(*(s for s in (vin, ain) if s)):
+                _in_time(until)
+                if packet.stream.type == "video":
+                    for frame in vin.decode(packet):
+                        small = frame.reformat(
+                            width=wide, height=high, format="yuv420p"
+                        )
+                        out.mux(vout.encode(small))
+                elif aout and packet.dts is not None:  # not the demuxer's empty last
+                    packet.stream = aout
+                    out.mux(packet)
+            out.mux(vout.encode())
         return {
             "width": wide,
             "height": high,

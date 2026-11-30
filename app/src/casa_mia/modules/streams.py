@@ -5,18 +5,25 @@ has been asked for that camera by WebRTC. `register` asks (a WebRTC offer throug
 websocket, which is never answered: asking is enough) and gives the camera's name there; a
 `Reader` keeps the newest frame of one channel's stream in a thread of its own (PyAV, whose
 decoding runs outside Python's lock), until stopped. `first_frame` reads one frame and
-stops: a channel's true size. The compositor draws from these frames, the camera's own
-stream at its own size, instead of HA's snapshots where it can.
+stops; `probe` reads a channel's true size and codec without decoding anything. The
+compositor draws from these frames, the camera's own stream at its own size, instead of
+HA's snapshots where it can.
+
+A decoder takes memory by its size (a 4K one over a hundred MB): `first_frame` and a
+`Reader` hold their share through `hold` while they run, and one that doesn't fit stops
+at once with why (compositor/budget.py).
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import string
 import threading
 import time
 from collections.abc import Awaitable, Callable, Iterator
+from contextlib import AbstractContextManager
 from typing import TypeVar
 from urllib.parse import quote
 
@@ -163,7 +170,14 @@ def _frames(
             raise TimeoutError(f"no video frame for {FRAME_TIMEOUT:.0f} s")
 
 
-def first_frame(url: str) -> tuple[Image.Image | None, str, float]:
+Hold = Callable[[], AbstractContextManager[object]]
+# Why a stream couldn't be read: FFmpeg's, the network's, or (MemoryError) a `hold`'s.
+FAILS = (FFmpegError, OSError, IndexError, TimeoutError, MemoryError)
+
+
+def first_frame(
+    url: str, hold: Hold = contextlib.nullcontext
+) -> tuple[Image.Image | None, str, float]:
     """One frame of a stream (its first keyframe), at its own size, or None and why
     not; and the CPU it took (s). The codec it came in (FFmpeg's name: "hevc", "h264")
     is in the picture's `info["codec"]`: a card asks its device whether it can play a
@@ -171,14 +185,38 @@ def first_frame(url: str) -> tuple[Image.Image | None, str, float]:
     OPEN_TIMEOUT + FRAME_TIMEOUT seconds."""
     started = time.thread_time()
     try:
-        with _open(url) as c:
+        with hold(), _open(url) as c:
             for frame in _frames(c):
                 image = frame.to_image()
                 image.info["codec"] = c.streams.video[0].codec_context.name
                 return image, "", time.thread_time() - started
-    except (FFmpegError, OSError, IndexError, TimeoutError) as exc:
+    except FAILS as exc:
         return None, str(exc) or type(exc).__name__, time.thread_time() - started
     return None, "the stream ended before a frame", time.thread_time() - started
+
+
+def probe(url: str) -> tuple[tuple[int, int] | None, str, str, float]:
+    """A stream's size and codec, as it describes itself, once a keyframe has come (so it
+    plays). Nothing is decoded: a few MB, where a 4K frame's decoder takes over a hundred.
+    The size (None when its description leaves it out), the codec (FFmpeg's name), why
+    not (empty when read), and the CPU it took (s). Blocking, for at most about
+    OPEN_TIMEOUT + FRAME_TIMEOUT seconds."""
+    started = time.thread_time()
+    try:
+        with _open(url) as c:
+            video = c.streams.video[0]
+            codec = video.codec_context
+            until = time.monotonic() + FRAME_TIMEOUT
+            for packet in c.demux():
+                if packet.stream is video and packet.is_keyframe:
+                    size = (codec.width, codec.height)
+                    took = time.thread_time() - started
+                    return (size if all(size) else None), codec.name, "", took
+                if time.monotonic() > until:
+                    raise TimeoutError(f"no video frame for {FRAME_TIMEOUT:.0f} s")
+    except FAILS as exc:
+        return None, "", str(exc) or type(exc).__name__, time.thread_time() - started
+    return None, "", "the stream ended before a frame", time.thread_time() - started
 
 
 class Reader:
@@ -186,16 +224,19 @@ class Reader:
     stopped or lost (`error` then says why). It decodes keyframes only while
     `keys_only(reader)` says so (see Gatherer: when its pace is no faster than the
     stream's keyframe interval, `gop_s`, measured here), else every frame. The CPU it
-    takes (decoding, and turning frames into pictures) is counted."""
+    takes (decoding, and turning frames into pictures) is counted. Its decoder's memory
+    is held through `hold` for as long as it reads."""
 
     def __init__(
         self,
         entity: str,
         url: str,
         keys_only: Callable[["Reader"], bool] = lambda reader: True,
+        hold: Hold = contextlib.nullcontext,
     ) -> None:
         self.entity = entity
         self.url = url
+        self._hold = hold
         self.started = time.monotonic()
         self.frame: av.VideoFrame | None = None
         self.at = 0.0  # when the newest frame came
@@ -227,14 +268,14 @@ class Reader:
 
     def _run(self) -> None:
         try:
-            with _open(self.url) as c:
+            with self._hold(), _open(self.url) as c:
                 self.codec = c.streams.video[0].codec_context.name
                 for frame in _frames(c, self._stop, self._keys, self._seen):
                     self.frame, self.at = frame, time.monotonic()
                     self.frames += 1
             if not self._stop.is_set():
                 self.error = "the stream ended"
-        except (FFmpegError, OSError, IndexError, TimeoutError) as exc:
+        except FAILS as exc:
             self.error = str(exc) or type(exc).__name__
 
     @property

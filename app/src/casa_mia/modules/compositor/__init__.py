@@ -49,6 +49,7 @@ The parts (each class builds on the one before it):
   api.py         the Camera compositor page's API and the integration's buttons
   clips.py       Clips: a recording made smaller for a screen that can't play it
                  (on its own: the server sends what it made)
+  budget.py      the memory every video decoder holds, against what the box can spare
 """
 
 from __future__ import annotations

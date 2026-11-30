@@ -15,7 +15,16 @@ labels did: `compositor_enabled` is **Camera Commander**, `camera_dashboard_enab
   2026-11-11: it didn't work); the panels are set by hand. Its code is in git before then.
 - **Compositor** (`modules/compositor/`: Generator → PictureServer → Compositor; gatherer
   Cache → Fetcher → Survey → Monitor → Gatherer): draws each commander as one picture from
-  go2rtc streams.
+  go2rtc streams. **Memory** (2026.11.17-b4, `compositor/budget.py`): every decoder
+  (reader, the survey's decode of a camera's own channel, a clip made smaller) holds its
+  share from one budget (a quarter of the box, a tenth kept free) through a `with`; one
+  that doesn't fit fails with a MemoryError, its channel on `_no_stream` (`_short_of`),
+  and the monitor sheds the largest reader while the box is under the floor. The survey
+  probes the other channels (`streams.probe`, nothing decoded). Why: an ODROID-N2+ (4 GB)
+  was killed by its kernel seconds after start (2026-11-30); a 4K H.265 decode measured
+  113–217 MB, a probe 3 MB, a 4K clip made smaller 491 MB. `run.sh` sets glibc's
+  `MALLOC_ARENA_MAX=2` and `MALLOC_MMAP_THRESHOLD_` so freed frames go back (not measured
+  on Linux yet: the log's memory lines will show it).
 - **Auto Dashboards** (`modules/auto_dashboards/`: Base → Backups → Deploys →
   AutoDashboards): a draft built from the other pages, deployed as the camera dashboard.
   It makes a live page for each camera and no page for a commander (owner, 2026-11-23,

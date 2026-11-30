@@ -11,6 +11,7 @@ import time
 from PIL import Image
 
 from .. import streams
+from . import budget
 from .common import (
     BENCH,
     channels,
@@ -28,11 +29,12 @@ class Survey(Fetcher):
     async def _survey_loop(self) -> None:
         """The survey: from the start, a pass over each channel of every camera, a few
         at a time (the "survey_at_once" setting, each read in a thread of its own); each
-        one's stream is opened for its first frame (FRAME_TIMEOUT at
-        most), kept as its picture, and its size (kept across restarts); a camera HA
-        cannot stream gives a snapshot instead. Then it sleeps (the "survey" pace) and
-        passes again. A channel being read anyway is passed over (its frames are
-        fresher). Paused with the gatherer; a purge or a new camera, a pass at once."""
+        one's stream is opened (FRAME_TIMEOUT at most) for its size and codec (kept
+        across restarts), and a camera's own channel for its first frame too, kept as
+        its picture (see _look); a camera HA cannot stream gives a snapshot instead.
+        Then it sleeps (the "survey" pace) and passes again. A channel being read
+        anyway is passed over (its frames are fresher). Paused with the gatherer; a
+        purge or a new camera, a pass at once."""
         assert self._survey_now
         while True:
             if self.paused:
@@ -85,7 +87,7 @@ class Survey(Fetcher):
             _LOGGER.info(
                 "compositor (cameras): survey of %d channels in %.0f s (%.1f s of "
                 "CPU): %d from their streams, %d snapshots, %d read anyway, %d "
-                "nothing; again in %g s",
+                "nothing; again in %g s. Memory: %s",
                 len(todo),
                 took,
                 self.survey["cpu_s"],
@@ -94,6 +96,7 @@ class Survey(Fetcher):
                 got.count("read"),
                 got.count("nothing"),
                 self.pace("survey"),
+                budget.BUDGET.said(),
             )
             await self._sleep_or(self._survey_now, self.pace("survey"))
 
@@ -138,22 +141,21 @@ class Survey(Fetcher):
                 1
             ]
         else:
-            image, failed, cpu = await asyncio.to_thread(
-                streams.first_frame, self._rtsp(name)
-            )
-            if image is None and known and forgotten(failed):
+            image, size, codec, failed, cpu = await self._look(entity, name)
+            if failed and known and forgotten(failed):
                 # go2rtc restarted (with HA) and forgot it: no fault of the stream's,
                 # so given to it afresh and read again at once.
                 self._names.pop(entity, None)
                 if name := await self._name(entity):
-                    image, failed, again = await asyncio.to_thread(
-                        streams.first_frame, self._rtsp(name)
-                    )
+                    image, size, codec, failed, again = await self._look(entity, name)
                     cpu += again
-            if image is not None:
-                self.keep(entity, image, streamed=True)
-                self.note_codec(entity, image.info.get("codec", ""))
-                return "stream", "", image.size, cpu
+            if not failed:
+                if image is not None:
+                    self.keep(entity, image, streamed=True)
+                elif size:
+                    self.sized(entity, size, streamed=True)
+                self.note_codec(entity, codec)
+                return "stream", "", size, cpu
             why = failed
             if refused(failed):  # HA's go2rtc down (a restart): no fault of the stream
                 self._go2rtc_down(failed)
@@ -181,6 +183,29 @@ class Survey(Fetcher):
         except OSError:
             size = None
         return "snapshot", why, size, cpu
+
+    async def _look(
+        self, entity: str, name: str
+    ) -> tuple[Image.Image | None, tuple[int, int] | None, str, str, float]:
+        """A channel's stream looked at. A camera's own channel (its smallest, which
+        its tile and the Cameras page show) is decoded for its first frame, which
+        becomes its picture, while the decoders' memory has room for it. Any other
+        channel, or one there is no room for, is only probed for its size and codec:
+        decoding a 4K keyframe takes over a hundred MB, probing it a few
+        (compositor/budget.py). Its first frame or None, its size (None when unread),
+        its codec, why not (empty when it plays), and the CPU it took (s)."""
+        url, cpu = self._rtsp(name), 0.0
+        if self._channel(entity)[1] == "low":
+            need = budget.cost(self.res.get(entity))
+            image, failed, cpu = await asyncio.to_thread(
+                streams.first_frame, url, lambda: budget.BUDGET.hold(need)
+            )
+            if image is not None:
+                return image, image.size, image.info.get("codec", ""), "", cpu
+            if not budget.short(failed):
+                return None, None, "", failed, cpu
+        size, codec, failed, probed = await asyncio.to_thread(streams.probe, url)
+        return None, size, codec, failed, cpu + probed
 
     async def _sleep_or(self, event: asyncio.Event, seconds: float) -> None:
         """Sleep that long, or less when the event is set or a pace changes."""

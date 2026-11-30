@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026.11.17-b4
+
+- **Camera compositor: Casa Mia keeps its video decoding within what the box can spare.**
+  On an ODROID-N2+ with 4 GB, the board of a Home Assistant Blue, the kernel killed the
+  app seconds after it started, as the survey decoded four 4K streams at once.
+  Measured with the app's PyAV: decoding a 4K H.265 stream's first frame takes 113 to
+  217 MB, almost all of it the decoder; reading its size and codec takes 3 MB. Now:
+  - The survey reads each channel's size and codec from the stream's own description,
+    decoding nothing. Only a camera's own (smallest) channel is decoded, for the picture
+    on its tile and the Cameras page.
+  - Every decoder (a stream being read, the survey's decode, a recording made smaller)
+    takes its share of the memory before it starts. Together they may use a quarter of
+    the box's memory, and none starts that would leave the box less than a tenth free.
+    A stream that doesn't fit isn't read: its camera shows a smaller channel or a
+    snapshot, it is tried again every 30 seconds, and the compositor's **Health** (and
+    the integration's Health sensor) says **Short of memory**, with the figures. A
+    recording that can't be made smaller now says so on the card.
+  - If something else on the box grows, the largest stream being read stops first,
+    until the box has its tenth free again.
+  - The log has the app's memory and the box's at start and after each survey, so a box
+    that runs short leaves a trail. The kernel's kill leaves none of its own.
+  - The app's allocator is set to give freed memory back (`MALLOC_ARENA_MAX=2` and a
+    fixed mmap threshold); before, each thread that had decoded a 4K frame could go on
+    holding its buffers. This part is untested on Linux: the new log lines will show it.
+
 ## 2026.11.17-b3
 
 - **Camera Commander: the debug box no longer has EDIT and RECORD.** They tried other

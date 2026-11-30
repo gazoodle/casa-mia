@@ -33,7 +33,7 @@ Moved out of `HANDOVER.md` word for word on 2026-11-30, so that it is read only 
     1600 x 1200 high beside its medium did not. WebView knows its limit:
     `navigator.mediaCapabilities.decodingInfo({type: "webrtc"})` says "not supported"
     for exactly those sizes, so the card asks it (`common.ts: playable`), with each
-    channel's codec read by the app's survey (`streams.first_frame`, kept with the
+    channel's codec read by the app's survey (`streams.probe`, kept with the
     sizes; a size or codec newly read is pushed, `commander/live.py: check_channels`;
     before it, sizes waited for the 30 s health poll). The stall itself was not seen in logcat: the video driver logs every frame,
     so a tablet's log buffer holds about 20 s. Kiosk Satellite's Remote API: `POST

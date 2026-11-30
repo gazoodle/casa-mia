@@ -9,6 +9,7 @@ import time
 import aiohttp
 
 from .. import streams
+from . import budget
 from .cache import Cache
 from .common import (
     BENCH,
@@ -275,12 +276,22 @@ class Fetcher(Cache):
             return None
         if not self._streamable(entity):
             return None
+        need = budget.cost(self.res.get(entity))
+        if why := budget.BUDGET.room(need):
+            self._short_of(entity, why, "not read")
+            return None
         name = await self._name(entity)
         if not name:
             return None
+        # The reader holds its share itself, for as long as it reads: one started
+        # meanwhile that took the room stops this one at once, saying why.
         reader = self._readers[entity] = streams.Reader(
-            entity, self._rtsp(name), keys_only=self._keys_only
+            entity,
+            self._rtsp(name),
+            keys_only=self._keys_only,
+            hold=lambda: budget.BUDGET.hold(need),
         )
+        self._no_stream.pop(entity, None)  # whatever stopped it before is over
         _LOGGER.info(
             "compositor (%s): %s, %s channel: reading its stream",
             "cameras",
@@ -288,6 +299,42 @@ class Fetcher(Cache):
             self._channel(entity)[1],
         )
         return reader
+
+    def _short_of(self, entity: str, why: str, done: str) -> None:
+        """A channel's stream not read for want of memory (`why`): a smaller channel of
+        its camera stands in (Cache.pick), or its snapshots, and it is tried again
+        after STREAM_RETRY seconds. Logged when it starts, not at each try while the
+        box stays short."""
+        was = self._no_stream.get(entity, (0.0, ""))[1]
+        self._no_stream[entity] = (time.monotonic() + STREAM_RETRY, why)
+        if not budget.short(was):
+            _LOGGER.warning(
+                "compositor (cameras): %s, %s channel: its stream %s, as %s; a "
+                "smaller channel or its snapshots meanwhile, tried again every %.0f s",
+                self._title(entity),
+                self._channel(entity)[1],
+                done,
+                why,
+                STREAM_RETRY,
+            )
+
+    def _shed(self, box: dict[str, int | None]) -> None:
+        """The box short of memory with the streams already being read (something else
+        in it has grown): the largest stream read is stopped (`_short_of`), one at each
+        of the monitor's samples, until the box has budget.FLOOR free again."""
+        total, free = box["total"], box["free"]
+        if not total or free is None or free >= budget.FLOOR * total:
+            return
+        reading = [e for e, r in self._readers.items() if r.alive]
+        if not reading:
+            return
+        largest = max(reading, key=lambda e: budget.cost(self.res.get(e)))
+        why = (
+            f"{budget.SHORT}: it has {budget.mb(free)} free, under the "
+            f"{budget.mb(budget.FLOOR * total)} kept for everything else"
+        )
+        self._short_of(largest, why, "stopped")
+        self._stop_readers(keep=set(self._readers) - {largest})
 
     def _pace_of(self, entity: str) -> float:
         """A channel's own pace (seconds between its pictures): the slower of the
