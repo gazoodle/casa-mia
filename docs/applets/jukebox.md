@@ -245,7 +245,8 @@ Some things are different from a Sonos room:
 - It plays by itself. It can't be joined to the Sonos rooms, and there is no party
   lock for it.
 - The lock screen shows the song, and its buttons, like the buttons on earbuds, play,
-  pause and skip through Jukebox's queue.
+  pause and skip through Jukebox's queue. The music carries on from song to song while
+  the device is locked.
 - A station shows its name, but not the song it is playing.
 - A login listed under **The house's own screens**, such as a wall tablet's, isn't
   offered itself as a room.

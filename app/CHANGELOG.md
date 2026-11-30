@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026.11.17-b5
+
+- **Jukebox: music on your own device carries on while it is locked.** A playlist on an
+  iPad stopped a few minutes after the iPad locked. Home Assistant's page closes its
+  connection to Home Assistant 5 minutes after it is hidden, and opens it again only
+  once it is seen. The page asked Jukebox for each next song over that connection, so
+  the next song couldn't be asked for. Three were skipped as unplayable, with the
+  reason "3", and the music stopped. Now each song's start asks Jukebox over ordinary
+  web requests, which a page that is playing can still make while the device is
+  locked: where a library song or a station is fetched from, Spotify's sign-in for its
+  player, and the request that tells Spotify's player what to play. A lost connection
+  is now described in words, not as a number.
+
 ## 2026.11.17-b4
 
 - **Camera compositor: Casa Mia keeps its video decoding within what the box can spare.**

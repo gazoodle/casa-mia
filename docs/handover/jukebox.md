@@ -151,7 +151,7 @@ search, the party lock, sensors) and what was measured for it are in `BACKLOG.md
   the wait). A QUOTA_EXCEEDED holds back only the kind refused (`_TOGETHER`: search and
   cover share `/search`): the same evening Spotify refused searches for the quota while
   an iPad's player went on playing Spotify songs. A 429 with no reason holds back all. The Spotify device shows them (owner: entities, not the log, which is too
-  busy to search). A phone's play goes through `phone/play`, never from the browser.
+  busy to search). A phone's play goes through Jukebox (`phone.py` `Asked`, `play`), never from the browser.
   Spotify publishes no quota figures: Last refusal's attributes from the first refusal
   after b2 are how to learn them (the owner's box hit QUOTA_EXCEEDED on 2026-11-29,
   wait until 09:08 the next day).
@@ -301,11 +301,17 @@ search, the party lock, sensors) and what was measured for it are in `BACKLOG.md
     `phone.do` and `phone.queue`, so the players, queue, favourites, search and editor
     needed no change of their own. Its id is `PHONE` (`this_device`). Favourites,
     search and a playlist's songs are asked through any Sonos room that answers.
-  - **In the integration:** `phone.py` answers `phone/songs` (a thing's songs, as a
-    phone can play them), `phone/address` (where one is fetched from, asked as each
-    song starts), `phone/token` (Spotify's player) and `phone/play` (Spotify's player
-    told to play, through `spotify.asked`). `playable.py` has the rules, with no Home
-    Assistant in it.
+  - **In the integration:** `phone.py` answers `phone/songs` over the websocket (a
+    thing's songs, as a phone can play them), and over HTTP, at
+    `/api/casa_mia_jukebox/phone/<asked>` (`Asked`, table `_ASKED`), `address` (where
+    one is fetched from, asked as each song starts), `token` (Spotify's player) and
+    `play` (Spotify's player told to play, through `spotify.asked`). Those three are
+    HTTP (2026.11.17-b5) because HA's page closes its websocket 5 minutes after it is
+    hidden (`_suspendApp`: `window.stop()` and `connection.suspend()`, no reconnect
+    until visible), and a message sent meanwhile fails at once with the library's code
+    3: on an iPad locked while it played, the next song failed three times and the
+    music stopped (2026-11-29). The card sends them with `hass.callApi` (`phone.ts`
+    `_ask`). `playable.py` has the rules, with no Home Assistant in it.
   - **A library song** is a signed link to the file among Home Assistant's media.
     `playable.placed` finds where a share is mounted by looking for the song's own path,
     once for each share. **A station** is its own web address, or TuneIn's answer for

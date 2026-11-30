@@ -13,6 +13,12 @@ do by itself is asked for here:
   by the page, so that it is counted and held back during a wait as every request of
   Jukebox's is (spotify.py).
 
+`songs` is asked over the websocket, while someone is choosing. The other three are
+asked as each song starts, over plain HTTP (`Asked`): Home Assistant's page closes its
+websocket 5 minutes after it is hidden and opens it again only once it is seen, so on a
+phone locked while it played, the next song could ask nothing, and the music stopped
+(an iPad, 2026-11-29). A page that is playing still fetches, seen or not.
+
 A library song is a link to the file among Home Assistant's media, signed for this
 login. A station is its own web address; a page reached over https can't play one that
 is plain http, so that is passed on from here (`Stream`), by a link signed in the same
@@ -27,6 +33,7 @@ import hashlib
 import logging
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
+from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
 
@@ -51,9 +58,7 @@ from .may import Who
 _LOGGER = logging.getLogger(__name__)
 PHONE = f"{DOMAIN}_phone"  # hass.data
 SONGS = f"{DOMAIN}/phone/songs"
-ADDRESS = f"{DOMAIN}/phone/address"
-TOKEN = f"{DOMAIN}/phone/token"
-PLAY = f"{DOMAIN}/phone/play"
+ASKED = f"/api/{DOMAIN}/phone"  # then /address, /token or /play (`Asked`)
 STREAM = f"/api/{DOMAIN}/stream"
 TUNEIN = "https://opml.radiotime.com/Tune.ashx"
 # What Spotify's player in a page needs leave for: to play, to be told what to play,
@@ -394,12 +399,76 @@ class Stream(HomeAssistantView):
         return passing if passing is not None else web.Response(status=502)
 
 
+# What the page asks as each song starts (`Asked`), by name: what it sends, and what
+# answers it.
+_ASKED: dict[
+    str,
+    tuple[
+        vol.Schema, Callable[[Phone, Who, dict[str, Any]], Awaitable[dict[str, Any]]]
+    ],
+] = {
+    "address": (
+        vol.Schema(
+            {vol.Required("uri"): str, vol.Optional("secure", default=False): bool}
+        ),
+        lambda phone, who, asked: phone.address(who, asked["uri"], asked["secure"]),
+    ),
+    "token": (vol.Schema({}), lambda phone, who, asked: phone.token(who)),
+    "play": (
+        vol.Schema(
+            {
+                vol.Required("device"): str,
+                vol.Required("uri"): str,
+                vol.Optional("start", default=0): vol.All(
+                    vol.Coerce(float), vol.Range(min=0)
+                ),
+            }
+        ),
+        lambda phone, who, asked: phone.play(
+            who, asked["device"], asked["uri"], asked["start"]
+        ),
+    ),
+}
+
+
+class Asked(HomeAssistantView):
+    """What the page asks as each song starts (`_ASKED`), for the login signed in to
+    it, over plain HTTP: the websocket is closed while the page is hidden (see the
+    module's docstring). Answered with what was asked for, or with why not."""
+
+    url = ASKED + "/{asked}"
+    name = f"api:{DOMAIN}:phone"
+
+    def __init__(self, phone: Phone) -> None:
+        self.phone = phone
+
+    async def post(self, request: web.Request, asked: str) -> web.Response:
+        if asked not in _ASKED:
+            return self.json_message(
+                f"A phone asks nothing called {asked}", HTTPStatus.NOT_FOUND
+            )
+        schema, answer = _ASKED[asked]
+        try:
+            given = schema(await request.json())
+        except (ValueError, vol.Invalid) as err:
+            return self.json_message(
+                f"Not a request Jukebox can answer: {err}", HTTPStatus.BAD_REQUEST
+            )
+
+        who = may.who(self.phone.hass, request["hass_user"])
+        try:
+            return self.json(await answer(self.phone, who, given))
+        except HomeAssistantError as err:
+            _LOGGER.warning("%s: phone %s failed: %s", who, asked, err)
+            return self.json_message(str(err), HTTPStatus.BAD_REQUEST)
+
+
 def setup(hass: HomeAssistant, feed: Feed) -> Phone:
     """Once per Home Assistant run, with the page (page.setup)."""
     hass.data[PHONE] = phone = Phone(feed)
     hass.http.register_view(Stream(phone))
-    for command in (_ws_songs, _ws_address, _ws_token, _ws_play):
-        websocket_api.async_register_command(hass, command)
+    hass.http.register_view(Asked(phone))
+    websocket_api.async_register_command(hass, _ws_songs)
     return phone
 
 
@@ -448,51 +517,4 @@ async def _ws_songs(
             msg["by"],
             msg["start"],
         ),
-    )
-
-
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): ADDRESS,
-        vol.Required("uri"): str,
-        vol.Optional("secure", default=False): bool,
-    }
-)
-@websocket_api.async_response
-async def _ws_address(
-    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
-) -> None:
-    await _answer(
-        hass,
-        connection,
-        msg,
-        lambda phone, who: phone.address(who, msg["uri"], msg["secure"]),
-    )
-
-
-@websocket_api.websocket_command({vol.Required("type"): TOKEN})
-@websocket_api.async_response
-async def _ws_token(
-    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
-) -> None:
-    await _answer(hass, connection, msg, lambda phone, who: phone.token(who))
-
-
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): PLAY,
-        vol.Required("device"): str,
-        vol.Required("uri"): str,
-        vol.Optional("start", default=0): vol.All(vol.Coerce(float), vol.Range(min=0)),
-    }
-)
-@websocket_api.async_response
-async def _ws_play(
-    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
-) -> None:
-    await _answer(
-        hass,
-        connection,
-        msg,
-        lambda phone, who: phone.play(who, msg["device"], msg["uri"], msg["start"]),
     )

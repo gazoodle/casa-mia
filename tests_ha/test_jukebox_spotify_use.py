@@ -14,7 +14,6 @@ from custom_components.casa_mia_jukebox import spotify
 from custom_components.casa_mia_jukebox.const import DOMAIN
 from custom_components.casa_mia_jukebox.find import API, Covers
 from custom_components.casa_mia_jukebox.page import SEARCH
-from custom_components.casa_mia_jukebox.phone import PLAY
 from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed
@@ -27,6 +26,7 @@ from test_jukebox_page import (  # noqa: F401  (library and sent are fixtures)
     sent,
     signed_in,
 )
+from test_jukebox_phone import phoned
 from test_jukebox_spotify import LANTERNS, Spotify
 
 from test_jukebox import KITCHEN
@@ -83,7 +83,7 @@ async def test_every_request_is_counted_by_what_it_was_for_as_time_moves_on(
 
 @pytest.mark.usefixtures("library")
 async def test_a_refusal_keeps_what_was_asked_and_its_wait_outlives_a_restart(
-    hass, hass_ws_client, aioclient_mock, freezer, hass_storage
+    hass, hass_ws_client, hass_client, aioclient_mock, freezer, hass_storage
 ):
     spotify_ = Spotify(aioclient_mock, LANTERNS)
     aioclient_mock.put(f"{API}/me/player/play", status=204)
@@ -96,7 +96,7 @@ async def test_a_refusal_keeps_what_was_asked_and_its_wait_outlives_a_restart(
 
     async def played():
         asked = {"device": "an-ipad", "uri": "spotify:track:7"}
-        return await ask(client, PLAY, **asked)
+        return await phoned(await hass_client(), "play", **asked)
 
     assert await why() is None
     assert await why() is None
@@ -162,7 +162,7 @@ async def test_a_refusal_keeps_what_was_asked_and_its_wait_outlives_a_restart(
 
 @pytest.mark.usefixtures("library")
 async def test_a_refusal_with_no_reason_holds_every_kind_back(
-    hass, hass_ws_client, aioclient_mock, freezer
+    hass, hass_ws_client, hass_client, aioclient_mock, freezer
 ):
     """Spotify's rate limit is counted for the whole app over 30 seconds, and its
     refusal gives no reason."""
@@ -174,19 +174,20 @@ async def test_a_refusal_with_no_reason_holds_every_kind_back(
     await ask(client, SEARCH, entity_id=KITCHEN, query="paper")
 
     asked = {"device": "an-ipad", "uri": "spotify:track:7"}
-    refused = await ask(client, PLAY, **asked)
+    web = await hass_client()
+    refused = await phoned(web, "play", **asked)
     assert refused["error"]["message"].startswith("Spotify has asked Jukebox to wait")
     waiting = hass.states.get("binary_sensor.spotify_asked_to_wait")
     assert waiting.attributes["holding_back"] == list(spotify.KINDS)
     assert (count(hass, "held_back"), count(hass, "played_on_phones")) == (1, 0)
 
     await moved_on(hass, freezer, timedelta(seconds=21))
-    assert (await ask(client, PLAY, **asked))["result"] == {"played": True}
+    assert (await phoned(web, "play", **asked))["result"] == {"played": True}
 
 
 @pytest.mark.usefixtures("sent")
 async def test_a_phones_spotify_player_is_told_to_play_by_jukebox(
-    hass, hass_ws_client, aioclient_mock
+    hass, hass_client, aioclient_mock
 ):
     told = []
     status = 204
@@ -197,14 +198,14 @@ async def test_a_phones_spotify_player_is_told_to_play_by_jukebox(
 
     aioclient_mock.put(f"{API}/me/player/play", side_effect=play)
     await signed_in(hass)
-    client = await hass_ws_client(hass)
+    web = await hass_client()
 
     asked = {"device": "this-page", "uri": "spotify:track:7", "start": 1.5}
-    assert (await ask(client, PLAY, **asked))["result"] == {"played": True}
+    assert (await phoned(web, "play", **asked))["result"] == {"played": True}
     assert told == [("this-page", {"uris": ["spotify:track:7"], "position_ms": 1500})]
     assert count(hass, "played_on_phones") == 1
 
     # Spotify forgot the page's player while it slept: the page connects it again.
     status = 404
-    assert (await ask(client, PLAY, **asked))["result"] == {"played": False}
+    assert (await phoned(web, "play", **asked))["result"] == {"played": False}
     assert count(hass, "played_on_phones") == 2
