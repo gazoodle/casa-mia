@@ -14,7 +14,9 @@
 //
 // The queue is kept on the device, so it is there when the page is opened again. The
 // phone's own volume buttons set how loud it is: a page can't on an iPhone.
-import type { Favourite, Group, House, Song } from "./common.ts";
+// `reason` is only called when something fails, never as the modules load: common.ts
+// imports this module too.
+import { type Favourite, type Group, type House, type Song, reason } from "./common.ts";
 import { EMPTY, type Lineup, type Track, after, before, move, put, remove } from "./lineup.ts";
 import { Sound, type Told } from "./sound.ts";
 
@@ -62,14 +64,6 @@ function kept(): { line: Lineup; station?: Track } {
   return { line: EMPTY };
 }
 
-/** Why something failed, in words. Home Assistant's websocket fails with a number of
- * its own (3: the connection lost), its HTTP requests with what was answered. */
-const reason = (err: any): string =>
-  typeof err === "number"
-    ? err === 3
-      ? "the connection to Home Assistant was lost"
-      : `Home Assistant's connection failed (its code ${err})`
-    : (err?.body?.message ?? err?.message ?? err?.error ?? String(err));
 
 class Phone {
   private _line: Lineup;

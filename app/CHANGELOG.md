@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026.11.17-b6
+
+- **Jukebox: a lost connection to Home Assistant is said in words everywhere.** b5 did
+  this for a device's own music only, and only when the failure came as a number.
+  Checked in WebKit against a real Home Assistant (2026-11-30): a page hidden and
+  suspended can also fail with a result saying the code, which showed as "[object
+  Object]". Every Jukebox card now says "the connection to Home Assistant was lost",
+  and a refusal over a web request gives Jukebox's reason.
+
 ## 2026.11.17-b5
 
 - **Jukebox: music on your own device carries on while it is locked.** A playlist on an
