@@ -94,7 +94,7 @@ the Home Assistant floor its `hacs.json` names, and its entry in HACS's default 
 
 ## Sensor Watch today
 
-As built by 2026.11.3-b2 (2026-11-10). `HANDOVER.md`'s Sensor Watch section has the detail.
+As built by 2026.11.3-b2 (2026-11-10). `docs/handover/sensor-watch.md` has the detail.
 
 - **Integration** (`integration/custom_components/casa_mia_sensor_watch/`): everything.
   The records, profiles, library, groups, suggestions and scans (`records/`, in Home
@@ -115,7 +115,7 @@ As built by 2026.11.3-b2 (2026-11-10). `HANDOVER.md`'s Sensor Watch section has 
 
 ## Where to start
 
-Read this doc, then the Sensor Watch sections of `HANDOVER.md` and `BACKLOG.md`, and
+Read this doc, then `docs/handover/sensor-watch.md` and the Sensor Watch section of `BACKLOG.md`, and
 `docs/applets/sensor-watch.md` (what it does, for users). Then phase 0.
 
 Rules that bite here: bump first (RULE ZERO) for every build touching `app/` or

@@ -204,7 +204,7 @@ one the atlas uses), `style.css` (the skins), `page.js` (skin buttons and cords)
 
 ## Building it in the card
 
-- `HANDOVER.md`, "The page and the families", says how a family is added: an entry in
+- `docs/handover/dash-bored.md`, "The page and the families", says how a family is added: an entry in
   `FAMILIES` in `shell.ts`, an element in `index.ts`, and a class on `family.ts`, which
   gives it the house, the settings feed, calls and faults. Its Dash-Bored section also
   says what each new family owes the capability table and its test.
@@ -219,7 +219,7 @@ one the atlas uses), `style.css` (the skins), `page.js` (skin buttons and cords)
 ## What the card has
 
 The first build, 2026.11.9-b18 (2026-11-18), in `integration/cards/src/dash-bored/`:
-`contraption.ts` and `contraption/`. `HANDOVER.md` has its shape. Against "What is left to
+`contraption.ts` and `contraption/`. `docs/handover/dash-bored.md` has its shape. Against "What is left to
 do":
 
 - **The renderer is built.** Poses write to a list of parts (`kit.ts`) and a frame places
