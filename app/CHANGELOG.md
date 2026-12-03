@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026.12.1-b1
+
+- **Intercom and Protect Talkback: checked against Home Assistant 2026.12.0.** The parts
+  of Home Assistant they patch changed in three small ways, none of which affects them,
+  so the warning in the log on 2026.12 has gone. Home Assistant 2026.12 adds talking
+  through Ring cameras, and still has nothing for UniFi Protect, so both patches stay.
+- **Protect Talkback's guide says that Home Assistant's own Talk button needs its
+  Two-way audio preview** (Settings → System → Labs). The Camera Commander's Talk button
+  doesn't.
+
 ## 2026.11.17
 
 - **Jukebox: music on your own device carries on while it is locked.** A playlist on an

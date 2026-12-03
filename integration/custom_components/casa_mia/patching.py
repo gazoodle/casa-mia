@@ -25,7 +25,7 @@ ISSUE_ID = "patch_failed"  # each child's translations say what stops working
 # newest: the parts they patch are the same, or changed in a way checked to be harmless,
 # in every release between. tools/check_patches.py compares a new release with the newest
 # and moves it on (docs/augmenting-home-assistant.md, "After a Home Assistant update").
-CHECKED = ("2026.11.0", "2026.11.3")
+CHECKED = ("2026.11.0", "2026.12.0")
 # The integration these two replace, from the separate intercom repo (up to 2026.11.1-b11).
 OLD_DOMAIN = "intercom_talkback"
 

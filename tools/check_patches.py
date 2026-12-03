@@ -43,7 +43,8 @@ FILES = (
     "homeassistant/components/go2rtc/__init__.py",  # WebRTCProvider: offers, sessions, streams
     "homeassistant/components/go2rtc/server.py",  # _create_temp_file, Server._start
     "homeassistant/components/go2rtc/util.py",  # get_camera_identifier
-    "homeassistant/components/camera/__init__.py",  # Camera, its capabilities
+    "homeassistant/components/camera/__init__.py",  # what the patches import from camera
+    "homeassistant/components/camera/entity.py",  # Camera, its capabilities, the Labs gate
     "homeassistant/components/camera/const.py",  # DATA_COMPONENT
     "homeassistant/components/camera/webrtc.py",  # WebRTCError
     "homeassistant/components/websocket_api/connection.py",  # current_connection

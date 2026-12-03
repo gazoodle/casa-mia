@@ -20,6 +20,9 @@ The patch, in the Casa Mia Protect Talkback integration:
    it to the camera's speaker.
 2. Makes the chosen cameras report two-way audio, so Home Assistant's Talk button shows
    for them, and the [Intercom](intercom.md) and the Camera Commander card can talk.
+   Home Assistant shows its own Talk button only while its **Two-way audio** preview is
+   on (Settings → System → Labs, since Home Assistant 2026.11). The Camera Commander
+   card's Talk button doesn't need it.
 
 Adding the first console restarts go2rtc once, so camera streams pause for a second or
 two. It works only with the go2rtc Home Assistant runs itself; with `go2rtc: url:` set,
@@ -53,7 +56,10 @@ was added, checked against the live process).
   take, usually after a Home Assistant update changed go2rtc or the UniFi Protect
   integration. The reason is in the Repair and the log. Cameras keep working.
 - **No Talk button on a camera.** Check it's ticked in the integration's options; only
-  cameras with a speaker are listed.
+  cameras with a speaker are listed. In Home Assistant's own camera dialog, also check
+  that the **Two-way audio** preview is on in Settings → System → Labs, and that the page
+  is open over HTTPS or in the Home Assistant app, as a browser gives the microphone
+  only then.
 - **Talk connects but nothing is heard at the door.** go2rtc logs `talk.py`'s errors: no
   talkback session (the key, or the camera id), or a codec Protect asked for that the
   script doesn't support.
