@@ -65,6 +65,15 @@ You start each session fresh, so files are your memory.
   compress old history so it stays short.
 - Planned but unscheduled work goes in `BACKLOG.md`; don't start it unless asked. Remove an
   item when it is done.
+- **Nag the owner about half-finished moves (owner, 2026-12-03).** Before changing or
+  retiring anything, find its master by following who reads it, not from a file header or a
+  docstring. When a migration or retirement is called done, check that nothing still reads
+  the old source. Raise any half-finished move you find (a `shortcut:` comment, a retired
+  source still being read, a snapshot or cache standing in for the master, uncommitted work
+  in another repo) with the owner at once. Raise it again at the end of each piece of work
+  until it is finished or deferred into `BACKLOG.md` with a date. Why: in 2026-12 a retired
+  generator's data table was still being read, so an agent took the retired file for the
+  master and proposed editing it, and only the owner caught it.
 - When the owner makes a decision or corrects you, record it in the right rules file,
   dated, as a rule plus its reason ("Why: in 2026.10.2 …"). The reason is what stops the
   next agent from arguing it away. General lessons go here, project lessons in the
