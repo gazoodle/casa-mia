@@ -244,6 +244,7 @@ Its guide (`docs/applets/sensor-watch.md`) says what it does; `docs/handover/sen
 - **"What's eating your recorder space?"** (asked 2026-10-10): the recorder's database by entity (rows, bytes, growth) and what an `exclude` or `recorder.purge_entities` would save.
 - **A doorbell that answers itself** (asked 2026-11-03): when nobody answers, speech to text, a local AI deciding what to say and do, and speech back through the doorbell (where to leave a parcel, opening the gates for a delivery, taking a message). Open: which doorbells give HA two-way audio, the engines and where they run, what it may do, how it hands over to the family, and every call logged with its transcript. Shares the audio plumbing with "FONA voice calls" and the gate action with `casa_mia.check_plate`.
 - **KNX BMS machine** (`knx-bms`): an RPi on the KNX bus giving BMS programming control; first job, the Hue lights. Open: where its code lives and how it relates to the `knx` module.
+- **Security Incident Manager** (specified 2026-12-03, not built): evidence from detectors and cameras linked into chains, a level on Sensor Watch's ladder, escalation when nobody clears it, and texts to key holders through the FONA. Built out from the Commander's incident log. The plan, with what is decided, proposed and not known, is `docs/design/security-incident-manager.md`. It needs the FONA's lost texts fixed first (below, "FONA Arduino firmware into the repo").
 
 ## Safe by construction (RULE FIVE)
 
