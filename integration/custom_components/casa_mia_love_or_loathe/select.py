@@ -65,6 +65,11 @@ class Feeling(SelectEntity):
         )
 
     async def async_select_option(self, option: str) -> None:
+        # Set to what it is already: nothing changed, so nothing for the trail. An
+        # automation that sets it every five minutes was a line each time (2026-12-03).
+        if option == self.current_option:
+            return
+
         group = self.entry.subentries[self.group_id]
         data = felt(group.data, {**group.data, CONF_FEELING: option})
         trail.note(self.hass, self.entry, trail.EDIT, f"{group.title} set to {option}")

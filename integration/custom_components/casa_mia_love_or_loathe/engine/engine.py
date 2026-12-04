@@ -37,6 +37,7 @@ from .common import (
     Player,
     _said,
     _track,
+    queued,
     skippable,
 )
 from .stations import Stations
@@ -104,19 +105,22 @@ class Engine(Stations):
 
     # --- following the players ---------------------------------------------------
 
-    def judge(self, title: str, artist: str) -> tuple[Group | None, int]:
+    def judge(self, title: str, artist: str, queue: bool) -> tuple[Group | None, int]:
         """What has a song now, the first of (owner, 2026-11-15): a loathed group, whose
         own action it gets (a Christmas group's switch, not the strike's mute); the
         strike, when it has been played too often, loved or not ("repetition is to
         prevent boredom"); a loved group. The second answer is how many times it was
-        played, for the strike (else 0)."""
+        played, for the strike (else 0).
+
+        A song of a `queue` is never struck: someone chose that music, and a playlist
+        left on repeat is meant to come round (owner, 2026-12-04)."""
         if not title:
             return None, 0
         group = pick(self.groups, title, artist)
         if group and group.feeling == LOATHE:
             return group, 0
 
-        if self.strike:
+        if self.strike and not queue:
             now = dt_util.utcnow().timestamp()
             played = self.history.count(title, artist, now, self.hours)
             if played >= self.times:
@@ -204,11 +208,15 @@ class Engine(Stations):
                 if switched:
                     return
 
-            if title:
+            # A queue's song is not a play for the strike, which is for a station
+            # that plays a song too often. On 2026-12-03 a playlist on repeat was
+            # counted, and its third time round was switched to a station.
+            queue = queued(state)
+            if title and not queue:
                 self.history.heard(title, artist, dt_util.utcnow().timestamp())
             await self._save()
 
-            group, repeats = self.judge(title, artist)
+            group, repeats = self.judge(title, artist, queue)
             if group is None:
                 player.skips = 0
                 return
@@ -243,7 +251,7 @@ class Engine(Stations):
                     )
                     return
 
-            action = self._skip_or(entity, player, group, repeats, state)
+            action = self._skip_or(entity, player, group, state)
             act = self._actions.get(action)
             if act:
                 # Said before anything is done to the player, so that whoever tells
@@ -316,17 +324,14 @@ class Engine(Stations):
 
     # --- a loathed song in a queue -----------------------------------------------
 
-    def _skip_or(
-        self, entity: str, player: Player, group: Group, repeats: int, state: State
-    ) -> str:
+    def _skip_or(self, entity: str, player: Player, group: Group, state: State) -> str:
         """The action for this song: its group's own, or a skip. A loathed song that is
         one of a queue is skipped, with nothing to set up, where its group would mute it
         or switch station: muting it leaves a silence the length of the song, and there
-        is no station to come back to. Not for a song played too often (each skip
-        counts as a play, so a short queue would soon be skipped whole), and not when
-        the group only changes the volume or fires the event."""
+        is no station to come back to. Not when the group only changes the volume or
+        fires the event. A song played too often is never one of a queue (judge)."""
         action = group.act.action
-        wanted = group.feeling == LOATHE and not repeats and action in (MUTE, SWITCH)
+        wanted = group.feeling == LOATHE and action in (MUTE, SWITCH)
         if not wanted or not skippable(state):
             return action
         if player.skips >= SKIPS:

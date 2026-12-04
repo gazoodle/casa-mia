@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026.12.1-b2
+
+- **Love it or Loathe it: a playlist's songs are not counted as played too often.** A
+  song from a queue (a playlist, an album or one song you chose) is no longer counted
+  towards "Songs played too often", and is never struck for it. The count is for a
+  station that plays a song too often. A playlist left on repeat was counted before, and
+  on its third or fourth time round a song was muted or the player was switched to a
+  station. Loathed and loved groups act on a queue's songs as before.
+- **Love it or Loathe it: a group set to the feeling it already has writes no line.**
+  An automation that sets a group's feeling every few minutes filled **What happened**
+  with "set to ignore" lines.
+
 ## 2026.12.1-b1
 
 - **Intercom and Protect Talkback: checked against Home Assistant 2026.12.0.** The parts

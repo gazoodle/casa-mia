@@ -62,7 +62,7 @@ from .const import (
     LOVE,
     STATION,
 )
-from .engine import ID, TYPE, Engine, favourite, ordered
+from .engine import ID, TYPE, Engine, favourite, ordered, queued
 from .pure import felt, home, libraries
 
 _LOGGER = logging.getLogger(__name__)
@@ -213,7 +213,7 @@ def _playing(hass: HomeAssistant, engine: Engine, entity: str) -> dict[str, Any]
         return {"state": None}
     title = str(state.attributes.get("media_title") or "")
     artist = str(state.attributes.get("media_artist") or "")
-    group, repeats = engine.judge(title, artist)
+    group, repeats = engine.judge(title, artist, queued(state))
     return {
         "state": state.state,
         "title": title,

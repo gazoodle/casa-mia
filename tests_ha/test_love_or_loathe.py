@@ -284,6 +284,11 @@ async def test_the_same_songs_loved_loathed_or_ignored_as_the_select_says(hass):
     assert calls["volume_mute"][1].data["is_volume_muted"] is False
     assert calls["volume_set"][0].data["volume_level"] == 0.44
 
+    # Set to what it is already: nothing changed, and the trail says nothing.
+    said = len(trail.lines(hass, entry))
+    await feel(hass, select, "love")
+    assert len(trail.lines(hass, entry)) == said
+
     # Ignored: put back, and the next one is left alone.
     play(hass, "Last Christmas", "Wham!", volume_level=0.44)
     await feel(hass, select, "ignore")

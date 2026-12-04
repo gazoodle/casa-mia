@@ -40,7 +40,7 @@ const xy = (r: number, deg: number) => at(r, deg).map((n) => n.toFixed(1)).join(
 export const swing = (value: number, lo: number, hi: number) => -50 + 100 * Math.min(1, Math.max(0, (value - lo) / (hi - lo)));
 
 // A meter's unit as its maker would have lettered it round the top of the face.
-const LEGEND: Record<string, string> = { "°C": "Degrees Celsius", kW: "Kilowatts" };
+export const LEGEND: Record<string, string> = { "°C": "Degrees Celsius", kW: "Kilowatts" };
 // The scale is a ladder: two arcs with a rung every 2°, a longer one at each tenth of it.
 const RUNGS = Array.from({ length: 51 }, (_, i) => svg`<path class="scale" d="M${xy(36, -50 + i * 2)} L${xy(i % 5 ? 40 : 43, -50 + i * 2)}"/>`);
 

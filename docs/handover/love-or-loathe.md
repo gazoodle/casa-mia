@@ -107,7 +107,9 @@ imported from `casa_mia`, no app option. Guide: `docs/applets/love-or-loathe.md`
   off). `pure.History` holds each entry's plays (folded title and artist, times), kept
   in the entry's storage and for 48 hours; a song heard again within ten minutes is the
   same play (two players on one station, a reload judging afresh). `engine.judge`: a
-  group that names the song first (`pick`), else `pure.repeated`.
+  group that names the song first (`pick`), else `pure.repeated`. **A queue's song is
+  neither counted nor struck** (owner, 2026-12-04; `common.queued`: a length and no
+  station): on 2026-12-03 a playlist on repeat was struck and switched to a station.
 - **A person's first rating makes their group** (b6, `rating.py`): only for a person
   entity, found from the login or named in the call. A login with no person is refused,
   so a wall tablet can't make groups (the owner asked what stops it).

@@ -5056,6 +5056,7 @@ var Pa = "dash-bored-aurora", Fa = "dash-bored-aurora-skin", Ia = 36e5, La = 3e4
 	return t ? String(t - 1) : "";
 }, co = /* @__PURE__ */ t({
 	DEFS: () => lo,
+	LEGEND: () => ho,
 	counter: () => Oo,
 	dolly: () => xo,
 	jewel: () => vo,

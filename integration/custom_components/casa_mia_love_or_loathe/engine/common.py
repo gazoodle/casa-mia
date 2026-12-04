@@ -125,13 +125,19 @@ def favourite(state: State) -> str | None:
     return None
 
 
-def skippable(state: State) -> bool:
-    """Whether what a player is on can be skipped: a song of a known length, not a
-    station's, on a player that can go to the next. A Sonos names the station in
-    `media_channel`, and a station's song has no length."""
+def queued(state: State) -> bool:
+    """Whether what a player is on is a song of a queue (a playlist, an album, one song
+    chosen), not a station's: it has a known length and no station. A Sonos names the
+    station in `media_channel`, and a station's song has no length."""
     said = state.attributes
-    can = said.get("supported_features", 0) & MediaPlayerEntityFeature.NEXT_TRACK
-    return bool(can and said.get("media_duration") and not said.get("media_channel"))
+    return bool(said.get("media_duration") and not said.get("media_channel"))
+
+
+def skippable(state: State) -> bool:
+    """Whether what a player is on can be skipped: a queue's song, on a player that can
+    go to the next."""
+    can = state.attributes.get("supported_features", 0)
+    return bool(can & MediaPlayerEntityFeature.NEXT_TRACK and queued(state))
 
 
 def _on(speakers: Any) -> str:

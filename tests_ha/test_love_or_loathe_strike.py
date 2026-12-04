@@ -79,6 +79,37 @@ async def test_a_song_played_too_often_is_struck_whatever_a_group_says(hass, fre
     assert (events[-1].data["title"], events[-1].data["repeats"]) == ("Round Again", 3)
 
 
+async def test_a_queues_song_is_neither_counted_nor_struck(hass, freezer):
+    """Owner, 2026-12-04: a playlist on repeat is meant to come round. A song with a
+    length and no station is a queue's (a station's song has no length)."""
+    strike = {"times": 2, "hours": 4, "action": "mute", "amount": 0, "minutes": 5}
+    entry, calls = await add(hass, repeats=strike)
+    events = async_capture_events(hass, EVENT)
+
+    async def hear(title, **queue):
+        freezer.tick(timedelta(minutes=30))
+        play(hass, title, "A Band", **queue)
+        await settled(hass)
+
+    # Three times round a playlist: never struck.
+    for _ in range(3):
+        await hear("Round Again", media_duration=200)
+        await hear("Another One", media_duration=180)
+    assert not calls["volume_mute"] and not events
+
+    # Those were not plays: on a station it is then the first, and struck at the second.
+    await hear("Round Again")
+    await hear("Filler")
+    assert not calls["volume_mute"]
+    await hear("Round Again")
+    assert events[-1].data["repeats"] == 2
+
+    # Struck on the station, it is still left alone when a queue plays it.
+    await hear("Another Filler")
+    await hear("Round Again", media_duration=200)
+    assert len(events) == 1
+
+
 async def test_a_loathed_group_acts_before_the_strike_and_a_loved_one_after(
     hass, freezer
 ):

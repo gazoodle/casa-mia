@@ -248,7 +248,7 @@ the group's feeling, and it is acted on at once.
 from no station and the player can go to the next, a group that would mute it or switch
 station skips it instead: muting leaves a silence the length of the song, and a queue
 has no station to come back to. There is nothing to set up. It doesn't apply to a group
-that changes the volume or only fires the event, or to a song played too often. After
+that changes the volume or only fires the event. After
 five songs skipped one after another, the next is given its group's own action, so a
 queue of nothing but loathed songs isn't skipped round for ever. If the player refuses
 the skip (the last song of a queue has no next), the group's own action is used.
@@ -290,6 +290,9 @@ Mia the same switch is on the **Songs played too often** row.
 - The count is kept for each entry, over all its players, and through a restart of
   Home Assistant. Two players on the same station hear a song once, not twice.
 - What a player plays while it is away on another station counts as well.
+- A song from a queue (a playlist, an album or one song you chose) is not counted and
+  is never struck, so a playlist left on repeat plays round as often as you like. A
+  queue's song is one that has a length and comes from no station.
 - Only songs are counted: a track with an artist, or a title such as "Artist - Title".
   What a station puts out between songs (its name, the show's name, an advert) comes
   with no artist, and is never struck, however often it comes round.
