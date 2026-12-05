@@ -559,6 +559,11 @@ Jukebox's Favourites; capitals don't matter. With more than one room, the first 
 and the others join it. Add `enqueue: next` or `enqueue: add` to line it up in the
 queue; without it, it plays now. A station always plays now.
 
+The action answers with what the speakers accepted, if the caller asks for a response:
+`favourite` (the name as Sonos has it), `station` (true for a radio station), `rooms`
+and `when` (`now`, `next` or `add`). When it can't play, it fails with the reason, for
+example that Sonos has no favourite of that name.
+
 Use this action and not the speaker's own `media_player.play_media`: it goes through
 Jukebox, so it is written in the log with who asked, and when a party is on it isn't
 put back as a guest's change.

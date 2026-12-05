@@ -197,11 +197,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         supports_response=SupportsResponse.OPTIONAL,
     )
 
-    async def play(call: ServiceCall) -> None:
+    async def play(call: ServiceCall) -> ServiceResponse:
         # Who asked, for the log: the person who pressed a button, or nobody's hand.
         asker = call.context.user_id
         user = await hass.auth.async_get_user(asker) if asker else None
-        await feed.play(
+        return await feed.play(
             hass.data[page.FEED],
             may.who(hass, user),
             call.data["rooms"],
@@ -209,7 +209,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data.get("enqueue"),
         )
 
-    hass.services.async_register(DOMAIN, PLAY, play, schema=PLAY_SCHEMA)
+    hass.services.async_register(
+        DOMAIN,
+        PLAY,
+        play,
+        schema=PLAY_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
     # The chime that comes with Jukebox, where a speaker can fetch it, and the page's
     # bundle. Not cached by the path: the bundle's address changes with each version.
     await hass.http.async_register_static_paths(

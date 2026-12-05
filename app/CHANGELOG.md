@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.12.1-b3
+
+- **Jukebox: the play action answers with what it played.** `casa_mia_jukebox.play`
+  now returns the favourite's name as Sonos has it, whether it is a station, the rooms
+  and when it plays (now, next or added), to a caller that asks for a response. An
+  assistant that plays music for you can then say what happened. Buttons and
+  automations that don't ask for a response work as before.
+
 ## 2026.12.1-b2
 
 - **Love it or Loathe it: a playlist's songs are not counted as played too often.** A

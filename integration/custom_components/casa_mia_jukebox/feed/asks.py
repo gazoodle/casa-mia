@@ -155,12 +155,17 @@ async def favourites(hass: HomeAssistant, entity: str) -> list[dict[str, Any]]:
 
 async def play(
     feed: Feed, who: Who, rooms: list[str], name: str, enqueue: str | None
-) -> None:
+) -> dict[str, Any]:
     """Play a favourite or a Sonos playlist, by its name, in these rooms together: the
     `play` action, for a dashboard button, an automation or a voice command. It goes
     the way the page's own requests go (`do`), so it is logged with who asked and a
     party doesn't take it for a guest's change. The first room leads; the others join
-    it. Without `enqueue` it plays now."""
+    it. Without `enqueue` it plays now.
+
+    Answers with what the speakers accepted, for a caller that has to tell somebody:
+    the favourite as Sonos names it, whether it is a station, the rooms, and when it
+    plays. Not the speaker's state: straight after the request a Sonos speaker still
+    says it is idle or changing over, which would read as a failure."""
     leader, *others = rooms
     wanted = name.strip().casefold()
     found = await favourites(feed.hass, leader)
@@ -174,3 +179,10 @@ async def play(
     # A station has no place in a queue: it plays now, whatever was asked.
     where = {"enqueue": enqueue} if enqueue and not match["live"] else {}
     await do(feed, who, "play_media", leader, {**what, **where})
+
+    return {
+        "favourite": match["title"],
+        "station": match["live"],
+        "rooms": rooms,
+        "when": where.get("enqueue", "now"),
+    }

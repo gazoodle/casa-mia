@@ -450,7 +450,16 @@ async def test_the_play_action_goes_through_jukebox(hass, house, sent, caplog): 
     caplog.set_level("INFO")
 
     play = {"rooms": [KITCHEN, PORCH], "favourite": " harbour fm "}
-    await hass.services.async_call("casa_mia_jukebox", "play", play, blocking=True)
+    answer = await hass.services.async_call(
+        "casa_mia_jukebox", "play", play, blocking=True, return_response=True
+    )
+    # What the speakers accepted, with the favourite as Sonos names it.
+    assert answer == {
+        "favourite": "Harbour FM",
+        "station": True,
+        "rooms": [KITCHEN, PORCH],
+        "when": "now",
+    }
     assert sent == [
         ("join", {"entity_id": KITCHEN, "group_members": [PORCH]}),
         (
