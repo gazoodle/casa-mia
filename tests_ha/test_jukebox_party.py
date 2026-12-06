@@ -650,3 +650,51 @@ async def test_play_says_when_a_room_is_silent(hass, house, sent, shelves):  # n
 
     assert answer["volumes"] == {PORCH: 0}
     assert answer["muted"] == [PORCH]
+
+
+async def _control(hass, **data):
+    return await hass.services.async_call(
+        "casa_mia_jukebox", "control", data, blocking=True, return_response=True
+    )
+
+
+async def test_control_sets_a_volume_without_playing_anything(hass, sent):  # noqa: F811
+    """An assistant asked to turn it down used to play the music again to do it."""
+    answer = await _control(hass, rooms=[PORCH], action="volume", volume=30)
+
+    assert sent == [("volume_set", {"entity_id": PORCH, "volume_level": 0.3})]
+    assert answer == {"action": "volume", "rooms": [PORCH], "volumes": {PORCH: 30}}
+
+
+async def test_control_asks_rooms_playing_together_once(hass, sent):  # noqa: F811
+    """The kitchen and garden are one group with one queue: "next" asked of each
+    would skip two songs. Resume takes the same path and is one these pretend
+    speakers answer."""
+    await _control(hass, rooms=[KITCHEN, GARDEN], action="resume")
+
+    assert sent == [("media_play", {"entity_id": KITCHEN})]
+
+
+async def test_control_brings_a_room_into_anothers_music(hass, sent):  # noqa: F811
+    """Joined to the music playing, not started on the same music by itself."""
+    await _control(hass, rooms=[PORCH], action="join", to=KITCHEN)
+
+    assert sent == [("join", {"entity_id": KITCHEN, "group_members": [PORCH]})]
+
+
+async def test_control_mutes_and_says_which_rooms_are_muted(hass, sent):  # noqa: F811
+    answer = await _control(hass, rooms=[PORCH], action="mute")
+
+    assert sent == [("volume_mute", {"entity_id": PORCH, "is_volume_muted": True})]
+    assert answer["muted"] == [PORCH]
+    assert "muted" not in await _control(hass, rooms=[PORCH], action="unmute")
+
+
+async def test_control_refuses_what_it_was_not_given_enough_for(hass, sent):  # noqa: F811
+    from homeassistant.exceptions import ServiceValidationError
+
+    with pytest.raises(ServiceValidationError, match="what volume"):
+        await _control(hass, rooms=[PORCH], action="volume")
+    with pytest.raises(ServiceValidationError, match="which room's music"):
+        await _control(hass, rooms=[PORCH], action="join")
+    assert sent == []

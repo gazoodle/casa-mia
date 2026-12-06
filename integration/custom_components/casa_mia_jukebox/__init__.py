@@ -55,6 +55,7 @@ from .const import (
     CONF_SIDEBAR,
     CONF_TTS,
     CONF_VOICE,
+    CONTROL,
     DOMAIN,
     FAVOURITES,
     INSTALLED_EVENT,
@@ -95,6 +96,16 @@ PLAY_SCHEMA = vol.All(
         }
     ),
     _one_thing,
+)
+# The `control` action: what is already playing, changed. `to` is the room whose
+# music the rooms join.
+CONTROL_SCHEMA = vol.Schema(
+    {
+        vol.Required("rooms"): vol.All(cv.entity_ids, vol.Length(min=1)),
+        vol.Required("action"): vol.In(feed.CONTROLS),
+        vol.Optional("volume"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
+        vol.Optional("to"): cv.entity_id,
+    }
 )
 # What there is to play. `room` is the speaker asked: any one will do, since the
 # favourites and the library are the whole system's.
@@ -253,6 +264,26 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data.get("enqueue"),
             call.data.get("volume"),
         )
+
+    async def control(call: ServiceCall) -> ServiceResponse:
+        asker = call.context.user_id
+        user = await hass.auth.async_get_user(asker) if asker else None
+        return await feed.control(
+            hass.data[page.FEED],
+            may.who(hass, user),
+            call.data["rooms"],
+            call.data["action"],
+            call.data.get("volume"),
+            call.data.get("to"),
+        )
+
+    hass.services.async_register(
+        DOMAIN,
+        CONTROL,
+        control,
+        schema=CONTROL_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
 
     def a_room(call: ServiceCall) -> str:
         """The speaker to ask: the one named, or any of Sonos's."""

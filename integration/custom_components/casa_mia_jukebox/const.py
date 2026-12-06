@@ -4,6 +4,7 @@ DOMAIN = "casa_mia_jukebox"
 TITLE = "Jukebox"
 ANNOUNCE = "announce"
 PLAY = "play"
+CONTROL = "control"
 FAVOURITES = "favourites"
 SEARCH = "search"
 # Fired after each announcement, with what was asked and each room's result.

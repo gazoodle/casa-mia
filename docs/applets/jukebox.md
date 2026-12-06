@@ -572,6 +572,36 @@ to 100, and `muted`, the rooms that are muted, so that a voice assistant can say
 the music is playing where nobody will hear it. When it can't play, it fails with the
 reason.
 
+## Changing what is playing from an automation or a voice assistant
+
+```yaml
+action: casa_mia_jukebox.control
+data:
+  rooms:
+    - media_player.kitchen
+  action: volume
+  volume: 30
+```
+
+`action` is one of `resume`, `pause`, `stop`, `next`, `previous`, `volume`, `mute`,
+`unmute`, `join` and `leave`. `volume` goes with the volume action and runs from 0 to
+100. To bring a room into the music another room is playing, use `join` and name that
+other room as `to`:
+
+```yaml
+action: casa_mia_jukebox.control
+data:
+  rooms:
+    - media_player.porch
+  action: join
+  to: media_player.kitchen
+```
+
+Pause, resume, stop, next and previous act on the music itself, so rooms that are
+playing together are asked once between them. The action answers with the rooms and
+`volumes`, how loud each is now, and `muted` for any that are muted. Like `play`, it
+goes through Jukebox: it is logged with who asked, and a party doesn't put it back.
+
 ## Finding something to play from an automation or a voice assistant
 
 Two actions answer with what there is to play. Both need a response to be asked for.

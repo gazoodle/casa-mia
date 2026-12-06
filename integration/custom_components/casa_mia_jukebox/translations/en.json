@@ -318,6 +318,28 @@
           "description": "How many of each kind to answer with, from each source."
         }
       }
+    },
+    "control": {
+      "name": "Control",
+      "description": "Changes what is already playing in one or more rooms: pause, resume, stop, skip, volume, mute, or bring a room into another room's music. It goes through Jukebox, so it is logged and a party doesn't put it back. The answer says how loud each room is.",
+      "fields": {
+        "rooms": {
+          "name": "Rooms",
+          "description": "The Sonos speakers to change."
+        },
+        "action": {
+          "name": "What to do",
+          "description": "Pause, resume, stop, next and previous act on the music a room is playing, once for rooms playing together."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "For Volume: what to set each room to, from 0 to 100."
+        },
+        "to": {
+          "name": "Join",
+          "description": "For Join: the room whose music the rooms join."
+        }
+      }
     }
   },
   "selector": {
@@ -325,6 +347,20 @@
       "options": {
         "next": "Play next",
         "add": "Add to the end of the queue"
+      }
+    },
+    "control": {
+      "options": {
+        "resume": "Resume",
+        "pause": "Pause",
+        "stop": "Stop",
+        "next": "Next song",
+        "previous": "Previous song",
+        "volume": "Set the volume",
+        "mute": "Mute",
+        "unmute": "Unmute",
+        "join": "Join another room's music",
+        "leave": "Leave the group"
       }
     }
   }

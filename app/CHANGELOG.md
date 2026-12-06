@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026.12.1-b8
+
+- **Jukebox: an action that changes what is already playing.**
+  `casa_mia_jukebox.control` pauses, resumes, stops, skips, sets a volume, mutes, and
+  brings a room into or out of another room's music. It is for an automation or a
+  voice assistant, which until now could only play: asked to turn the music down, an
+  assistant had to play it again. Rooms playing together are asked once, so "next"
+  skips one song. It goes through Jukebox, as the page's own buttons do.
+
 ## 2026.12.1-b7
 
 - **Protect Talkback: a go2rtc config read while go2rtc was rewriting it is read

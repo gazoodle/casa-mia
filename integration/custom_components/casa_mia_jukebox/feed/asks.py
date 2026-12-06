@@ -4,13 +4,14 @@ queue and the favourites read, and a favourite played by name."""
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .. import find, may, pure, upnp
+from .. import find, house, may, pure, upnp
 from ..announce import address
 from ..may import Who
 from .common import FAVOURITE, NEW_MUSIC, PLAYLISTS, Refused
@@ -244,3 +245,99 @@ async def _favourite(hass: HomeAssistant, room: str, name: str) -> dict[str, Any
             f"Sonos has no favourite or playlist called '{name.strip()}'.{closest}"
         )
     return next(f for f in saved if f["title"] == title)
+
+
+async def _each_group(feed: Feed, who: Who, rooms: list[str], what: str) -> None:
+    """Something a group does as one, asked once of each group the rooms are in.
+
+    Two rooms playing together are one group with one queue: asked of each room,
+    "next" would skip two songs."""
+    model = feed.model()
+    leaders = dict.fromkeys(
+        (house.group_of(model, room) or {"id": room})["id"] for room in rooms
+    )
+    for leader in leaders:
+        await do(feed, who, what, leader, {})
+
+
+async def _each_room(
+    feed: Feed, who: Who, rooms: list[str], what: str, data: dict[str, Any]
+) -> None:
+    for room in rooms:
+        await do(feed, who, what, room, data)
+
+
+async def _volume(feed: Feed, who: Who, rooms: list[str], ask: dict[str, Any]) -> None:
+    if ask["volume"] is None:
+        raise Refused("Say what volume to set, from 0 to 100")
+    await _each_room(feed, who, rooms, "volume", {"value": ask["volume"]})
+
+
+async def _join(feed: Feed, who: Who, rooms: list[str], ask: dict[str, Any]) -> None:
+    if ask["to"] is None:
+        raise Refused("Say which room's music to join, as `to`")
+    for room in rooms:
+        await do(feed, who, "join", ask["to"], {"room": room})
+
+
+async def _leave(feed: Feed, who: Who, rooms: list[str], ask: dict[str, Any]) -> None:
+    for room in rooms:
+        await do(feed, who, "leave", room, {"room": room})
+
+
+# What `control` can be asked, and how each is carried out.
+_Controlled = Callable[[Feed, Who, list[str], dict[str, Any]], Awaitable[None]]
+_CONTROL: dict[str, _Controlled] = {
+    "resume": lambda feed, who, rooms, ask: _each_group(feed, who, rooms, "play"),
+    "pause": lambda feed, who, rooms, ask: _each_group(feed, who, rooms, "pause"),
+    "stop": lambda feed, who, rooms, ask: _each_group(feed, who, rooms, "stop"),
+    "next": lambda feed, who, rooms, ask: _each_group(feed, who, rooms, "next"),
+    "previous": lambda feed, who, rooms, ask: _each_group(feed, who, rooms, "previous"),
+    "volume": _volume,
+    "mute": lambda feed, who, rooms, ask: _each_room(
+        feed, who, rooms, "mute", {"on": True}
+    ),
+    "unmute": lambda feed, who, rooms, ask: _each_room(
+        feed, who, rooms, "mute", {"on": False}
+    ),
+    "join": _join,
+    "leave": _leave,
+}
+CONTROLS = tuple(_CONTROL)
+
+
+async def control(
+    feed: Feed,
+    who: Who,
+    rooms: list[str],
+    action: str,
+    volume: int | None,
+    to: str | None,
+) -> dict[str, Any]:
+    """Change what is already playing in these rooms: the `control` action.
+
+    For whoever can't use the page: an automation, or an assistant asked to turn it
+    down, skip a song or bring another room in. Until this existed the only action
+    was `play`, so an assistant asked for a volume played the music again to set
+    it, and one asked to join a room to the music started the same music there by
+    itself (owner's house, 2026-12-06).
+
+    It goes the way the page's own requests go (`do`), so it is logged with who
+    asked, a party doesn't take it for a guest's change, and a party's refusals are
+    the same ones the page gets.
+
+    Answers with the rooms and how loud each is now. For a volume or a mute just
+    asked for, what was asked is the answer: Home Assistant's own figure follows
+    the speaker a moment later."""
+    await _CONTROL[action](feed, who, rooms, {"volume": volume, "to": to})
+
+    asked = volume if action == "volume" else None
+    volumes, muted = _loudness(feed.hass, rooms, asked)
+    if action in ("mute", "unmute"):
+        muted = rooms if action == "mute" else []
+    return {
+        "action": action,
+        "rooms": rooms,
+        "volumes": volumes,
+        **({"muted": muted} if muted else {}),
+    }

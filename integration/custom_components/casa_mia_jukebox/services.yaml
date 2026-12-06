@@ -82,3 +82,39 @@ search:
         number:
           min: 1
           max: 20
+control:
+  fields:
+    rooms:
+      required: true
+      selector:
+        entity:
+          domain: media_player
+          integration: sonos
+          multiple: true
+    action:
+      required: true
+      selector:
+        select:
+          options:
+            - resume
+            - pause
+            - stop
+            - next
+            - previous
+            - volume
+            - mute
+            - unmute
+            - join
+            - leave
+          translation_key: control
+    volume:
+      selector:
+        number:
+          min: 0
+          max: 100
+          unit_of_measurement: "%"
+    to:
+      selector:
+        entity:
+          domain: media_player
+          integration: sonos
