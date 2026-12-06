@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026.12.1-b7
+
+- **Protect Talkback: a go2rtc config read while go2rtc was rewriting it is read
+  again.** go2rtc rewrites its config file each time Home Assistant adds a camera to
+  it, and for a moment the file is empty. The check after a restart could read it then,
+  and raised the "couldn't patch Home Assistant" Repair although the patch had worked.
+- **Protect Talkback: that Repair says what was found.** It said "HA no longer uses
+  _create_temp_file()" whatever the cause. It now says whether go2rtc's config was
+  empty, was ours for other streams, or was not amended at all, and the log has the
+  line that was read.
+
 ## 2026.12.1-b6
 
 - **Jukebox: the play action answers with how loud each room is.** `volumes` gives

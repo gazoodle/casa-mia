@@ -91,6 +91,34 @@ def test_the_marker_changes_with_the_streams(tmp_path):
     assert pure.marker_line(TALK, {}).startswith(pure.MARKER)
 
 
+def test_a_config_being_rewritten_is_read_again(tmp_path):
+    """go2rtc empties its config file and then writes it, each time a stream is added."""
+    config = tmp_path / "go2rtc.yaml"
+    config.write_text("")
+    waits = []
+
+    def rewritten(seconds):
+        waits.append(seconds)
+        if len(waits) == 3:
+            config.write_text(pure.amend(HA_CONFIG, TALK, STREAMS))
+
+    assert pure.first_line(str(config), rewritten) == pure.marker_line(TALK, STREAMS)
+    assert len(waits) == 3
+
+    # Empty for good: said as that, after a bounded number of reads.
+    config.write_text("")
+    waits.clear()
+    assert pure.first_line(str(config), waits.append) == ""
+    assert len(waits) == pure.REREADS
+
+
+def test_a_config_that_is_not_ours_says_what_was_read():
+    assert "empty" in pure.not_ours("")
+    assert "other streams" in pure.not_ours(pure.marker_line(TALK, {}))
+    said = pure.not_ours("# This file is managed by Home Assistant")
+    assert "managed by Home Assistant" in said and "_create_temp_file" in said
+
+
 def test_parent_pid_survives_odd_process_names():
     assert pure.parent_pid("4242 (go2rtc) S 17 4242 4242 0 -1") == 17
     assert pure.parent_pid("4242 (a) b (c)) S 17 4242") == 17

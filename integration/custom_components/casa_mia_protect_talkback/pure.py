@@ -3,6 +3,8 @@
 import hashlib
 import json
 import re
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 import yaml
@@ -43,9 +45,39 @@ def amend(text: str, talk_script: str, streams: Streams) -> str:
     return f"{marker_line(talk_script, streams)}\n{yaml.safe_dump(config, sort_keys=False)}"
 
 
-def first_line(config_file: str) -> str:
-    with open(config_file, encoding="utf-8") as file:
-        return file.readline().rstrip("\n")
+# go2rtc rewrites its config file in place each time a stream is added through its API
+# (its app.PatchConfig empties the file, then writes it), and HA adds one for each camera
+# viewed. A read in that moment finds the file empty. On 2026-12-06 the check after a
+# restart of HA read it while some 30 cameras were being added, and reported that the
+# config wasn't ours; a reload of the entry then found go2rtc running it.
+# ponytail: reads again for up to 0.2 s. If that proves too short, prove the config from
+# go2rtc's own list of streams instead of from its file.
+REREADS = 20
+REREAD_WAIT = 0.01
+
+
+def first_line(config_file: str, sleep: Callable[[float], None] = time.sleep) -> str:
+    """The config's first line; "" only when the file stayed empty through every read.
+    Run in an executor: it may wait."""
+    for _ in range(REREADS):
+        with open(config_file, encoding="utf-8") as file:
+            if line := file.readline().rstrip("\n"):
+                return line
+        sleep(REREAD_WAIT)
+    return ""
+
+
+def not_ours(found: str) -> str:
+    """Why a restarted go2rtc's config isn't the one wanted, from its first line: what
+    was read, never a guess at the cause."""
+    if not found:
+        return "its config file was empty each time it was read"
+    if found.startswith(MARKER):
+        return "its config has our talkback, but for other streams than are wanted now"
+    return (
+        f"its config was not amended (it begins {found[:60]!r}): HA may no longer "
+        "write it through _create_temp_file()"
+    )
 
 
 def talkback_stream(identifier: str, stream_source: str, talk: str) -> list[str]:

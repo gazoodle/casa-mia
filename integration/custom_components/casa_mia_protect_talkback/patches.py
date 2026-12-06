@@ -213,16 +213,18 @@ async def ensure_running_amended(hass: HomeAssistant) -> None:
             await asyncio.sleep(0.5)
             running = await hass.async_add_executor_job(_go2rtc)
             if running and running[0] != pid:
-                if (
-                    await hass.async_add_executor_job(pure.first_line, running[1])
-                    == wanted
-                ):
+                found = await hass.async_add_executor_job(pure.first_line, running[1])
+                if found == wanted:
                     _succeed(hass, *running)
                 else:
-                    PATCHES.fail(
-                        hass,
-                        "go2rtc restarted without our config: HA no longer uses _create_temp_file()",
+                    _LOGGER.error(
+                        "go2rtc (pid %s) restarted with config %s, whose first line is "
+                        "%r where %r was wanted",
+                        *running,
+                        found,
+                        wanted,
                     )
+                    PATCHES.fail(hass, f"go2rtc restarted, but {pure.not_ours(found)}")
                 return
 
         PATCHES.fail(
