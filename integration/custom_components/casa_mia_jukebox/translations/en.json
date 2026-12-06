@@ -262,20 +262,60 @@
       }
     },
     "play": {
-      "name": "Play a favourite",
-      "description": "Plays a Sonos favourite or playlist, by its name, in one or more rooms. It goes through Jukebox, so it is logged and a party doesn't put it back.",
+      "name": "Play",
+      "description": "Plays a Sonos favourite or playlist by its name, or something the search action found, in one or more rooms. It goes through Jukebox, so it is logged and a party doesn't put it back. The answer says what was played.",
       "fields": {
-        "favourite": {
-          "name": "Favourite",
-          "description": "The name of a favourite or a Sonos playlist, as it is written in Jukebox's Favourites."
-        },
         "rooms": {
           "name": "Rooms",
           "description": "The Sonos speakers to play it on. With more than one, the first leads and the others join it."
         },
+        "favourite": {
+          "name": "Favourite",
+          "description": "The name of a favourite or a Sonos playlist. It need not be exact: one favourite that holds every word given is played. When none or several fit, nothing is played and the closest names are given."
+        },
+        "media_content_id": {
+          "name": "Found: address",
+          "description": "In place of a favourite: the media_content_id of something the search action found."
+        },
+        "media_content_type": {
+          "name": "Found: kind",
+          "description": "The media_content_type the search action gave with that address."
+        },
         "enqueue": {
           "name": "Where in the queue",
           "description": "Leave it out to play now. A station always plays now."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "Set each room to this volume before it plays."
+        }
+      }
+    },
+    "favourites": {
+      "name": "List favourites",
+      "description": "Answers with every Sonos favourite, radio station and playlist, by the name the play action takes.",
+      "fields": {
+        "room": {
+          "name": "Room",
+          "description": "The Sonos speaker to ask. Leave it out: any speaker gives the same answer."
+        }
+      }
+    },
+    "search": {
+      "name": "Search",
+      "description": "Searches the music library and Spotify together. Answers with a few of each kind from each, with the address and kind the play action plays one by. A source that can't be searched comes with the reason.",
+      "fields": {
+        "query": {
+          "name": "Search for",
+          "description": "A song, an album, an artist or a playlist."
+        },
+        "room": {
+          "name": "Room",
+          "description": "The Sonos speaker to ask. Leave it out: any speaker gives the same answer."
+        },
+        "limit": {
+          "name": "How many",
+          "description": "How many of each kind to answer with, from each source."
         }
       }
     }

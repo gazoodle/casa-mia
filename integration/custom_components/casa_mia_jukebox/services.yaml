@@ -29,10 +29,6 @@ announce:
         boolean:
 play:
   fields:
-    favourite:
-      required: true
-      selector:
-        text:
     rooms:
       required: true
       selector:
@@ -40,6 +36,15 @@ play:
           domain: media_player
           integration: sonos
           multiple: true
+    favourite:
+      selector:
+        text:
+    media_content_id:
+      selector:
+        text:
+    media_content_type:
+      selector:
+        text:
     enqueue:
       selector:
         select:
@@ -47,3 +52,33 @@ play:
             - next
             - add
           translation_key: enqueue
+    volume:
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+favourites:
+  fields:
+    room:
+      selector:
+        entity:
+          domain: media_player
+          integration: sonos
+search:
+  fields:
+    query:
+      required: true
+      selector:
+        text:
+    room:
+      selector:
+        entity:
+          domain: media_player
+          integration: sonos
+    limit:
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 20

@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026.12.1-b4
+
+- **Jukebox: two actions that answer what there is to play.**
+  `casa_mia_jukebox.favourites` lists every favourite, radio station and Sonos
+  playlist by name. `casa_mia_jukebox.search` searches the music library and Spotify
+  together and answers with a few of each kind. They are for an automation or a voice
+  assistant: until now only Jukebox's own page could ask.
+- **Jukebox: the play action plays what a search found.** Give it the
+  `media_content_id` and `media_content_type` from a search in place of a favourite's
+  name.
+- **Jukebox: a favourite's name need not be exact.** If one favourite holds every word
+  you gave, it is played: `80s` plays "80s Hits" when nothing else fits. When several
+  fit or none does, nothing is played and the action fails with the closest names.
+  Before, only the whole name was accepted.
+- **Jukebox: the play action takes a volume.** `volume: 20` sets each room before the
+  music starts.
+
 ## 2026.12.1-b3
 
 - **Jukebox: the play action answers with what it played.** `casa_mia_jukebox.play`

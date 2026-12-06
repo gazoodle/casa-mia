@@ -481,3 +481,153 @@ async def test_the_play_action_goes_through_jukebox(hass, house, sent, caplog): 
         await hass.services.async_call(
             "casa_mia_jukebox", "play", unknown, blocking=True
         )
+
+
+@pytest.fixture
+def shelves(hass, monkeypatch):
+    """What there is to play: three favourites in Sonos, a library and a Spotify to
+    search. Gives what the library and Spotify were asked for."""
+    from custom_components.casa_mia_jukebox import find
+    from homeassistant.core import SupportsResponse
+    from homeassistant.exceptions import HomeAssistantError
+
+    saved = {"Harbour FM": "genre", "80s Hits": "playlist", "80s Rock": "playlist"}
+    asked = []
+
+    async def browse(call):
+        if call.data["media_content_id"] == "":
+            folder = {"title": "Radio", "media_content_type": "favorites_folder"}
+            return {KITCHEN: {"children": [{**folder, "media_content_id": "radio"}]}}
+        children = [
+            {
+                "title": title,
+                "media_class": kind,
+                "can_play": True,
+                "media_content_id": f"FV:2/{number}",
+                "media_content_type": "favorite_item_id",
+            }
+            for number, (title, kind) in enumerate(saved.items())
+        ]
+        return {KITCHEN: {"children": children}}
+
+    async def library(call):
+        asked.append(("library", call.data["media_content_type"]))
+        if call.data["media_content_type"] != "album":
+            return {KITCHEN: {"result": []}}
+        found = [
+            {
+                "title": f"Gold {number}",
+                "can_play": True,
+                "media_content_id": f"A:ALBUM/Gold {number}",
+                "media_content_type": "album",
+            }
+            for number in range(1, 4)
+        ]
+        return {KITCHEN: {"result": found}}
+
+    async def spotify(_hass, query):
+        asked.append(("spotify", query))
+        raise HomeAssistantError("Jukebox isn't signed in to Spotify")
+
+    for name, handler in (("browse_media", browse), ("search_media", library)):
+        hass.services.async_register(
+            "media_player", name, handler, supports_response=SupportsResponse.ONLY
+        )
+    monkeypatch.setattr(find, "_spotify", spotify)
+    return asked
+
+
+async def _play(hass, **data):
+    return await hass.services.async_call(
+        "casa_mia_jukebox", "play", data, blocking=True, return_response=True
+    )
+
+
+async def test_a_nearly_right_name_plays_what_it_means(hass, house, sent, shelves):  # noqa: F811
+    answer = await _play(hass, rooms=[KITCHEN], favourite="harbour")
+
+    assert answer["favourite"] == "Harbour FM" and answer["station"] is True
+    assert sent[-1][0] == "play_media" and sent[-1][1]["media_content_id"] == "FV:2/0"
+
+
+async def test_a_name_fitting_several_names_them(hass, house, sent, shelves):  # noqa: F811
+    from homeassistant.exceptions import HomeAssistantError
+
+    with pytest.raises(HomeAssistantError, match="80s Hits; 80s Rock"):
+        await _play(hass, rooms=[KITCHEN], favourite="80s")
+
+    assert not [what for what, _ in sent if what == "play_media"]
+
+
+async def test_what_was_found_plays_at_a_volume(hass, house, sent, shelves):  # noqa: F811
+    found = {"media_content_id": "A:ALBUM/Gold 1", "media_content_type": "album"}
+    answer = await _play(hass, rooms=[PORCH], volume=2, **found)
+
+    assert answer == {
+        "media_content_id": "A:ALBUM/Gold 1",
+        "station": False,
+        "rooms": [PORCH],
+        "when": "now",
+        "volume": 2,
+    }
+    # Quiet first, then the music: it never starts at the old volume.
+    assert [what for what, _ in sent[-2:]] == ["volume_set", "play_media"]
+    assert sent[-2][1] == {"entity_id": PORCH, "volume_level": 0.02}
+    # Something found plays now, in front of whatever was queued.
+    assert sent[-1][1] == {"entity_id": PORCH, **found, "enqueue": "play"}
+
+
+async def test_play_wants_a_name_or_all_of_a_find(hass, house, shelves):  # noqa: F811
+    import voluptuous as vol
+
+    for data in (
+        {},
+        {"media_content_id": "A:ALBUM/Gold 1"},
+        {"favourite": "Harbour FM", "media_content_id": "x", "media_content_type": "y"},
+    ):
+        with pytest.raises(vol.Invalid):
+            await _play(hass, rooms=[KITCHEN], **data)
+
+
+async def test_favourites_are_listed_by_name(hass, house, shelves):  # noqa: F811
+    answer = await hass.services.async_call(
+        "casa_mia_jukebox", "favourites", {}, blocking=True, return_response=True
+    )
+
+    listed = {one["title"]: one for one in answer["favourites"]}
+    assert set(listed) >= {"Harbour FM", "80s Hits", "80s Rock"}
+    assert listed["Harbour FM"] == {
+        "title": "Harbour FM",
+        "folder": "Radio",
+        "station": True,
+    }
+
+
+async def test_a_search_answers_a_few_of_each(hass, house, shelves):  # noqa: F811
+    answer = await hass.services.async_call(
+        "casa_mia_jukebox",
+        "search",
+        {"query": "gold", "limit": 2},
+        blocking=True,
+        return_response=True,
+    )
+
+    library, spotify = answer["sources"]
+    assert library["why"] is None and library["items"] == [
+        {
+            "title": f"Gold {number}",
+            "by": "",
+            "kind": "Albums",
+            "media_content_id": f"A:ALBUM/Gold {number}",
+            "media_content_type": "album",
+        }
+        for number in (1, 2)
+    ]
+    # One source failing never hides the other, and says why.
+    assert spotify == {
+        "name": "Spotify",
+        "items": [],
+        "why": "Jukebox isn't signed in to Spotify",
+    }
+    # One search is one request to Spotify, not one for each kind.
+    assert shelves.count(("spotify", "gold")) == 1

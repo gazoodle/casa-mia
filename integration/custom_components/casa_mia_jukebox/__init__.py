@@ -44,7 +44,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
-from . import feed, may, page, pure
+from . import feed, lookup, may, page, pure
 from .announce import Jukebox
 from .const import (
     ANNOUNCE,
@@ -56,19 +56,57 @@ from .const import (
     CONF_TTS,
     CONF_VOICE,
     DOMAIN,
+    FAVOURITES,
     INSTALLED_EVENT,
     PLAY,
+    SEARCH,
     URL,
 )
 from .restart_notice import async_check_restart, manifest_version
 
 _LOGGER = logging.getLogger(__name__)
-# The `play` action: a favourite by name, in rooms, and where in the queue (none: now).
-PLAY_SCHEMA = vol.Schema(
+# The `play` action: a favourite by name, or what a search found by its address and
+# kind; in rooms; where in the queue (none: now); and how loud.
+FOUND = ("media_content_id", "media_content_type")
+
+
+def _one_thing(data: dict[str, Any]) -> dict[str, Any]:
+    """A favourite's name, or the address and kind of something found: one or the other,
+    and both halves of the second. A kind can't be told from an address, since the
+    library's addresses don't say it."""
+    found = [key for key in FOUND if key in data]
+    if ("favourite" in data) == bool(found) or len(found) == 1:
+        raise vol.Invalid(
+            "Give a favourite's name, or both media_content_id and "
+            "media_content_type as the search action answered them"
+        )
+    return data
+
+
+_TEXT = vol.All(cv.string, vol.Length(min=1))
+PLAY_SCHEMA = vol.All(
+    vol.Schema(
+        {
+            vol.Required("rooms"): vol.All(cv.entity_ids, vol.Length(min=1)),
+            vol.Optional("favourite"): _TEXT,
+            **{vol.Optional(key): _TEXT for key in FOUND},
+            vol.Optional("enqueue"): vol.In(feed.LINED_UP),
+            vol.Optional("volume"): vol.All(vol.Coerce(int), vol.Range(min=1, max=100)),
+        }
+    ),
+    _one_thing,
+)
+# What there is to play. `room` is the speaker asked: any one will do, since the
+# favourites and the library are the whole system's.
+ROOM = {vol.Optional("room"): cv.entity_id}
+FAVOURITES_SCHEMA = vol.Schema(ROOM)
+SEARCH_SCHEMA = vol.Schema(
     {
-        vol.Required("rooms"): vol.All(cv.entity_ids, vol.Length(min=1)),
-        vol.Required("favourite"): vol.All(cv.string, vol.Length(min=1)),
-        vol.Optional("enqueue"): vol.In(feed.LINED_UP),
+        **ROOM,
+        vol.Required("query"): vol.All(cv.string, vol.Length(min=1, max=100)),
+        vol.Optional("limit", default=5): vol.All(
+            vol.Coerce(int), vol.Range(min=1, max=20)
+        ),
     }
 )
 
@@ -201,12 +239,55 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         # Who asked, for the log: the person who pressed a button, or nobody's hand.
         asker = call.context.user_id
         user = await hass.auth.async_get_user(asker) if asker else None
+        found = (
+            {key: call.data[key] for key in FOUND}
+            if "media_content_id" in call.data
+            else None
+        )
         return await feed.play(
             hass.data[page.FEED],
             may.who(hass, user),
             call.data["rooms"],
-            call.data["favourite"],
+            call.data.get("favourite"),
+            found,
             call.data.get("enqueue"),
+            call.data.get("volume"),
+        )
+
+    def a_room(call: ServiceCall) -> str:
+        """The speaker to ask: the one named, or any of Sonos's."""
+        if room := call.data.get("room"):
+            return room
+        for entity in er.async_get(hass).entities.values():
+            sonos = entity.domain == "media_player" and entity.platform == "sonos"
+            if sonos and not entity.disabled:
+                return entity.entity_id
+        raise HomeAssistantError("Home Assistant has no Sonos speaker to ask")
+
+    async def favourites(call: ServiceCall) -> ServiceResponse:
+        return await lookup.favourites(hass, a_room(call))
+
+    async def search(call: ServiceCall) -> ServiceResponse:
+        asker = call.context.user_id
+        user = await hass.auth.async_get_user(asker) if asker else None
+        return await lookup.search(
+            hass,
+            may.who(hass, user),
+            a_room(call),
+            call.data["query"],
+            call.data["limit"],
+        )
+
+    for name, handler, schema in (
+        (FAVOURITES, favourites, FAVOURITES_SCHEMA),
+        (SEARCH, search, SEARCH_SCHEMA),
+    ):
+        hass.services.async_register(
+            DOMAIN,
+            name,
+            handler,
+            schema=schema,
+            supports_response=SupportsResponse.ONLY,
         )
 
     hass.services.async_register(

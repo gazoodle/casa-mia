@@ -557,12 +557,53 @@ data:
 `favourite` is the name of a favourite or a Sonos playlist as it is written in
 Jukebox's Favourites; capitals don't matter. With more than one room, the first leads
 and the others join it. Add `enqueue: next` or `enqueue: add` to line it up in the
-queue; without it, it plays now. A station always plays now.
+queue; without it, it plays now. A station always plays now. Add `volume: 20` to set
+each room to that volume before the music starts.
+
+The name need not be exact. If one favourite holds every word you gave, that one is
+played: `80s` plays "80s Hits" when no other favourite has "80s" in its name. When
+several fit, or none does, nothing is played and the action fails with the closest
+names, so a voice assistant can offer them.
 
 The action answers with what the speakers accepted, if the caller asks for a response:
 `favourite` (the name as Sonos has it), `station` (true for a radio station), `rooms`
-and `when` (`now`, `next` or `add`). When it can't play, it fails with the reason, for
-example that Sonos has no favourite of that name.
+and `when` (`now`, `next` or `add`). When it can't play, it fails with the reason.
+
+## Finding something to play from an automation or a voice assistant
+
+Two actions answer with what there is to play. Both need a response to be asked for.
+
+```yaml
+action: casa_mia_jukebox.favourites
+```
+
+answers with every favourite, radio station and Sonos playlist: its `title` (the name
+`play` takes), the `folder` Sonos keeps it in, and `station`.
+
+```yaml
+action: casa_mia_jukebox.search
+data:
+  query: abba gold
+```
+
+searches the music library and Spotify together and answers with a few of each kind
+(songs, albums, playlists) from each source. Each thing found has a `title`, who it is
+`by`, its `kind`, and a `media_content_id` and `media_content_type`. Give those two to
+`play` in place of `favourite` to play it:
+
+```yaml
+action: casa_mia_jukebox.play
+data:
+  media_content_id: spotify:album:1a2b3c
+  media_content_type: album
+  rooms:
+    - media_player.kitchen
+```
+
+A source that can't be searched comes back with the reason in `why`, beside the other
+source's results. `limit` changes how many of each kind are answered, 5 unless you
+say. Both actions take a `room`, the speaker to
+ask, and neither needs it: every speaker gives the same answer.
 
 Use this action and not the speaker's own `media_player.play_media`: it goes through
 Jukebox, so it is written in the log with who asked, and when a party is on it isn't

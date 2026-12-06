@@ -378,3 +378,32 @@ def test_a_new_order_is_asked_of_the_speaker_a_few_songs_at_a_time():
 
 def test_songs_that_are_in_a_playlist_twice_are_found_and_the_first_kept():
     assert tidy.repeats(["a", "b", "a", "c", "b", "a", ""]) == [2, 4, 5]
+
+
+SAVED = ["Harbour FM", "80s Hits", "Christmas Party", "Christmas Carols", "Jazz"]
+
+
+def test_a_name_is_the_saved_one_whatever_the_capitals():
+    assert pure.named(" harbour fm ", SAVED) == ("Harbour FM", [])
+
+
+def test_one_title_holding_every_word_asked_for_is_the_one_meant():
+    # A person rarely knows the whole name.
+    assert pure.named("80s", SAVED) == ("80s Hits", [])
+    assert pure.named("party christmas", SAVED) == ("Christmas Party", [])
+
+
+def test_several_that_fit_are_offered_and_none_is_chosen():
+    assert pure.named("christmas", SAVED) == (
+        None,
+        ["Christmas Party", "Christmas Carols"],
+    )
+
+
+def test_a_near_miss_is_offered_and_not_played():
+    assert pure.named("Harbor FM", SAVED) == (None, ["Harbour FM"])
+
+
+def test_a_name_like_nothing_saved_offers_nothing():
+    assert pure.named("Xmas", SAVED) == (None, [])
+    assert pure.named("  ", SAVED) == (None, [])

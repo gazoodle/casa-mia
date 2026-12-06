@@ -13,6 +13,7 @@ Measured on real speakers, 2026-11-23:
 
 from __future__ import annotations
 
+from difflib import get_close_matches
 from urllib.parse import urlsplit
 
 # A room's result.
@@ -84,3 +85,32 @@ def summary(rooms: dict[str, str]) -> str:
     if meant and played == len(meant):
         return ALL
     return PARTLY if played else NOTHING
+
+
+# How many near names a miss answers with: enough to choose from, said aloud or read.
+NEAR = 5
+
+
+def named(wanted: str, titles: list[str]) -> tuple[str | None, list[str]]:
+    """Which saved title a name means, or the closest ones when it means none.
+
+    The name as it is saved, whatever the capitals. Failing that, the one title that
+    holds every word asked for ("80s" for "80s Hits"), since a person rarely knows the
+    whole name. When several hold them, or none does, nothing is chosen: the caller is
+    given the near ones to offer. Only ever among the titles handed in, so a favourite
+    is never mistaken for something else in the house.
+    """
+    said = wanted.strip().casefold()
+    saved = {title.strip().casefold(): title for title in titles}
+    if said in saved:
+        return saved[said], []
+
+    words = said.split()
+    holding = [title for key, title in saved.items() if all(w in key for w in words)]
+    if words and len(holding) == 1:
+        return holding[0], []
+    if words and holding:
+        return None, holding[:NEAR]
+
+    close = get_close_matches(said, list(saved), n=NEAR, cutoff=0.6)
+    return None, [saved[key] for key in close]

@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .. import find, may, upnp
+from .. import find, may, pure, upnp
 from ..announce import address
 from ..may import Who
 from .common import FAVOURITE, NEW_MUSIC, PLAYLISTS, Refused
@@ -154,35 +154,63 @@ async def favourites(hass: HomeAssistant, entity: str) -> list[dict[str, Any]]:
 
 
 async def play(
-    feed: Feed, who: Who, rooms: list[str], name: str, enqueue: str | None
+    feed: Feed,
+    who: Who,
+    rooms: list[str],
+    name: str | None,
+    found: dict[str, str] | None,
+    enqueue: str | None,
+    volume: int | None,
 ) -> dict[str, Any]:
-    """Play a favourite or a Sonos playlist, by its name, in these rooms together: the
-    `play` action, for a dashboard button, an automation or a voice command. It goes
-    the way the page's own requests go (`do`), so it is logged with who asked and a
-    party doesn't take it for a guest's change. The first room leads; the others join
-    it. Without `enqueue` it plays now.
+    """Play something in these rooms together: the `play` action, for a dashboard
+    button, an automation or a voice command. It goes the way the page's own requests
+    go (`do`), so it is logged with who asked and a party doesn't take it for a guest's
+    change. The first room leads; the others join it. Without `enqueue` it plays now.
+
+    What is played is a favourite or a Sonos playlist by `name`, or `found`: the
+    address and kind a search answered with (the `search` action). A name need not be
+    exact (pure.named). One that fits nothing, or several, plays nothing and is refused
+    with the closest names, so that whoever asked can offer them.
+
+    `volume` sets each room's level first, so the music never starts at the old one.
 
     Answers with what the speakers accepted, for a caller that has to tell somebody:
-    the favourite as Sonos names it, whether it is a station, the rooms, and when it
-    plays. Not the speaker's state: straight after the request a Sonos speaker still
-    says it is idle or changing over, which would read as a failure."""
+    what it was, whether it is a station, the rooms, and when it plays. Not the
+    speaker's state: straight after the request a Sonos speaker still says it is idle
+    or changing over, which would read as a failure."""
     leader, *others = rooms
-    wanted = name.strip().casefold()
-    found = await favourites(feed.hass, leader)
-    match = next((f for f in found if f["title"].strip().casefold() == wanted), None)
-    if match is None:
-        raise Refused(f"Sonos has no favourite or playlist called '{name.strip()}'")
+    if found is not None:
+        what, live, said = found, False, {"media_content_id": found["media_content_id"]}
+    else:
+        match = await _favourite(feed.hass, leader, name or "")
+        what = {key: match[key] for key in ("media_content_id", "media_content_type")}
+        live, said = match["live"], {"favourite": match["title"]}
 
     for room in others:
         await do(feed, who, "join", leader, {"room": room})
-    what = {key: match[key] for key in ("media_content_id", "media_content_type")}
+    if volume is not None:
+        for room in rooms:
+            await do(feed, who, "volume", room, {"value": volume})
     # A station has no place in a queue: it plays now, whatever was asked.
-    where = {"enqueue": enqueue} if enqueue and not match["live"] else {}
+    where = {"enqueue": enqueue} if enqueue and not live else {}
     await do(feed, who, "play_media", leader, {**what, **where})
 
     return {
-        "favourite": match["title"],
-        "station": match["live"],
+        **said,
+        "station": live,
         "rooms": rooms,
         "when": where.get("enqueue", "now"),
+        **({"volume": volume} if volume is not None else {}),
     }
+
+
+async def _favourite(hass: HomeAssistant, room: str, name: str) -> dict[str, Any]:
+    """The favourite or playlist a name means, or a refusal that names the near ones."""
+    saved = await favourites(hass, room)
+    title, near = pure.named(name, [f["title"] for f in saved])
+    if title is None:
+        closest = f" The closest are: {'; '.join(near)}." if near else ""
+        raise Refused(
+            f"Sonos has no favourite or playlist called '{name.strip()}'.{closest}"
+        )
+    return next(f for f in saved if f["title"] == title)
