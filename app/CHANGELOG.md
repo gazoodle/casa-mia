@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.12.1-b5
+
+- **Jukebox: a refusal is no longer reported as a server error.** When an action can't
+  do what was asked (no favourite of that name, a guest not allowed to do it at a
+  party), a caller over Home Assistant's API was answered `500`, as if Jukebox had
+  failed. It is now answered `400` with the same words, and Home Assistant's log no
+  longer shows it as a fault of Jukebox's. Automations fail on it as before.
+
 ## 2026.12.1-b4
 
 - **Jukebox: two actions that answer what there is to play.**

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ServiceValidationError
 
 PLAYER = "media_player"
 SONOS = "sonos"
@@ -19,5 +19,14 @@ NEW_MUSIC = frozenset({"play_media", "queue_play", "queue_clear", "queue_back", 
 PLAYLISTS = "Playlists"
 
 
-class Refused(HomeAssistantError):
-    """Something the page asked for that can't be done, in words for the page."""
+class Refused(ServiceValidationError):
+    """Something asked for that can't be done, in words for whoever asked.
+
+    Home Assistant's own kind of error for a request that can't be met as it was
+    made, which is what every refusal here is: no favourite of that name, a guest
+    may not do this at a party. Raised from an action, Home Assistant answers its
+    caller with 400 and the words, and logs no fault of Jukebox's. As a plain
+    `HomeAssistantError` it answered 500, "the server failed", which was untrue and
+    told an assistant calling `play` that something had broken (owner, 2026-12-06).
+    It is still a `HomeAssistantError`, so everything that catches one catches this.
+    """

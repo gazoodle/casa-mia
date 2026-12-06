@@ -551,9 +551,11 @@ async def test_a_nearly_right_name_plays_what_it_means(hass, house, sent, shelve
 
 
 async def test_a_name_fitting_several_names_them(hass, house, sent, shelves):  # noqa: F811
-    from homeassistant.exceptions import HomeAssistantError
+    from homeassistant.exceptions import ServiceValidationError
 
-    with pytest.raises(HomeAssistantError, match="80s Hits; 80s Rock"):
+    # A request that can't be met as it was made, not a fault: Home Assistant
+    # answers its caller 400 with these words, and 500 for anything less exact.
+    with pytest.raises(ServiceValidationError, match="80s Hits; 80s Rock"):
         await _play(hass, rooms=[KITCHEN], favourite="80s")
 
     assert not [what for what, _ in sent if what == "play_media"]

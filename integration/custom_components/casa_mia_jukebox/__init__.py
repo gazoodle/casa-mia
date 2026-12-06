@@ -262,7 +262,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             sonos = entity.domain == "media_player" and entity.platform == "sonos"
             if sonos and not entity.disabled:
                 return entity.entity_id
-        raise HomeAssistantError("Home Assistant has no Sonos speaker to ask")
+        # Nothing failed: the question can't be asked in this house.
+        raise ServiceValidationError("Home Assistant has no Sonos speaker to ask")
 
     async def favourites(call: ServiceCall) -> ServiceResponse:
         return await lookup.favourites(hass, a_room(call))
