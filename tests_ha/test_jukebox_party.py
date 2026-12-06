@@ -454,11 +454,13 @@ async def test_the_play_action_goes_through_jukebox(hass, house, sent, caplog): 
         "casa_mia_jukebox", "play", play, blocking=True, return_response=True
     )
     # What the speakers accepted, with the favourite as Sonos names it.
+    # And how loud each room is: the porch has said nothing of its volume.
     assert answer == {
         "favourite": "Harbour FM",
         "station": True,
         "rooms": [KITCHEN, PORCH],
         "when": "now",
+        "volumes": {KITCHEN: 30},
     }
     assert sent == [
         ("join", {"entity_id": KITCHEN, "group_members": [PORCH]}),
@@ -570,7 +572,7 @@ async def test_what_was_found_plays_at_a_volume(hass, house, sent, shelves):  # 
         "station": False,
         "rooms": [PORCH],
         "when": "now",
-        "volume": 2,
+        "volumes": {PORCH: 2},
     }
     # Quiet first, then the music: it never starts at the old volume.
     assert [what for what, _ in sent[-2:]] == ["volume_set", "play_media"]
@@ -633,3 +635,18 @@ async def test_a_search_answers_a_few_of_each(hass, house, shelves):  # noqa: F8
     }
     # One search is one request to Spotify, not one for each kind.
     assert shelves.count(("spotify", "gold")) == 1
+
+
+async def test_play_says_when_a_room_is_silent(hass, house, sent, shelves):  # noqa: F811
+    """Music started at a volume of 0, or in a muted room, plays to nobody."""
+    hass.states.async_set(
+        PORCH,
+        "idle",
+        {"group_members": [PORCH], "volume_level": 0, "is_volume_muted": True},
+    )
+
+    found = {"media_content_id": "A:ALBUM/Gold 1", "media_content_type": "album"}
+    answer = await _play(hass, rooms=[PORCH], **found)
+
+    assert answer["volumes"] == {PORCH: 0}
+    assert answer["muted"] == [PORCH]

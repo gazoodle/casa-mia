@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.12.1-b6
+
+- **Jukebox: the play action answers with how loud each room is.** `volumes` gives
+  each room's volume from 0 to 100, and `muted` lists any room that is muted. An
+  assistant can then tell you the music is playing at a volume of 0, where before it
+  said only that it was playing. The `volume` this answer carried since b4, when one
+  was asked for, is now in `volumes`.
+
 ## 2026.12.1-b5
 
 - **Jukebox: a refusal is no longer reported as a server error.** When an action can't
@@ -26,6 +34,7 @@
   music starts.
 
 ## 2026.12.1-b3
+
 
 - **Jukebox: the play action answers with what it played.** `casa_mia_jukebox.play`
   now returns the favourite's name as Sonos has it, whether it is a station, the rooms

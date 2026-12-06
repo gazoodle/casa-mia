@@ -567,7 +567,10 @@ names, so a voice assistant can offer them.
 
 The action answers with what the speakers accepted, if the caller asks for a response:
 `favourite` (the name as Sonos has it), `station` (true for a radio station), `rooms`
-and `when` (`now`, `next` or `add`). When it can't play, it fails with the reason.
+and `when` (`now`, `next` or `add`). It also gives `volumes`, each room's volume from 0
+to 100, and `muted`, the rooms that are muted, so that a voice assistant can say when
+the music is playing where nobody will hear it. When it can't play, it fails with the
+reason.
 
 ## Finding something to play from an automation or a voice assistant
 

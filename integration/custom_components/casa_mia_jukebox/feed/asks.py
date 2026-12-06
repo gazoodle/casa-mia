@@ -175,9 +175,14 @@ async def play(
     `volume` sets each room's level first, so the music never starts at the old one.
 
     Answers with what the speakers accepted, for a caller that has to tell somebody:
-    what it was, whether it is a station, the rooms, and when it plays. Not the
-    speaker's state: straight after the request a Sonos speaker still says it is idle
-    or changing over, which would read as a failure."""
+    what it was, whether it is a station, the rooms, and when it plays. Not whether
+    the speaker is playing yet: straight after the request a Sonos speaker still says
+    it is idle or changing over, which would read as a failure.
+
+    And how loud each room is, with any that is muted, because music started at a
+    volume of 0 plays to nobody and the caller would otherwise say only that it is
+    playing (owner, 2026-12-06). A volume doesn't change on being asked to play, so
+    Home Assistant's own figure for it is good at once."""
     leader, *others = rooms
     if found is not None:
         what, live, said = found, False, {"media_content_id": found["media_content_id"]}
@@ -195,13 +200,38 @@ async def play(
     where = {"enqueue": enqueue} if enqueue and not live else {}
     await do(feed, who, "play_media", leader, {**what, **where})
 
+    volumes, muted = _loudness(feed.hass, rooms, volume)
     return {
         **said,
         "station": live,
         "rooms": rooms,
         "when": where.get("enqueue", "now"),
-        **({"volume": volume} if volume is not None else {}),
+        "volumes": volumes,
+        **({"muted": muted} if muted else {}),
     }
+
+
+def _loudness(
+    hass: HomeAssistant, rooms: list[str], asked: int | None
+) -> tuple[dict[str, int], list[str]]:
+    """Each room's volume from 0 to 100, and the rooms that are muted.
+
+    The volume just asked for is the answer where one was: Home Assistant's own
+    figure follows the speaker a moment later. A room it has no figure for is left
+    out."""
+    volumes: dict[str, int] = {}
+    muted: list[str] = []
+    for room in rooms:
+        state = hass.states.get(room)
+        known = state.attributes if state is not None else {}
+        level = known.get("volume_level")
+        if asked is not None:
+            volumes[room] = asked
+        elif isinstance(level, int | float):
+            volumes[room] = round(level * 100)
+        if known.get("is_volume_muted"):
+            muted.append(room)
+    return volumes, muted
 
 
 async def _favourite(hass: HomeAssistant, room: str, name: str) -> dict[str, Any]:
