@@ -10,7 +10,17 @@ listed in Jukebox's options. Changes arrive as Home Assistant's own state events
 FOUR); nothing is polled.
 """
 
-from .asks import CONTROLS, control, do, favourites, play, queue
+from .asks import (
+    CONTROL_WITH,
+    CONTROLS,
+    REPEATS,
+    control,
+    do,
+    favourites,
+    lined_up,
+    play,
+    queue,
+)
 from .common import (
     ENQUEUE,
     FAVOURITE,
@@ -27,18 +37,21 @@ from .model import Feed
 __all__ = [
     "ACTIONS",
     "CONTROLS",
+    "CONTROL_WITH",
     "ENQUEUE",
     "FAVOURITE",
     "LINED_UP",
     "NEW_MUSIC",
     "PLAYER",
     "PLAYLISTS",
+    "REPEATS",
     "SONOS",
     "Feed",
     "Refused",
     "control",
     "do",
     "favourites",
+    "lined_up",
     "play",
     "queue",
 ]

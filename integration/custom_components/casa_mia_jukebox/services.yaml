@@ -82,6 +82,25 @@ search:
         number:
           min: 1
           max: 20
+queue:
+  fields:
+    room:
+      required: true
+      selector:
+        entity:
+          domain: media_player
+          integration: sonos
+    start:
+      selector:
+        number:
+          min: 1
+          mode: box
+    limit:
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 50
 control:
   fields:
     rooms:
@@ -106,6 +125,13 @@ control:
             - unmute
             - join
             - leave
+            - clear_queue
+            - restore_queue
+            - shuffle
+            - unshuffle
+            - repeat
+            - seek
+            - play_from
           translation_key: control
     volume:
       selector:
@@ -118,3 +144,22 @@ control:
         entity:
           domain: media_player
           integration: sonos
+    repeat:
+      selector:
+        select:
+          options:
+            - "off"
+            - all
+            - one
+          translation_key: repeat
+    seconds:
+      selector:
+        number:
+          min: 0
+          mode: box
+          unit_of_measurement: s
+    song:
+      selector:
+        number:
+          min: 1
+          mode: box

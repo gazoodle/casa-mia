@@ -319,9 +319,27 @@
         }
       }
     },
+    "queue": {
+      "name": "List the queue",
+      "description": "Answers with what is queued where a room is playing: the number of the song that is playing, how many songs there are, and a few of them from that song on, each with its number, title, artist and album.",
+      "fields": {
+        "room": {
+          "name": "Room",
+          "description": "The Sonos speaker whose queue to list. Rooms playing together have one queue."
+        },
+        "start": {
+          "name": "From song",
+          "description": "The number of the song to list from. Left out, the list starts at the song that is playing."
+        },
+        "limit": {
+          "name": "How many",
+          "description": "The most songs to answer with."
+        }
+      }
+    },
     "control": {
       "name": "Control",
-      "description": "Changes what is already playing in one or more rooms: pause, resume, stop, skip, volume, mute, or bring a room into another room's music. It goes through Jukebox, so it is logged and a party doesn't put it back. The answer says how loud each room is.",
+      "description": "Changes what is already playing in one or more rooms: pause, resume, stop, skip, volume, mute, bring a room into another room's music, clear the queue or put it back, shuffle, repeat, move within the song, or play from another song of the queue. It goes through Jukebox, so it is logged and a party doesn't put it back. The answer says how loud each room is.",
       "fields": {
         "rooms": {
           "name": "Rooms",
@@ -338,6 +356,18 @@
         "to": {
           "name": "Join",
           "description": "For Join: the room whose music the rooms join."
+        },
+        "repeat": {
+          "name": "Repeat",
+          "description": "For Repeat: the whole queue, the one song, or off."
+        },
+        "seconds": {
+          "name": "Seconds",
+          "description": "For Go to a place in the song: how many seconds from its start."
+        },
+        "song": {
+          "name": "Song",
+          "description": "For Play from a song: its number in the queue, as the queue action answers it."
         }
       }
     }
@@ -360,7 +390,21 @@
         "mute": "Mute",
         "unmute": "Unmute",
         "join": "Join another room's music",
-        "leave": "Leave the group"
+        "leave": "Leave the group",
+        "clear_queue": "Clear the queue",
+        "restore_queue": "Put the queue back",
+        "shuffle": "Shuffle",
+        "unshuffle": "Stop shuffling",
+        "repeat": "Repeat",
+        "seek": "Go to a place in the song",
+        "play_from": "Play from a song of the queue"
+      }
+    },
+    "repeat": {
+      "options": {
+        "off": "Off",
+        "all": "The whole queue",
+        "one": "The one song"
       }
     }
   }

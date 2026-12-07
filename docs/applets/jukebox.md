@@ -602,6 +602,36 @@ playing together are asked once between them. The action answers with the rooms 
 `volumes`, how loud each is now, and `muted` for any that are muted. Like `play`, it
 goes through Jukebox: it is logged with who asked, and a party doesn't put it back.
 
+The same action changes the queue and how it is played. These too are asked once of
+rooms that are playing together:
+
+| `action` | What it does | Give it |
+| --- | --- | --- |
+| `clear_queue` | Empties the queue. Jukebox keeps a copy first. | |
+| `restore_queue` | Puts back the queue that was last cleared or replaced. | |
+| `shuffle`, `unshuffle` | Turns shuffle on or off. | |
+| `repeat` | Repeats the whole queue, the one song, or nothing. | `repeat`: `all`, `one` or `off` |
+| `seek` | Goes to a place in the song that is playing. | `seconds`, from the song's start |
+| `play_from` | Plays the queue from another song. | `song`, its number in the queue |
+
+## Reading the queue from an automation or a voice assistant
+
+```yaml
+action: casa_mia_jukebox.queue
+data:
+  room: media_player.kitchen
+```
+
+This answers with what is queued where the room is playing, and needs a response to be
+asked for. `playing` is the number of the song that is playing, `total` is how many
+songs the queue holds, and `shuffle` and `repeat` say how it is being played. `songs`
+is ten songs from the one that is playing, each with `song` (its number in the queue),
+`title`, `by` and `album`. Add `limit` for more or fewer, up to 50, and `start` to list
+from another song number.
+
+When a radio station is playing, or nothing is, `playing` is empty and the list starts
+at the first song: the queue is still there, though it isn't what plays.
+
 ## Finding something to play from an automation or a voice assistant
 
 Two actions answer with what there is to play. Both need a response to be asked for.

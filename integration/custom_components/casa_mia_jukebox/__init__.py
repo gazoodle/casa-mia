@@ -60,6 +60,7 @@ from .const import (
     FAVOURITES,
     INSTALLED_EVENT,
     PLAY,
+    QUEUE,
     SEARCH,
     URL,
 )
@@ -98,13 +99,27 @@ PLAY_SCHEMA = vol.All(
     _one_thing,
 )
 # The `control` action: what is already playing, changed. `to` is the room whose
-# music the rooms join.
+# music the rooms join, `seconds` how far into the song to go, and `song` the number
+# in the queue to play from.
 CONTROL_SCHEMA = vol.Schema(
     {
         vol.Required("rooms"): vol.All(cv.entity_ids, vol.Length(min=1)),
         vol.Required("action"): vol.In(feed.CONTROLS),
         vol.Optional("volume"): vol.All(vol.Coerce(int), vol.Range(min=0, max=100)),
         vol.Optional("to"): cv.entity_id,
+        vol.Optional("repeat"): vol.In(feed.REPEATS),
+        vol.Optional("seconds"): vol.All(vol.Coerce(int), vol.Range(min=0)),
+        vol.Optional("song"): vol.All(vol.Coerce(int), vol.Range(min=1)),
+    }
+)
+# The `queue` action: what is lined up where `room` is playing, a few songs at a time.
+QUEUE_SCHEMA = vol.Schema(
+    {
+        vol.Required("room"): cv.entity_id,
+        vol.Optional("start"): vol.All(vol.Coerce(int), vol.Range(min=1)),
+        vol.Optional("limit", default=10): vol.All(
+            vol.Coerce(int), vol.Range(min=1, max=50)
+        ),
     }
 )
 # What there is to play. `room` is the speaker asked: any one will do, since the
@@ -273,8 +288,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             may.who(hass, user),
             call.data["rooms"],
             call.data["action"],
-            call.data.get("volume"),
-            call.data.get("to"),
+            {key: call.data.get(key) for key in feed.CONTROL_WITH},
         )
 
     hass.services.async_register(
@@ -310,9 +324,18 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data["limit"],
         )
 
+    async def queue(call: ServiceCall) -> ServiceResponse:
+        return await feed.lined_up(
+            hass.data[page.FEED],
+            call.data["room"],
+            call.data.get("start"),
+            call.data["limit"],
+        )
+
     for name, handler, schema in (
         (FAVOURITES, favourites, FAVOURITES_SCHEMA),
         (SEARCH, search, SEARCH_SCHEMA),
+        (QUEUE, queue, QUEUE_SCHEMA),
     ):
         hass.services.async_register(
             DOMAIN,

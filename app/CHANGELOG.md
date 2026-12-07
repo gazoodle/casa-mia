@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026.12.1-b9
+
+- **Jukebox: the queue can be read and changed by an automation or a voice
+  assistant.** A new action, `casa_mia_jukebox.queue`, answers with the song that is
+  playing and the songs after it, a few at a time. `casa_mia_jukebox.control` now
+  also clears the queue and puts it back, turns shuffle on and off, sets repeat,
+  moves within the song, and plays from another song of the queue. Until now an
+  assistant asked "what's next?" or "clear the queue" had nothing to call.
+
 ## 2026.12.1-b8
 
 - **Jukebox: an action that changes what is already playing.**
