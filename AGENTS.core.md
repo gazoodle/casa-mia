@@ -267,3 +267,10 @@ Existing approved health checks stay. Time-based work (a date coming due) is not
 - Before editing, list the files you intend to touch and why.
 - After editing, list the changed files, the tests run and their results, and any notes.
   Summarise useful failures only. Don't paste whole logs.
+- **Open a big report with a TL;DR (owner, 2026-12-07).** The first line gives the verdict:
+  problem or no problem, go or no go, and what it applies to. The detail follows. In a
+  comparison, say which tool or run each figure comes from and which one is the trusted
+  reference, and say outright when a non-zero figure is expected and harmless. Short replies
+  don't need one. Why: in 2026-12 a before/now/reference table left the owner unable to tell
+  whether anything was wrong. It read as a regression in work already verified, when the
+  "before" figures were only the errors of a tool written that day.
