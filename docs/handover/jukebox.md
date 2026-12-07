@@ -249,10 +249,15 @@ search, the party lock, sensors) and what was measured for it are in `BACKLOG.md
 - **Sonos cuts off a Spotify song reached from a library song** (2026-12-07, owner:
   "work around this horribleness"): measured 9 of 9 cut at 41 to 44 s, then a skip of
   one or two songs, with nothing in HA asking; every other move played through, and the
-  same song started with `queue_play` played whole every time. `stumble.py` listens to
-  the Sonos rooms for as long as HA runs and sends `sonos.play_queue` for the song when
-  `pure.stumbled` says the coordinator made that move by itself. Not proven on the box
-  yet that a restart a second after the move holds, as the hand starts did.
+  same song started with `queue_play` played whole every time. Reported to Sonos
+  on 2026-12-07. A workaround was tried in 2026.12.1-b10 and taken out in b11:
+  a listener sent `sonos.play_queue` for the song as soon as the coordinator's state
+  showed a library song followed by the next song, from Spotify. It failed twice over.
+  A state change can't tell the speaker's own move from a Next pressed in Jukebox or
+  the Sonos app, and a `play_queue` sent 0.1 s after the song began made the speaker
+  give up on it 2.4 s in and skip. Before trying again, prove by hand that a restart
+  some seconds in holds, and leave alone any move that follows a request in
+  `feed.asks`.
 - **With Love it or Loathe it** (`love.py`): no code is shared. Jukebox reads the
   `players` attribute of its Last match sensors (found in the entity registry by
   platform): what was last done to each player, why, and whether it is in force

@@ -4,8 +4,8 @@
     "version": "2026.11.16"
   },
   "casa_mia": {
-    "digest": "c0721b90b7c830b44fae5d255588a79e133ead542da3e98f7822a61601eeefc6",
-    "version": "2026.12.1-b1"
+    "digest": "f769a38c6f856224f354fc635d5b476aad6c0a6e875119aeb48dd979124dd9bf",
+    "version": "2026.12.1-b11"
   },
   "casa_mia_commander": {
     "digest": "850660e0adaf9fe7a485e6547f194308295e55c388e7953b5f2a698bd0c4c079",
@@ -24,8 +24,8 @@
     "version": "2026.11.14"
   },
   "casa_mia_jukebox": {
-    "digest": "30bc24bc5e8bb8d8abc218bf81fee5ae2bd9e5c4436dde7dd2c0d39c70155078",
-    "version": "2026.12.1-b10"
+    "digest": "d23b67bf0d83d0b2b5bc1f9087187fe36f2c73ac513f1498bdc2b83b3ae34b69",
+    "version": "2026.12.1-b11"
   },
   "casa_mia_love_or_loathe": {
     "digest": "b9a04a6f44a364a41f2fd658500429ef27f5a60317919a4ebb9da7e3afbfcc25",

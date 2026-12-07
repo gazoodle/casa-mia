@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026.12.1-b11
+
+- Trial on Home Assistant 2026.12.0: read Velux rain sensors in the background during startup.
+- **Jukebox: the restart of a Spotify song that Sonos would cut off is taken out.** It
+  came in with 2026.12.1-b10 and made things worse. It couldn't tell a song the speaker
+  reached by itself from one you skipped to, and starting a song again in its first
+  moment made the speaker give up on it and skip on. The fault in the speaker is still
+  there, and the guide's Limits say what it does.
+
 ## 2026.12.1-b10
 
 - **Jukebox: a Spotify song that Sonos would cut off is started again.** When a Sonos

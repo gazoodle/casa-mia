@@ -23,7 +23,6 @@ from ..kept import Kept
 from ..love import Love
 from ..may import Who
 from ..party import Parties
-from ..stumble import Stumble
 from ..undo import Undo
 from .common import PLAYER, SONOS
 
@@ -44,8 +43,6 @@ class Feed:
         self._due = False
         self.love = Love(hass, self._love_changed)
         self.parties = Parties(hass, self._changed, self.love.acting)
-        # Starts again a Spotify song that a speaker would cut off (stumble.py).
-        self.stumble = Stumble(hass, lambda: self.rooms)
         # A station's name and picture where Home Assistant has none, as the speaker
         # gave them: {room: (the stream it was asked about, name, picture)}. Asked once
         # for each stream, when a speaker is seen on it, never on a timer.

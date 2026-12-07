@@ -808,10 +808,11 @@ restart, and each browser keeps it for a year.
 - If the quiet-hours entity is missing or unavailable, announcements are played.
 - A Sonos speaker that goes on by itself from a song in your music library to a song
   from Spotify cuts the Spotify song off about 44 seconds in, and skips on by one song
-  or two. Jukebox works round this: as soon as the speaker reaches such a song, it
-  starts it again, as **Play** on a song in the queue does, and the song then plays to
-  the end. You hear the first second of it twice. This happens in every room, whether
-  or not the page is open, and each time is written in Home Assistant's log.
+  or two. Nothing in Home Assistant asks for this: it is a fault in the speaker, and
+  Jukebox has no way round it yet. The same song plays to the end when you start it
+  yourself with **Play** on its row in the queue. Until Sonos fixes it, a playlist
+  that keeps its Spotify songs together and its library songs together is cut off
+  once each time round at most.
 
 ## Why not Music Assistant?
 

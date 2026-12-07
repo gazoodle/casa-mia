@@ -13,9 +13,7 @@ Measured on real speakers, 2026-11-23:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from difflib import get_close_matches
-from typing import Any
 from urllib.parse import urlsplit
 
 # A room's result.
@@ -116,42 +114,3 @@ def named(wanted: str, titles: list[str]) -> tuple[str | None, list[str]]:
 
     close = get_close_matches(said, list(saved), n=NEAR, cutoff=0.6)
     return None, [saved[key] for key in close]
-
-
-# A Sonos speaker that goes on by itself from a song of the music library to a song from
-# Spotify cuts the Spotify song off partway (41 to 44 s in, every time, measured on a
-# real speaker 2026-12-03 and 2026-12-07), then skips on by one song or two. Spotify to
-# Spotify, Spotify to library and library to library played through; the same song
-# started by hand, with Jukebox's "play song N", played whole every time (stumble.py).
-LIBRARY = "x-file-cifs:"
-SPOTIFY_SONG = "x-sonos-spotify:"
-
-
-def stumbled(
-    entity: str,
-    was: tuple[str, Mapping[str, Any]],
-    now: tuple[str, Mapping[str, Any]],
-) -> int | None:
-    """The queue's song number (from 1) to start again by hand, when a speaker has just
-    gone on by itself from a library song to the next song in its queue and that is a
-    Spotify song. None for anything else. `was` and `now` are the player's state and
-    attributes before and after; only a group's coordinator answers, since every room
-    of a group reports the same move.
-
-    ponytail: only a library file before, as seen. Widen it if another source is heard
-    to do the same."""
-    (was_state, before), (now_state, after) = was, now
-    members = after.get("group_members") or [entity]
-    if was_state != "playing" or now_state != "playing" or members[0] != entity:
-        return None
-    if not str(before.get("media_content_id") or "").startswith(LIBRARY):
-        return None
-    if not str(after.get("media_content_id") or "").startswith(SPOTIFY_SONG):
-        return None
-
-    left, reached = before.get("queue_position"), after.get("queue_position")
-    size = after.get("queue_size")
-    if not isinstance(left, int) or not isinstance(reached, int):
-        return None
-    went_on = reached == left + 1 or (reached == 1 and left == size)
-    return reached if went_on else None

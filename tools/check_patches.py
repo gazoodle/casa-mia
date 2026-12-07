@@ -49,6 +49,7 @@ FILES = (
     "homeassistant/components/camera/webrtc.py",  # WebRTCError
     "homeassistant/components/websocket_api/connection.py",  # current_connection
     "homeassistant/components/unifiprotect/camera.py",  # ProtectCamera
+    "homeassistant/components/velux/binary_sensor.py",  # VeluxRainSensor
 )
 
 
@@ -144,7 +145,7 @@ def main(argv: list[str]) -> int:
         sys.stdout.writelines(diff)
         print(
             "\nThe files the patches reach into changed. Read the changes against "
-            "casa_mia_intercom/patches.py and casa_mia_protect_talkback/patches.py; when "
+            "the relevant Casa Mia patches; when "
             "the patches still hold, run again with --accept."
         )
         return 1

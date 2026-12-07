@@ -72,7 +72,9 @@ descriptions and the docs.
   before touching the layout.
 - **Patches on HA's code** (Intercom, Protect Talkback): on each HA release run
   `.venv/bin/python tools/check_patches.py` (bump first); `CHECKED` in
-  `casa_mia/patching.py` lists the releases checked.
+  `casa_mia/patching.py` lists the releases checked. The Velux startup trial is confined
+  to HA 2026.12.0. Check the startup log for patch installation, the setup timing and
+  the first rain readings. Remove the trial when HA ships the fix.
 - **Jukebox:** adds no media players; every room stays the Sonos entity. Everything the
   page does goes through `feed.do`. Every Spotify Web API request goes through
   `spotify.asked`, which counts it and honours Spotify's waits (kept across restarts).
