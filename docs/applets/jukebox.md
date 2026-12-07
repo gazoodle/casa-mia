@@ -806,6 +806,12 @@ restart, and each browser keeps it for a year.
   it ends. Home Assistant must be able to reach the speakers on that port, which it
   already must for the Sonos integration's own announcements.
 - If the quiet-hours entity is missing or unavailable, announcements are played.
+- A Sonos speaker that goes on by itself from a song in your music library to a song
+  from Spotify cuts the Spotify song off about 44 seconds in, and skips on by one song
+  or two. Jukebox works round this: as soon as the speaker reaches such a song, it
+  starts it again, as **Play** on a song in the queue does, and the song then plays to
+  the end. You hear the first second of it twice. This happens in every room, whether
+  or not the page is open, and each time is written in Home Assistant's log.
 
 ## Why not Music Assistant?
 

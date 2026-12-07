@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026.12.1-b10
+
+- **Jukebox: a Spotify song that Sonos would cut off is started again.** When a Sonos
+  speaker went on by itself from a song in your music library to a song from Spotify,
+  it stopped the Spotify song about 44 seconds in and skipped on by one song or two.
+  Nothing told it to: it is a fault in the speaker. The same song started by hand played
+  to the end every time, so Jukebox now starts it again by hand as soon as the speaker
+  reaches it. You hear its first second twice. Each restart is written in the log.
+
 ## 2026.12.1-b9
 
 - **Jukebox: the queue can be read and changed by an automation or a voice

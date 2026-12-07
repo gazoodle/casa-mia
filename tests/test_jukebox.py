@@ -407,3 +407,38 @@ def test_a_near_miss_is_offered_and_not_played():
 def test_a_name_like_nothing_saved_offers_nothing():
     assert pure.named("Xmas", SAVED) == (None, [])
     assert pure.named("  ", SAVED) == (None, [])
+
+
+def test_a_spotify_song_reached_by_itself_from_a_library_song_is_started_again():
+    """A Sonos speaker cuts such a song off partway (pure.stumbled)."""
+    room = "media_player.attic"
+    library = "x-file-cifs://192.0.2.9/music/song.mp3"
+    spotify = "x-sonos-spotify:spotify%3atrack%3aabc?sid=9&flags=8232&sn=10"
+
+    def at(song, address, state="playing", size=11, **more):
+        return state, {
+            "queue_position": song,
+            "queue_size": size,
+            "media_content_id": address,
+            **more,
+        }
+
+    assert pure.stumbled(room, at(6, library), at(7, spotify)) == 7
+    # Round from the last song to the first, with repeat on.
+    assert pure.stumbled(room, at(11, library), at(1, spotify)) == 1
+
+    # Every other move plays through, so is left alone.
+    assert pure.stumbled(room, at(6, spotify), at(7, spotify)) is None
+    assert pure.stumbled(room, at(6, library), at(7, library)) is None
+    assert pure.stumbled(room, at(7, spotify), at(8, library)) is None
+    # Chosen by hand (not the next song), or not playing on.
+    assert pure.stumbled(room, at(2, library), at(7, spotify)) is None
+    assert pure.stumbled(room, at(6, library, "paused"), at(7, spotify)) is None
+    assert pure.stumbled(room, at(6, library), at(7, spotify, "paused")) is None
+    # Started again: the same song, so nothing more.
+    assert pure.stumbled(room, at(7, spotify), at(7, spotify)) is None
+    # Only the group's coordinator answers for it.
+    led = ["media_player.kitchen", room]
+    assert (
+        pure.stumbled(room, at(6, library), at(7, spotify, group_members=led)) is None
+    )
