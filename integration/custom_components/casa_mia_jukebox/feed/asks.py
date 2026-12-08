@@ -381,10 +381,33 @@ _CONTROL: dict[str, _Controlled] = {
             ask, "song", "Say which song of the queue to play from, as `song`"
         ),
     ),
+    # One song of the queue moved or taken out, by its number as `queue` answers it.
+    "move": lambda feed, who, rooms, ask: _each_group(
+        feed,
+        who,
+        rooms,
+        "queue_move",
+        value=_given(ask, "song", "Say which song of the queue to move, as `song`"),
+        to=_given(ask, "place", "Say what number the song is to have, as `place`"),
+    ),
+    "remove": lambda feed, who, rooms, ask: _each_group(
+        feed,
+        who,
+        rooms,
+        "queue_remove",
+        value=_given(ask, "song", "Say which song of the queue to take out, as `song`"),
+    ),
+    "save_queue": lambda feed, who, rooms, ask: _each_group(
+        feed,
+        who,
+        rooms,
+        "queue_save",
+        name=_given(ask, "name", "Say what to call the playlist, as `name`"),
+    ),
 }
 CONTROLS = tuple(_CONTROL)
 # What an action may need to be given with it, each for the actions that say so.
-CONTROL_WITH = ("volume", "to", "repeat", "seconds", "song")
+CONTROL_WITH = ("volume", "to", "repeat", "seconds", "song", "place", "name")
 REPEATS = ("off", "all", "one")
 
 

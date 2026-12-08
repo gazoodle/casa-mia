@@ -460,3 +460,21 @@ def test_a_spotify_song_reached_by_itself_from_a_library_song_is_started_again()
     # Only the group's coordinator answers for it.
     led = ["media_player.kitchen", room]
     assert stumbled(at(6, library), at(7, spotify, group_members=led)) is None
+
+
+def test_a_title_wholly_inside_what_was_asked_for_is_the_one_meant():
+    # A person says what kind of thing it is, and the saved name doesn't.
+    assert pure.named("the jazz playlist", SAVED) == ("Jazz", [])
+    assert pure.named("Harbour FM radio", SAVED) == ("Harbour FM", [])
+    # Whole words only.
+    assert pure.named("jazzy playlist", SAVED) == (None, [])
+
+
+def test_several_titles_inside_what_was_asked_for_are_offered():
+    assert pure.named("jazz or harbour fm", SAVED) == (None, ["Harbour FM", "Jazz"])
+
+
+def test_a_spoken_name_has_no_apostrophe():
+    saved = ["Dana's", "Dana's Road Trip"]
+    assert pure.named("danas", saved) == ("Dana's", [])
+    assert pure.named("Danas playlist", saved) == ("Dana's", [])

@@ -7,6 +7,7 @@ PLAY = "play"
 CONTROL = "control"
 FAVOURITES = "favourites"
 SEARCH = "search"
+OPEN = "open"
 QUEUE = "queue"
 # Fired after each announcement, with what was asked and each room's result.
 EVENT = "casa_mia_jukebox_announced"

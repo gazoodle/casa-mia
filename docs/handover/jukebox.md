@@ -280,6 +280,16 @@ search, the party lock, sensors) and what was measured for it are in `BACKLOG.md
   `find.opened` (Spotify's dev-mode rules from 2026-03: another account's playlist is
   403, an artist's albums 10 a page, `ARTIST_ALBUMS` 50 shown); an artist can't be
   played (no share link).
+- **The actions for an assistant** (`lookup.py`, `feed/asks.py`; 2026.12.1-b13):
+  `favourites`, `search`, `open`, `queue`, `play` and `control`. A thing found is
+  answered with a short `ref` (`lookup.Refs`: Spotify's own name, or `lib:` and eight
+  characters of a hash, remembered in memory only), which `play` and `open` take.
+  `open` is `find.browse`, so it opens a library artist or album and a thing of
+  Spotify's alike. `control` has `move`, `remove` and `save_queue`, which are the
+  page's `queue_move`, `queue_remove` and `queue_save` through `do`. A favourite's
+  name is matched by `pure.named`. Tests: `tests_ha/test_jukebox_lookup.py` and
+  `test_jukebox_queue_action.py`. Not tried on a real speaker in b13: `open` of a
+  library artist, and the three queue changes asked through `control`.
 - **The playlists in Favourites are read from the speaker** (`upnp.playlists`), and one
   is played in place of the queue by the speaker too. HA renews its list of Sonos
   playlists only when a favourite changes, so it misses one saved or deleted since

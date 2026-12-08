@@ -613,6 +613,11 @@ rooms that are playing together:
 | `repeat` | Repeats the whole queue, the one song, or nothing. | `repeat`: `all`, `one` or `off` |
 | `seek` | Goes to a place in the song that is playing. | `seconds`, from the song's start |
 | `play_from` | Plays the queue from another song. | `song`, its number in the queue |
+| `move` | Moves one song to another place in the queue. | `song`, its number, and `place`, the number it is to have |
+| `remove` | Takes one song out of the queue. | `song`, its number in the queue |
+| `save_queue` | Saves the queue as a new Sonos playlist. | `name`, what to call the playlist |
+
+Read the queue again after a `move` or a `remove`: the songs after it have new numbers.
 
 ## Reading the queue from an automation or a voice assistant
 
@@ -650,18 +655,41 @@ data:
 ```
 
 searches the music library and Spotify together and answers with a few of each kind
-(songs, albums, playlists) from each source. Each thing found has a `title`, who it is
-`by`, its `kind`, and a `media_content_id` and `media_content_type`. Give those two to
-`play` in place of `favourite` to play it:
+(songs, albums, playlists, artists) from each source. Each thing found has a `title`,
+who it is `by` when that is known, its `kind`, and a `ref`: a short name for it. Give
+the `ref` to `play` in place of `favourite` to play it:
 
 ```yaml
 action: casa_mia_jukebox.play
 data:
-  media_content_id: spotify:album:1a2b3c
-  media_content_type: album
+  ref: spotify:album:1a2b3c
   rooms:
     - media_player.kitchen
 ```
+
+A `ref` is Spotify's own name for a thing of Spotify's, and `lib:` with eight
+characters for a thing of the music library. A library `ref` is remembered until Home
+Assistant restarts. After that `play` refuses it and says to search again.
+
+A thing that holds more says `open: true`: an artist, an album or a playlist. The
+`open` action lists what it holds:
+
+```yaml
+action: casa_mia_jukebox.open
+data:
+  ref: lib:4f1c2a9e
+```
+
+This answers with the thing's `title` and its `items`, each with a `ref` of its own to
+play or to open in turn. Opening an artist lists the albums, and opening an album
+lists its songs. The music library names an artist without saying what the artist
+made, so opening the artist is how to see their albums. `limit` is how many to list,
+20 unless you say and 50 at most; `total` says how many there are when that is more.
+An artist of Spotify's says `play: false`, because Sonos can't play one: open it and
+play an album.
+
+`play` still takes a `media_content_id` and `media_content_type` together, for an
+automation that knows a thing's own address.
 
 A source that can't be searched comes back with the reason in `why`, beside the other
 source's results. `limit` changes how many of each kind are answered, 5 unless you

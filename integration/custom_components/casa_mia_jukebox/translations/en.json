@@ -288,6 +288,10 @@
         "volume": {
           "name": "Volume",
           "description": "Set each room to this volume before it plays."
+        },
+        "ref": {
+          "name": "Ref",
+          "description": "What the search or open action answered for the thing to play. In place of a favourite's name."
         }
       }
     },
@@ -303,7 +307,7 @@
     },
     "search": {
       "name": "Search",
-      "description": "Searches the music library and Spotify together. Answers with a few of each kind from each, with the address and kind the play action plays one by. A source that can't be searched comes with the reason.",
+      "description": "Searches the music library and Spotify together. Answers with a few of each kind from each, each with the ref the play action plays it by and the open action opens it by. A source that can't be searched comes with the reason.",
       "fields": {
         "query": {
           "name": "Search for",
@@ -316,6 +320,24 @@
         "limit": {
           "name": "How many",
           "description": "How many of each kind to answer with, from each source."
+        }
+      }
+    },
+    "open": {
+      "name": "Open",
+      "description": "Lists what a thing found holds: an artist's albums, or the songs of an album or a playlist. The music library names an artist without saying what the artist made, so this is how to see it. Each thing listed has a ref of its own, to play or to open in turn.",
+      "fields": {
+        "ref": {
+          "name": "Ref",
+          "description": "What the search action, or this one, answered for the thing to open."
+        },
+        "room": {
+          "name": "Room",
+          "description": "The Sonos speaker to ask. Leave it out: any speaker gives the same answer."
+        },
+        "limit": {
+          "name": "How many",
+          "description": "How many to list. The answer says the total when there are more."
         }
       }
     },
@@ -339,7 +361,7 @@
     },
     "control": {
       "name": "Control",
-      "description": "Changes what is already playing in one or more rooms: pause, resume, stop, skip, volume, mute, bring a room into another room's music, clear the queue or put it back, shuffle, repeat, move within the song, or play from another song of the queue. It goes through Jukebox, so it is logged and a party doesn't put it back. The answer says how loud each room is.",
+      "description": "Changes what is already playing in one or more rooms: pause, resume, stop, skip, volume, mute, bring a room into another room's music, clear the queue or put it back, shuffle, repeat, move within the song, play from another song of the queue, move a song or take one out, or save the queue as a playlist. It goes through Jukebox, so it is logged and a party doesn't put it back. The answer says how loud each room is.",
       "fields": {
         "rooms": {
           "name": "Rooms",
@@ -367,7 +389,15 @@
         },
         "song": {
           "name": "Song",
-          "description": "For Play from a song: its number in the queue, as the queue action answers it."
+          "description": "For Play from a song, Move a song and Take a song out: its number in the queue, as the queue action answers it."
+        },
+        "place": {
+          "name": "Place",
+          "description": "For Move a song: the number it is to have in the queue."
+        },
+        "name": {
+          "name": "Name",
+          "description": "For Save the queue as a playlist: what to call the playlist."
         }
       }
     }
@@ -397,7 +427,10 @@
         "unshuffle": "Stop shuffling",
         "repeat": "Repeat",
         "seek": "Go to a place in the song",
-        "play_from": "Play from a song of the queue"
+        "play_from": "Play from a song of the queue",
+        "move": "Move a song in the queue",
+        "remove": "Take a song out of the queue",
+        "save_queue": "Save the queue as a playlist"
       }
     },
     "repeat": {

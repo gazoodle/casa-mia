@@ -43,6 +43,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
+from voluptuous.humanize import humanize_error
 
 from . import feed, lookup, may, page, pure
 from .announce import Jukebox
@@ -59,30 +60,51 @@ from .const import (
     DOMAIN,
     FAVOURITES,
     INSTALLED_EVENT,
+    OPEN,
     PLAY,
     QUEUE,
     SEARCH,
     URL,
 )
+from .feed.common import Refused
 from .restart_notice import async_check_restart, manifest_version
 
 _LOGGER = logging.getLogger(__name__)
-# The `play` action: a favourite by name, or what a search found by its address and
-# kind; in rooms; where in the queue (none: now); and how loud.
+# The `play` action: a favourite by name, or what a search found by its `ref`; in rooms;
+# where in the queue (none: now); and how loud. An automation that knows a thing's own
+# address gives that and its kind in place of a ref.
 FOUND = ("media_content_id", "media_content_type")
 
 
 def _one_thing(data: dict[str, Any]) -> dict[str, Any]:
-    """A favourite's name, or the address and kind of something found: one or the other,
-    and both halves of the second. A kind can't be told from an address, since the
+    """A favourite's name, a ref, or an address with its kind: exactly one of the three,
+    and both halves of the third. A kind can't be told from an address, since the
     library's addresses don't say it."""
     found = [key for key in FOUND if key in data]
-    if ("favourite" in data) == bool(found) or len(found) == 1:
+    ways = ("favourite" in data) + ("ref" in data) + bool(found)
+    if ways != 1 or len(found) == 1:
         raise vol.Invalid(
-            "Give a favourite's name, or both media_content_id and "
-            "media_content_type as the search action answered them"
+            "Give one of: a favourite's name as favourite; a ref as the search or "
+            "open action answered it; or both media_content_id and media_content_type"
         )
     return data
+
+
+def _told(schema: Any) -> vol.Schema:
+    """A schema whose refusal of a request says why to whoever asked.
+
+    Home Assistant answers a request that fails its schema with "400: Bad Request" and
+    nothing else, so an assistant that left a field out was told nothing and tried
+    four variations before changing course (owner's house, 2026-12-06). As a
+    `Refused` the same 400 carries the words, as every other refusal here does."""
+
+    def checked(data: Any) -> Any:
+        try:
+            return schema(data)
+        except vol.Invalid as err:
+            raise Refused(humanize_error(data, err)) from err
+
+    return vol.Schema(checked)
 
 
 _TEXT = vol.All(cv.string, vol.Length(min=1))
@@ -91,6 +113,7 @@ PLAY_SCHEMA = vol.All(
         {
             vol.Required("rooms"): vol.All(cv.entity_ids, vol.Length(min=1)),
             vol.Optional("favourite"): _TEXT,
+            vol.Optional("ref"): _TEXT,
             **{vol.Optional(key): _TEXT for key in FOUND},
             vol.Optional("enqueue"): vol.In(feed.LINED_UP),
             vol.Optional("volume"): vol.All(vol.Coerce(int), vol.Range(min=1, max=100)),
@@ -99,8 +122,9 @@ PLAY_SCHEMA = vol.All(
     _one_thing,
 )
 # The `control` action: what is already playing, changed. `to` is the room whose
-# music the rooms join, `seconds` how far into the song to go, and `song` the number
-# in the queue to play from.
+# music the rooms join, `seconds` how far into the song to go, `song` a song's number
+# in the queue, `place` the number a moved song is to have, and `name` what a saved
+# queue is called.
 CONTROL_SCHEMA = vol.Schema(
     {
         vol.Required("rooms"): vol.All(cv.entity_ids, vol.Length(min=1)),
@@ -110,6 +134,8 @@ CONTROL_SCHEMA = vol.Schema(
         vol.Optional("repeat"): vol.In(feed.REPEATS),
         vol.Optional("seconds"): vol.All(vol.Coerce(int), vol.Range(min=0)),
         vol.Optional("song"): vol.All(vol.Coerce(int), vol.Range(min=1)),
+        vol.Optional("place"): vol.All(vol.Coerce(int), vol.Range(min=1)),
+        vol.Optional("name"): vol.All(cv.string, vol.Length(min=1, max=100)),
     }
 )
 # The `queue` action: what is lined up where `room` is playing, a few songs at a time.
@@ -132,6 +158,16 @@ SEARCH_SCHEMA = vol.Schema(
         vol.Required("query"): vol.All(cv.string, vol.Length(min=1, max=100)),
         vol.Optional("limit", default=5): vol.All(
             vol.Coerce(int), vol.Range(min=1, max=20)
+        ),
+    }
+)
+# The `open` action: what a thing found holds, by the ref it was found with.
+OPEN_SCHEMA = vol.Schema(
+    {
+        **ROOM,
+        vol.Required("ref"): _TEXT,
+        vol.Optional("limit", default=20): vol.All(
+            vol.Coerce(int), vol.Range(min=1, max=50)
         ),
     }
 )
@@ -265,11 +301,12 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         # Who asked, for the log: the person who pressed a button, or nobody's hand.
         asker = call.context.user_id
         user = await hass.auth.async_get_user(asker) if asker else None
-        found = (
-            {key: call.data[key] for key in FOUND}
-            if "media_content_id" in call.data
-            else None
-        )
+        if "ref" in call.data:
+            found = lookup.REFS.found(call.data["ref"])
+        elif "media_content_id" in call.data:
+            found = {key: call.data[key] for key in FOUND}
+        else:
+            found = None
         return await feed.play(
             hass.data[page.FEED],
             may.who(hass, user),
@@ -295,7 +332,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         DOMAIN,
         CONTROL,
         control,
-        schema=CONTROL_SCHEMA,
+        schema=_told(CONTROL_SCHEMA),
         supports_response=SupportsResponse.OPTIONAL,
     )
 
@@ -324,6 +361,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             call.data["limit"],
         )
 
+    async def open_(call: ServiceCall) -> ServiceResponse:
+        return await lookup.opened(
+            hass, a_room(call), call.data["ref"], call.data["limit"]
+        )
+
     async def queue(call: ServiceCall) -> ServiceResponse:
         return await feed.lined_up(
             hass.data[page.FEED],
@@ -335,13 +377,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     for name, handler, schema in (
         (FAVOURITES, favourites, FAVOURITES_SCHEMA),
         (SEARCH, search, SEARCH_SCHEMA),
+        (OPEN, open_, OPEN_SCHEMA),
         (QUEUE, queue, QUEUE_SCHEMA),
     ):
         hass.services.async_register(
             DOMAIN,
             name,
             handler,
-            schema=schema,
+            schema=_told(schema),
             supports_response=SupportsResponse.ONLY,
         )
 
@@ -349,7 +392,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         DOMAIN,
         PLAY,
         play,
-        schema=PLAY_SCHEMA,
+        schema=_told(PLAY_SCHEMA),
         supports_response=SupportsResponse.OPTIONAL,
     )
     # The chime that comes with Jukebox, where a speaker can fetch it, and the page's

@@ -39,6 +39,9 @@ play:
     favourite:
       selector:
         text:
+    ref:
+      selector:
+        text:
     media_content_id:
       selector:
         text:
@@ -82,6 +85,23 @@ search:
         number:
           min: 1
           max: 20
+open:
+  fields:
+    ref:
+      required: true
+      selector:
+        text:
+    room:
+      selector:
+        entity:
+          domain: media_player
+          integration: sonos
+    limit:
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 50
 queue:
   fields:
     room:
@@ -132,6 +152,9 @@ control:
             - repeat
             - seek
             - play_from
+            - move
+            - remove
+            - save_queue
           translation_key: control
     volume:
       selector:
@@ -163,3 +186,11 @@ control:
         number:
           min: 1
           mode: box
+    place:
+      selector:
+        number:
+          min: 1
+          mode: box
+    name:
+      selector:
+        text:

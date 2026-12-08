@@ -122,3 +122,29 @@ async def test_control_refuses_a_queue_action_given_too_little(hass, room, asked
         with pytest.raises(ServiceValidationError, match=say):
             await _control(hass, rooms=[KITCHEN], action=action)
     assert asked == []
+
+
+async def test_control_moves_a_song_and_takes_one_out(hass, room):  # noqa: F811
+    await _control(hass, rooms=[KITCHEN, GARDEN], action="move", song=3, place=1)
+    assert room.speaker.queue == ["c", "a", "b"]
+
+    await _control(hass, rooms=[KITCHEN], action="remove", song=2)
+    assert room.speaker.queue == ["c", "b"]
+
+
+async def test_control_saves_the_queue_as_a_playlist(hass, room):  # noqa: F811
+    await _control(hass, rooms=[KITCHEN], action="save_queue", name="Sunday morning")
+
+    assert ("Sunday morning", ["a", "b", "c"]) in room.speaker.saved.values()
+
+
+async def test_control_refuses_a_queue_change_given_too_little(hass, room):  # noqa: F811
+    for action, data, say in (
+        ("move", {"song": 2}, "what number the song is to have"),
+        ("move", {"place": 2}, "which song of the queue to move"),
+        ("remove", {}, "which song of the queue to take out"),
+        ("save_queue", {}, "what to call the playlist"),
+    ):
+        with pytest.raises(ServiceValidationError, match=say):
+            await _control(hass, rooms=[KITCHEN], action=action, **data)
+    assert room.speaker.queue == ["a", "b", "c"]

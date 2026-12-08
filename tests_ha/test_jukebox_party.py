@@ -8,10 +8,11 @@ from xml.etree.ElementTree import fromstring
 from xml.sax.saxutils import unescape
 
 import pytest
+from custom_components.casa_mia_jukebox import lookup, upnp
 from custom_components.casa_mia_jukebox import party as party_module
-from custom_components.casa_mia_jukebox import upnp
 from custom_components.casa_mia_jukebox.page import DO, FEED, HOUSE
 from custom_components.casa_mia_jukebox.party import EVENT
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMockResponse,
@@ -582,15 +583,16 @@ async def test_what_was_found_plays_at_a_volume(hass, house, sent, shelves):  # 
 
 
 async def test_play_wants_a_name_or_all_of_a_find(hass, house, shelves):  # noqa: F811
-    import voluptuous as vol
-
+    # Refused in words, not with a bare "400: Bad Request" (`_told`).
     for data in (
         {},
         {"media_content_id": "A:ALBUM/Gold 1"},
         {"favourite": "Harbour FM", "media_content_id": "x", "media_content_type": "y"},
     ):
-        with pytest.raises(vol.Invalid):
+        with pytest.raises(ServiceValidationError, match="Give one of"):
             await _play(hass, rooms=[KITCHEN], **data)
+    with pytest.raises(ServiceValidationError, match="rooms"):
+        await _play(hass, favourite="Harbour FM")
 
 
 async def test_favourites_are_listed_by_name(hass, house, shelves):  # noqa: F811
@@ -617,16 +619,17 @@ async def test_a_search_answers_a_few_of_each(hass, house, shelves):  # noqa: F8
     )
 
     library, spotify = answer["sources"]
-    assert library["why"] is None and library["items"] == [
-        {
-            "title": f"Gold {number}",
-            "by": "",
-            "kind": "Albums",
-            "media_content_id": f"A:ALBUM/Gold {number}",
-            "media_content_type": "album",
-        }
+    assert library["why"] is None
+    # A short ref in place of each thing's address, which `play` takes (lookup.Refs).
+    assert [(i["title"], i["kind"]) for i in library["items"]] == [
+        ("Gold 1", "Albums"),
+        ("Gold 2", "Albums"),
+    ]
+    assert [lookup.REFS.found(i["ref"]) for i in library["items"]] == [
+        {"media_content_id": f"A:ALBUM/Gold {number}", "media_content_type": "album"}
         for number in (1, 2)
     ]
+    assert not any("media_content_id" in i for i in library["items"])
     # One source failing never hides the other, and says why.
     assert spotify == {
         "name": "Spotify",

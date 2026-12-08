@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026.12.1-b13
+
+- **Breaking:** Jukebox's `search` action answers each thing found with a `ref` in
+  place of `media_content_id` and `media_content_type`. Give the `ref` to `play`. An
+  automation that read the two old fields from a search has to change; `play` itself
+  still takes them.
+- **Jukebox: a favourite is found when you say what kind of thing it is.** "The jazz
+  playlist" plays the favourite called "Jazz", and a name said without its apostrophe
+  is found too. Before, both were refused with no near names.
+- **Jukebox: a new `open` action** lists what an artist, an album or a playlist holds.
+  The music library names an artist without saying what the artist made, so a voice
+  assistant asked for an artist's albums found none.
+- **Jukebox: a thing found has a short `ref`.** A song of the music library was
+  answered with the whole network address of its file, which a voice assistant had to
+  read every time.
+- **Jukebox: an action asked for wrongly says what is wrong.** A request that left a
+  field out was answered "400: Bad Request" and nothing more.
+- **Jukebox: `control` moves a song in the queue, takes one out, and saves the queue as
+  a playlist** (`move`, `remove`, `save_queue`).
+
 ## 2026.12.1-b12
 
 - **Jukebox: a Spotify song that Sonos would cut off is started again, twice.** A Sonos
