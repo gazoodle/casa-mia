@@ -1,6 +1,7 @@
 """Jukebox's parts that need no Home Assistant (pure.py): what an announcement plays, and
 following a clip through a speaker's reports."""
 
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from conftest import load_component_file
@@ -407,3 +408,55 @@ def test_a_near_miss_is_offered_and_not_played():
 def test_a_name_like_nothing_saved_offers_nothing():
     assert pure.named("Xmas", SAVED) == (None, [])
     assert pure.named("  ", SAVED) == (None, [])
+
+
+def test_a_spotify_song_reached_by_itself_from_a_library_song_is_started_again():
+    """A Sonos speaker cuts such a song off partway (pure.stumbled)."""
+    room = "media_player.attic"
+    library = "x-file-cifs://192.0.2.9/music/song.mp3"
+    spotify = "x-sonos-spotify:spotify%3atrack%3aabc?sid=9&flags=8232&sn=10"
+
+    began = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
+    ended = began + timedelta(seconds=134)
+
+    def at(song, address, state="playing", size=11, **more):
+        return state, {
+            "queue_position": song,
+            "queue_size": size,
+            "media_content_id": address,
+            "media_position": 0,
+            "media_position_updated_at": began,
+            "media_duration": 134,
+            **more,
+        }
+
+    def stumbled(was, now, when=ended):
+        return pure.stumbled(room, was, now, when)
+
+    assert stumbled(at(6, library), at(7, spotify)) == 7
+    # Round from the last song to the first, with repeat on.
+    assert stumbled(at(11, library), at(1, spotify)) == 1
+    # The place last reported counts: paused a while, then played to the end.
+    late = began + timedelta(seconds=600)
+    resumed = at(6, library, media_position=100, media_position_updated_at=late)
+    assert stumbled(resumed, at(7, spotify), late + timedelta(seconds=33)) == 7
+
+    # Every other move plays through, so is left alone.
+    assert stumbled(at(6, spotify), at(7, spotify)) is None
+    assert stumbled(at(6, library), at(7, library)) is None
+    assert stumbled(at(7, spotify), at(8, library)) is None
+    # Next pressed before the library song's end: that move plays through too.
+    assert (
+        stumbled(at(6, library), at(7, spotify), ended - timedelta(seconds=20)) is None
+    )
+    # Nothing says how far the library song had got.
+    assert stumbled(at(6, library, media_position=None), at(7, spotify)) is None
+    # Chosen by hand (not the next song), or not playing on.
+    assert stumbled(at(2, library), at(7, spotify)) is None
+    assert stumbled(at(6, library, "paused"), at(7, spotify)) is None
+    assert stumbled(at(6, library), at(7, spotify, "paused")) is None
+    # Started again: the same song, so nothing more.
+    assert stumbled(at(7, spotify), at(7, spotify)) is None
+    # Only the group's coordinator answers for it.
+    led = ["media_player.kitchen", room]
+    assert stumbled(at(6, library), at(7, spotify, group_members=led)) is None

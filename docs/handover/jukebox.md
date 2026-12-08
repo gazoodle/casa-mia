@@ -247,17 +247,23 @@ search, the party lock, sensors) and what was measured for it are in `BACKLOG.md
   is told its part as `me` with each push of the house. Why: a guest could end the
   party at a wall tablet and carry on from the Sonos app.
 - **Sonos cuts off a Spotify song reached from a library song** (2026-12-07, owner:
-  "work around this horribleness"): measured 9 of 9 cut at 41 to 44 s, then a skip of
-  one or two songs, with nothing in HA asking; every other move played through, and the
-  same song started with `queue_play` played whole every time. Reported to Sonos
-  on 2026-12-07. A workaround was tried in 2026.12.1-b10 and taken out in b11:
-  a listener sent `sonos.play_queue` for the song as soon as the coordinator's state
-  showed a library song followed by the next song, from Spotify. It failed twice over.
-  A state change can't tell the speaker's own move from a Next pressed in Jukebox or
-  the Sonos app, and a `play_queue` sent 0.1 s after the song began made the speaker
-  give up on it 2.4 s in and skip. Before trying again, prove by hand that a restart
-  some seconds in holds, and leave alone any move that follows a request in
-  `feed.asks`.
+  "work around this horribleness"): 12 of 12 cut at 40 to 44 s, then a skip of one or two
+  songs, with nothing in HA asking; every other move played through. Reported to Sonos
+  on 2026-12-07. `stumble.py` works round it (2026.12.1-b12): when `pure.stumbled` says
+  a coordinator played a library song to its end and went on to a Spotify song, it
+  sends `sonos.play_queue` for the song, and sends it once more when the speaker gives
+  up on the song and skips on. Measured on a real speaker, 2026-12-08, each after a
+  library song played whole (a Spotify song reached 8 s after the library song began
+  was not cut, so a trial with a shortened library song proves nothing):
+  - Touching the song makes the speaker give up on it within 2.5 s and skip: a
+    `play_queue` 0.1 s in (b10, taken out in b11) or 1.3 s in, or a seek 5 s in.
+  - The song started again after that skip played on, two times of two (watched for
+    65 s and 100 s, on two pairs of songs).
+  - A seek in the library song 10 s before its end: the speaker passed over the next
+    two Spotify songs at once and played the third. Not understood; not used.
+  - The move counts as the speaker's own only when the library song had reached its
+    last 3 s (`ENDED_WITHIN`), from the place the entity last reported. A Next pressed
+    in the 6 s after the first start (`GIVES_UP_WITHIN`) is undone once.
 - **With Love it or Loathe it** (`love.py`): no code is shared. Jukebox reads the
   `players` attribute of its Last match sensors (found in the entity registry by
   platform): what was last done to each player, why, and whether it is in force

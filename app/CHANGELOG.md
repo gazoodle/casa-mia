@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026.12.1-b12
+
+- **Jukebox: a Spotify song that Sonos would cut off is started again, twice.** A Sonos
+  speaker that plays a song from your music library to its end and goes on by itself to
+  a song from Spotify stops the Spotify song about 40 seconds in. Starting the song
+  again once, as 2026.12.1-b10 did, makes the speaker give up on it and skip on.
+  Starting it a second time after that skip plays it to the end, so Jukebox now does
+  both. You hear a few seconds of stumbling, then the song from its start. A song you
+  skip to yourself before the library song ends is left alone. Each start is written in
+  the log.
+
 ## 2026.12.1-b11
 
 - Trial on Home Assistant 2026.12.0: read Velux rain sensors in the background during startup.

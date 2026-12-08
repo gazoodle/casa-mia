@@ -13,7 +13,10 @@ Measured on real speakers, 2026-11-23:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from datetime import datetime
 from difflib import get_close_matches
+from typing import Any
 from urllib.parse import urlsplit
 
 # A room's result.
@@ -114,3 +117,59 @@ def named(wanted: str, titles: list[str]) -> tuple[str | None, list[str]]:
 
     close = get_close_matches(said, list(saved), n=NEAR, cutoff=0.6)
     return None, [saved[key] for key in close]
+
+
+# A Sonos speaker that plays a song of the music library to its end and goes on by itself
+# to a song from Spotify cuts the Spotify song off partway (40 to 44 s in, twelve times
+# out of twelve on real speakers, 2026-12-03 to 2026-12-08), then skips on by one song or
+# two. Spotify to Spotify, Spotify to library and library to library played through, and
+# so did a Spotify song reached 8 s after the library song began (stumble.py has the rest).
+LIBRARY = "x-file-cifs:"
+SPOTIFY_SONG = "x-sonos-spotify:"
+
+# How near its end a library song must have been for the move to be the speaker's own.
+# A Next pressed earlier than this is left alone: those moves play through.
+ENDED_WITHIN = 3.0
+
+
+def stumbled(
+    entity: str,
+    was: tuple[str, Mapping[str, Any]],
+    now: tuple[str, Mapping[str, Any]],
+    when: datetime,
+) -> int | None:
+    """The queue's song number (from 1) to start again by hand, when a speaker has just
+    played a library song to its end and gone on by itself to the next song in its
+    queue, and that is a Spotify song. None for anything else. `was` and `now` are the
+    player's state and attributes before and after, `when` the time of the move; only a
+    group's coordinator answers, since every room of a group reports the same move.
+
+    ponytail: only a library file before, as seen. Widen it if another source is heard
+    to do the same."""
+    (was_state, before), (now_state, after) = was, now
+    members = after.get("group_members") or [entity]
+    if was_state != "playing" or now_state != "playing" or members[0] != entity:
+        return None
+    if not str(before.get("media_content_id") or "").startswith(LIBRARY):
+        return None
+    if not str(after.get("media_content_id") or "").startswith(SPOTIFY_SONG):
+        return None
+
+    left, reached = before.get("queue_position"), after.get("queue_position")
+    size = after.get("queue_size")
+    if not isinstance(left, int) or not isinstance(reached, int):
+        return None
+    if reached != left + 1 and not (reached == 1 and left == size):
+        return None
+
+    # The speaker's own move comes at the library song's end. Where the song had got to
+    # is the place the player last reported plus the time since. Without those nothing
+    # says whose move it was, so it is left alone.
+    place, since = before.get("media_position"), before.get("media_position_updated_at")
+    length = before.get("media_duration")
+    if not isinstance(place, (int, float)) or not isinstance(length, (int, float)):
+        return None
+    if not isinstance(since, datetime):
+        return None
+    played = place + (when - since).total_seconds()
+    return reached if played >= length - ENDED_WITHIN else None
