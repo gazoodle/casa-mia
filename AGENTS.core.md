@@ -264,13 +264,17 @@ Existing approved health checks stay. Time-based work (a date coming due) is not
 
 ## Reporting
 
+- **End every round of work with a TL;DR first (owner, 2026-12-07, widened 2026-12-09).**
+  Any reply that reports on work done, investigated or attempted opens with a verdict of
+  one or two sentences, before any detail: **done** (and verified), **partly done** (which
+  part was dropped or skipped, and why), **not done** (what blocked it) or **needs you**
+  (the decision). Anything dropped, skipped or unverified is named in the TL;DR, not only
+  further down. In a comparison, say which tool or run each figure comes from, which one
+  is the trusted reference, and when a non-zero figure is expected and harmless. A reply
+  that only answers a question needs none. Why: agents that gave up on part of a task, or
+  hit a snag, wrote pages of detail before a confusing conclusion, and the owner had to
+  read them several times to find out whether the work was done or still needed input. In
+  2026-12 a before/now/reference table also read as a regression in work already verified.
 - Before editing, list the files you intend to touch and why.
 - After editing, list the changed files, the tests run and their results, and any notes.
   Summarise useful failures only. Don't paste whole logs.
-- **Open a big report with a TL;DR (owner, 2026-12-07).** The first line gives the verdict:
-  problem or no problem, go or no go, and what it applies to. The detail follows. In a
-  comparison, say which tool or run each figure comes from and which one is the trusted
-  reference, and say outright when a non-zero figure is expected and harmless. Short replies
-  don't need one. Why: in 2026-12 a before/now/reference table left the owner unable to tell
-  whether anything was wrong. It read as a regression in work already verified, when the
-  "before" figures were only the errors of a tool written that day.
