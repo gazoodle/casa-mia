@@ -164,17 +164,11 @@ class Handler(BaseHTTPRequestHandler):
             helpers.clear()
             helpers.update(h for h in query["helpers"][0].split(",") if h)
             self.server.helpers_heard = True  # type: ignore[attr-defined]
-        # And which cards (cm-cards.js) Home Assistant serves: a new version (HA
-        # restarted after an update) is told to whoever follows it (the kiosks reload).
+        # And which cards (cm-cards.js) Home Assistant serves, told at every check-in to
+        # whoever follows it: the kiosks work out from it when HA is back or updated.
         if "cards" in query:
-            cards = query["cards"][0]
-            heard, self.server.cards = self.server.cards, cards  # type: ignore[attr-defined]
-            if heard and cards != heard:
-                _LOGGER.info(
-                    "Home Assistant now serves the cards %s (was %s)", cards, heard
-                )
-                for follow in self.server.on_cards:  # type: ignore[attr-defined]
-                    follow(cards)
+            for follow in self.server.on_cards:  # type: ignore[attr-defined]
+                follow(query["cards"][0])
         from . import header, settings  # here: header imports this module
 
         if "helpers" in query:
@@ -287,8 +281,8 @@ def make_server(
     """`modules` maps a module name to its health() callable, reported under /health.
     `actions` maps a POST path (e.g. /gitproxy/check) to a callable run in the background.
     `post_handlers` maps a POST path prefix to a handler(rest_of_path, body) -> HTTP
-    status, run inline. `on_cards` are called with the cards version when the
-    integration says Home Assistant serves a new one. `reads` maps a GET path to a
+    status, run inline. `on_cards` are called with the cards version Home Assistant
+    serves at each /health that says it. `reads` maps a GET path to a
     callable(query) whose JSON answer the integration fetches beside /health.
     `on_admin_change` is called after each change made on the admin page (it tells the
     integration to ask now)."""
@@ -305,7 +299,6 @@ def make_server(
     # Until the integration's first /health since this start, which may be 30 s away,
     # nobody knows which helpers it loads: not "none".
     server.helpers_heard = False  # type: ignore[attr-defined]
-    server.cards = None  # type: ignore[attr-defined]
     server.on_cards = on_cards if on_cards is not None else []  # type: ignore[attr-defined]
     server.reads = reads or {}  # type: ignore[attr-defined]
     server.on_admin_change = on_admin_change  # type: ignore[attr-defined]

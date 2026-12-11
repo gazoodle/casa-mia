@@ -14,6 +14,9 @@ _LOGGER = logging.getLogger(__name__)
 PORT = 2324
 MANUFACTURER = "kiosk_satellite"
 POLL_SECONDS = 60  # each known kiosk's health
+# Home Assistant checks in every 30 s (the integration's /health); three missed means it
+# was down, and the tablets' pages lost it.
+HA_LAPSE_SECONDS = 90
 TIMEOUT = 4
 TOKEN_DAYS = 3650
 KINDS = {"settings": "Settings only", "config": "Full config"}

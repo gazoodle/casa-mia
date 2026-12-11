@@ -533,15 +533,55 @@ def test_page_head_runs_and_sets_both_tokens():
     }
 
 
-def test_reload_all_asks_each_logged_in_kiosk_to_reload(two):
+def reloads(handler) -> int:
+    """How many times the kiosk was asked to reload, once the reloads sent have ended."""
+    for t in [t for t in threading.enumerate() if t.name == "kiosks-reload"]:
+        t.join(5)
+    return handler.imported.count(("/api/commands/reload", None))
+
+
+def test_reload_asks_each_logged_in_kiosk_or_those_named(two):
     k, (h1, _), (h2, _) = two
     k.scan()
     k.login(PASSWORD)
-    k.reload_all("test")
-    for t in [t for t in threading.enumerate() if t.name == "kiosks-reload"]:
-        t.join(5)
-    assert h1.imported == [("/api/commands/reload", None)]
-    assert h2.imported == []  # not logged in to it
+    k.reload("test")
+    assert reloads(h1) == 1
+    assert reloads(h2) == 0  # not logged in to it
+    k.reload("test", {"k2"})
+    assert reloads(h1) == 1
+
+
+def test_tablets_reload_when_home_assistant_is_back_or_serves_new_cards(two):
+    k, (h1, _), _ = two
+    now = [1000.0]
+    k.clock = lambda: now[0]
+    k.scan()
+    k.login(PASSWORD)
+    assert not k.ha_serving()
+
+    k.ha_heard("2026.12.1")  # first heard since this start: a power cut restarts both
+    assert reloads(h1) == 1 and k.ha_serving()
+    now[0] += 30
+    k.ha_heard("2026.12.1")  # an ordinary check-in
+    assert reloads(h1) == 1
+    now[0] += 30
+    k.ha_heard("2026.12.2")  # restarted after an update, within a check-in
+    assert reloads(h1) == 2
+
+    now[0] += 91  # three check-ins missed: Home Assistant was down
+    assert not k.ha_serving()
+    k.ha_heard("2026.12.2")
+    assert reloads(h1) == 3
+
+
+def test_scan_names_the_kiosks_back_online(two):
+    k, _, _ = two
+    assert k.scan() == {"k1"}  # found (at a start, every stored one is offline)
+    assert k.scan() == set()  # still answering
+    k.login(PASSWORD)
+    assert k.scan() == {"k2"}  # found through kiosk 1 once logged in
+    k.kiosks["k1"]["online"] = False  # it missed a check (the network went)
+    assert k.scan() == {"k1"}
 
 
 def test_run_everywhere_sends_a_quick_control_to_each_kiosk_in_turn(two):

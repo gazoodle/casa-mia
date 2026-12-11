@@ -330,7 +330,7 @@ def main() -> int:
         reads["/compositor/clip"] = compositor.clips.copy
     else:
         modules["compositor"] = lambda: {"state": "disabled"}
-    on_cards: list = []  # told when HA serves new cards (server.make_server)
+    on_cards: list = []  # told the cards HA serves, at each check-in (server.make_server)
     if options.get("kiosks_enabled", False):
         firmware = gitproxy.health if gitproxy else dict
         kiosks = Kiosks(
@@ -346,10 +346,8 @@ def main() -> int:
         modules["kiosks"] = kiosks.health
         api["/api/kiosks/"] = kiosks.handle
         proxies["/kiosk/"] = kiosks.proxy  # each kiosk's admin page, through ingress
-        # Working together: when HA serves new cards, the tablets reload to run them.
-        on_cards.append(
-            lambda v: kiosks.reload_all(f"Home Assistant now serves the cards {v}")
-        )
+        # Working together: when HA is back, or serves new cards, the tablets reload.
+        on_cards.append(kiosks.ha_heard)
     else:
         modules["kiosks"] = lambda: {"state": "disabled"}
 

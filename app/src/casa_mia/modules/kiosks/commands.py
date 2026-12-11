@@ -1,4 +1,5 @@
-"""Commands sent to a kiosk: install an update, use the firmware server, reload the page."""
+"""Commands sent to a kiosk: install an update, use the firmware server, reload the page
+(by hand, or when Home Assistant or the kiosk is back)."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from typing import Any
 from .backups import Backups
 from .common import (
     EVERYWHERE,
+    HA_LAPSE_SECONDS,
     Response,
     _json,
 )
@@ -147,14 +149,34 @@ class Commands(Backups):
         threading.Thread(target=go, name="kiosks-everywhere", daemon=True).start()
         return _json(202, self.view())
 
-    def reload_all(self, why: str) -> None:
-        """Ask every kiosk logged in to reload its page (its `reload` command), in the
-        background: e.g. after an update, when Home Assistant serves new cards, so a wall
+    def ha_heard(self, cards: str) -> None:
+        """Home Assistant checked in, serving `cards`. The tablets reload when it is back
+        after a gap (or first heard since this start: a power cut restarts both), since
+        their pages lost it and may never recover; or when it serves new cards, so a wall
         tablet nobody touches runs them, not the old ones it loaded."""
+        now = self.clock()
+        with self._lock:
+            last, self.ha_heard_at = self.ha_heard_at, now
+            was, self.cards = self.cards, cards
+
+        if last is None or now - last > HA_LAPSE_SECONDS:
+            gap = "since this start" if last is None else f"after {now - last:.0f} s"
+            self.reload(f"Home Assistant answering again {gap}")
+        elif cards != was:
+            self.reload(f"Home Assistant now serves the cards {cards} (was {was})")
+
+    def ha_serving(self) -> bool:
+        """Whether Home Assistant checked in lately: a page reloaded now would load."""
+        heard = self.ha_heard_at
+        return heard is not None and self.clock() - heard <= HA_LAPSE_SECONDS
+
+    def reload(self, why: str, only: set[str] | None = None) -> None:
+        """Ask every kiosk logged in (or those of `only`) to reload its page (its
+        `reload` command), in the background."""
         known = [
             (k, self.tokens[kid])
             for kid, k in self.kiosks.items()
-            if kid in self.tokens
+            if kid in self.tokens and (only is None or kid in only)
         ]
         _LOGGER.info("reloading %d kiosk(s): %s", len(known), why)
 

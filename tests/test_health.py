@@ -79,15 +79,14 @@ def test_health_records_the_integrations_helpers(tmp_path, monkeypatch):
         server.server_close()
 
 
-def test_new_cards_in_ha_are_told_to_their_followers(serve):
+def test_the_cards_ha_serves_are_told_to_their_followers_at_each_check_in(serve):
     told: list[str] = []
     url = serve(make_server(0, on_cards=[told.append])) + "/health"
-    urllib.request.urlopen(f"{url}?cards=2026.10.3").close()  # first heard: no change
     urllib.request.urlopen(f"{url}?cards=2026.10.3").close()
-    assert told == []
+    urllib.request.urlopen(f"{url}?cards=2026.10.3").close()
     urllib.request.urlopen(f"{url}?cards=2026.10.4-b1").close()  # HA restarted, updated
     urllib.request.urlopen(url).close()  # an older integration says nothing
-    assert told == ["2026.10.4-b1"]
+    assert told == ["2026.10.3", "2026.10.3", "2026.10.4-b1"]
 
 
 def test_sensor_watch_old_records_are_handed_over_or_refused_aloud(serve, tmp_path):

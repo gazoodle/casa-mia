@@ -31,11 +31,16 @@ _LOGGER = logging.getLogger(__name__)
 
 class Kiosks(Remote):
     def _run(self) -> None:
-        """Look for kiosks at start and on Look now; check the known ones every minute."""
+        """Look for kiosks at start and on Look now; check the known ones every minute.
+        A kiosk back online reloads its page if Home Assistant is up to serve it: a
+        tablet that lost the network (the router restarting, say) keeps a dead page.
+        While Home Assistant is down, its return reloads them all (ha_heard)."""
         discover = True
         while not self._stop.is_set():
             try:
-                self.scan(discover)
+                back = self.scan(discover)
+                if back and self.ha_serving():
+                    self.reload("back online", back)
                 self._due()
             except Exception:  # noqa: BLE001 - the loop must survive anything
                 _LOGGER.exception("kiosks: scan or backup failed")

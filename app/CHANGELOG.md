@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026.12.1-b14
+
+- **Kiosk Satellites: the wall tablets reload their page after a power cut.** When Home
+  Assistant answers again after more than 90 seconds without checking in, or for the
+  first time since the app started, every tablet that is logged in reloads. A tablet
+  that comes back online while Home Assistant is answering reloads by itself. Before,
+  only new cards reloaded the tablets, and after a power cut they kept a dead page until
+  someone used Reload page.
+
 ## 2026.12.1-b13
 
 - **Breaking:** Jukebox's `search` action answers each thing found with a `ref` in

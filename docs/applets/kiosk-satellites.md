@@ -120,6 +120,20 @@ and lets **Open** enter the tablet's admin page already signed in.
 
 <img src="../screenshots/kiosk-satellite.webp" alt="A tablet's own Kiosk Satellite admin page opened inside Casa Mia" width="800">
 
+### Reloading by itself
+
+A tablet whose page lost Home Assistant often never recovers by itself, so Casa Mia
+reloads the page of every tablet it is logged in to when:
+
+- Home Assistant answers again after more than 90 seconds without checking in (it
+  checks in every 30 seconds), or for the first time since the app started, as after a
+  power cut;
+- Home Assistant serves new cards, after an update;
+- a tablet comes back online while Home Assistant is answering, after it lost the
+  network (that tablet only).
+
+The log has a line for each reload, with the reason.
+
 ### Run everywhere
 
 The Quick controls from each tablet's own Overview page, sent to every tablet Casa Mia

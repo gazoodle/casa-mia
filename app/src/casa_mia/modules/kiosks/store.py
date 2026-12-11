@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -36,10 +37,12 @@ class Store:
         seeds: Callable[[], list[str]] = lambda: [],
         timeout: float = TIMEOUT,
         firmware_url: Callable[[], str | None] = lambda: None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         """`latest` is the newest Kiosk Satellite release (from the firmware server);
         `seeds` are more addresses to try (tablets seen checking the firmware server);
-        `firmware_url` is the firmware server's address for the tablets (None: off)."""
+        `firmware_url` is the firmware server's address for the tablets (None: off);
+        `clock` times Home Assistant's check-ins (a test's own clock)."""
         self.store_path = store_path
         self.backup_dir = backup_dir
         self.ha = ha
@@ -60,6 +63,11 @@ class Store:
         self.checked: dict[str, str] = {}  # id -> when its backup was last checked
         # The last Run everywhere: its command, when, and each kiosk's result as it came.
         self.everywhere: dict[str, Any] | None = None
+        # Home Assistant serving its pages is a lease, renewed by each of the
+        # integration's check-ins (ha_heard): when last heard, and the cards it serves.
+        self.clock = clock
+        self.ha_heard_at: float | None = None
+        self.cards: str | None = None
         self._load()
 
     # -- store

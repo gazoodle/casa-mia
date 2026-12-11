@@ -117,12 +117,14 @@ class Finder(Store):
                     out.append(_address(d["address"], int(d.get("port") or PORT)))
         return out
 
-    def scan(self, discover: bool = True) -> None:
-        """Probe every address we know (and, with `discover`, look for more)."""
+    def scan(self, discover: bool = True) -> set[str]:
+        """Probe every address we know (and, with `discover`, look for more). The ids
+        answering now that weren't before (back online, or first found)."""
         with self._lock:
             known = {
                 k["address"]: "seen" for k in self.kiosks.values() if "address" in k
             }
+            answering = {kid for kid, k in self.kiosks.items() if k.get("online")}
         tried: set[str] = set()
         rounds: list[tuple[str, list[str]]] = [("added", list(self.addresses))]
         if discover:
@@ -156,6 +158,7 @@ class Finder(Store):
             if discover:
                 self.last_scan = _now()
             self._save()
+        return found - answering
 
     # -- actions
 
