@@ -1,0 +1,27 @@
+{
+  "last_updated": "2026-12-11T19:23:39Z",
+  "downloads": 220,
+  "downloads_month": 107,
+  "amd64": {
+    "last_updated": "2026-11-30T08:49:54-08:00",
+    "downloads": 132,
+    "downloads_compact": "132",
+    "downloads_day": 0,
+    "downloads_day_compact": "0",
+    "downloads_week": 0,
+    "downloads_week_compact": "0",
+    "downloads_month": 81,
+    "downloads_month_compact": "81"
+  },
+  "aarch64": {
+    "last_updated": "2026-11-30T08:49:40-08:00",
+    "downloads": 88,
+    "downloads_compact": "88",
+    "downloads_day": 0,
+    "downloads_day_compact": "0",
+    "downloads_week": 0,
+    "downloads_week_compact": "0",
+    "downloads_month": 26,
+    "downloads_month_compact": "26"
+  }
+}
