@@ -84,6 +84,11 @@ def follower(
         )
     if len(name) > MAX_TEXT:
         raise BadRequest(f"Name: at most {MAX_TEXT} characters.")
+    if attribute and profile.get("usual"):
+        raise BadRequest(
+            f"{profile['name']} judges a sensor against its usual value, and Home "
+            "Assistant keeps no statistics of an attribute."
+        )
     record = {"entity_id": entity_id, "name": name, "profile": profile["id"]}
     return record | ({"attribute": attribute} if attribute else {})
 

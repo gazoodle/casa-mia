@@ -2,14 +2,16 @@
 
 A numeric watch judges a reading against fixed bands. That works when every sensor of a
 kind should read the same, and fails when each has its own normal. The owner asked for
-this on 2026-12-11, after a power cut: 43 Wi-Fi devices were put in one group, and their
-signals in ordinary running ran from −24 dBm to −87 dBm. Fixed bands kept nine devices
+this on 2026-12-11, after a power cut: the Wi-Fi devices were put in one group, and their
+signals in ordinary running ran from −24 dBm to −87 dBm. Fixed bands kept the devices
 that are always far from an access point in warning for ever, and said nothing about a
 device beside an access point that had dropped 19 dB. Sorting the devices into range
 classes by hand was considered and turned down: the list would need keeping.
 
 Each point below is marked **agreed** (the owner said it) or **proposed** (an agent's
-suggestion that he has not ruled on). Nothing is built.
+suggestion that he has not ruled on). Built in 2026.12.1-b15 (2026-12-23) as written
+here, in both directions; `docs/handover/sensor-watch.md` says how, and `BACKLOG.md`
+what is left.
 
 ## What it adds
 
@@ -60,6 +62,14 @@ recommended, 2026-12-11, to be tuned on the box):
 | 10 dB or more below its usual | warning | Wi-Fi much weaker than usual |
 | below −85 dBm (ordinary band) | error | Wi-Fi barely connected |
 
+A level from these bands counts after 3 hours (agreed, 2026-12-23), through the hold-off a
+record already has: a worse level must last, a better one counts at once. Why: the
+devices report one sample an hour and about a third had a standard deviation of 3 dB or
+more.
+A week of their readings replayed gave 379 changes of level with the bands alone and 17
+with the 3 hours. A width that follows each sensor's own spread, and a median of recent
+readings, were both tried in the replay and did less; neither is to be built.
+
 The existing fixed-band Wi-Fi profile stays as it is.
 
 ## Where it goes
@@ -87,5 +97,5 @@ The existing fixed-band Wi-Fi profile stays as it is.
 
 - Whether a group's page should list its members by distance from usual, which is what
   finding the devices to restart after a power cut needed.
-- Whether the first reading after a device restarts should be held off: a signal read
-  seconds after boot was seen to differ from the next hour's by several dB.
+- The first reading after a device restarts was seen to differ from the next hour's by
+  several dB. The 3-hour hold-off should cover it; check on the box.

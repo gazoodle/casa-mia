@@ -1,6 +1,7 @@
 """What must outlive a restart of Home Assistant, kept in its storage: which integrations
 are failing and since when, for each lasting fault (an integration, the Recorder, an
-unavailable sensor) since when and what was said of it, and what is snoozed (snooze.py).
+unavailable sensor) since when and what was said of it, what is snoozed (snooze.py), and
+each sensor's usual value with when it was worked out (usual.py).
 
 Why: a restart stamps every entity as just changed, so an outage of days said it began at
 the restart; and with nothing remembered, "found" and "new" couldn't be told apart, so a
@@ -35,12 +36,15 @@ class Kept:
         # row key -> {until (ISO), by: who, or None, level, kind: what was snoozed
         # (levels.fault), clear (ISO): gone or nominal, and over if still so then}.
         self.snoozed: dict[str, dict[str, Any]] = {}
+        # entity -> {value: its usual value, or None, at (ISO): when that was worked
+        # out, why: None, or why it has none ("learning", "no statistics")}: usual.py's.
+        self.usual: dict[str, dict[str, Any]] = {}
 
     async def load(self) -> Kept:
         try:
             data = await self._store.async_load() or {}
             failing, said = data.get("failing", {}), data.get("said", {})
-            snoozed = data.get("snoozed", {})
+            snoozed, usual = data.get("snoozed", {}), data.get("usual", {})
             for failure in failing.values():
                 if (
                     not isinstance(failure["since"], int | float)
@@ -52,6 +56,13 @@ class Kept:
                 if not snooze["level"] or "kind" not in snooze:
                     raise ValueError(f"not a snooze: {snooze}")
                 times += [snooze["until"], *filter(None, [snooze.get("clear")])]
+            for found in usual.values():
+                if (
+                    not isinstance(found["value"], int | float | None)
+                    or "why" not in found
+                ):
+                    raise ValueError(f"not a usual value: {found}")
+                times.append(found["at"])
             for time in times:
                 if datetime.fromisoformat(time).tzinfo is None:
                     raise ValueError(f"a time with no zone: {time}")
@@ -63,12 +74,14 @@ class Kept:
             ValueError,
         ) as exc:
             _LOGGER.warning(
-                "can't read how long faults have lasted or what is snoozed, so each is "
-                "timed from now and nothing is snoozed: %s",
+                "can't read how long faults have lasted, what is snoozed or the sensors' "
+                "usual values, so each fault is timed from now, nothing is snoozed and "
+                "the usual values are worked out again: %s",
                 exc,
             )
             return self
         self.failing, self.said, self.snoozed = failing, said, snoozed
+        self.usual = usual
         return self
 
     def note(self, key: str, **fields: Any) -> None:
@@ -93,6 +106,7 @@ class Kept:
             "failing": dict(self.failing),
             "said": dict(self.said),
             "snoozed": dict(self.snoozed),
+            "usual": dict(self.usual),
         }
 
 

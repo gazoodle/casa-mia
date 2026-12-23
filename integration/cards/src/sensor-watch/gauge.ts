@@ -9,7 +9,7 @@ import { LitElement, css, html, nothing, svg } from "lit";
 import { fire, type Hass, inPicker, navigate } from "../ha.ts";
 import { PILLS } from "../pills.ts";
 import { LEVEL_TONES } from "./card.ts";
-import { DIAL, type GaugeConfig, PANEL, type Watch, along, arcPath, arcs, clock, follow, reading, scale, tidy, watchPath } from "./common.ts";
+import { DIAL, type GaugeConfig, PANEL, type Watch, along, arcPath, arcs, clock, follow, reading, scale, tidy, usualMarks, watchPath } from "./common.ts";
 
 /** In HA's card picker, where no entity is chosen yet: how it looks in use. */
 const EXAMPLE: { name: string; value: number; unit: string; watch: Watch } = {
@@ -169,21 +169,32 @@ export class SensorWatchGauge extends LitElement {
             : !level
               ? html`<p class="note">No level yet: Sensor Watch is waiting out its hold-off.</p>`
               : nothing}
+      ${w.watched && !w.disabled && w.usual
+        ? html`<p class="note">
+            ${w.usual.value === null ? "Still learning its usual value." : `The mark is its usual value, ${tidy(w.usual.value)}${unit ? ` ${unit}` : ""}.`}
+          </p>`
+        : nothing}
       ${lapsed ? html`<p class="note problem">${lapsed.why}: its level is not current since ${clock(lapsed.since, Date.now())}.</p>` : nothing}
       ${!id ? html`<p class="note">An example: the bands come from the sensor's watch.</p>` : nothing}
     </ha-card>`;
   }
 
   /** The half circle: `otherwise` (a number in no band) under the bands, the arc's ends
-   * as numbers, and the needle where the reading is (none when it isn't a number). */
+   * as numbers, a mark across the arc at the sensor's usual value when its watch has one,
+   * and the needle where the reading is (none when it isn't a number). */
   private _dial(w: Watch, value: number | undefined, unit: string) {
-    const ends = scale(w.bands!, { min: this._config?.min, max: this._config?.max, unit });
+    const [usual] = usualMarks(w.usual);
+    const ends = scale(w.bands!, { min: this._config?.min, max: this._config?.max, unit, marks: usualMarks(w.usual) });
     const turn = value === undefined ? 0 : along(value, ends) * 180 - 90;
     return html`<svg viewBox="0 0 200 122" aria-hidden="true">
       <path class="band ${w.otherwise ?? "error"}" d=${arcPath(0, 1)} />
       ${arcs(w.bands!, ends).map((a) => svg`<path class="band ${a.level}" d=${arcPath(a.from, a.to)} />`)}
       <text class="end" x=${DIAL.cx - DIAL.r} y="118" text-anchor="middle">${tidy(ends[0])}</text>
       <text class="end" x=${DIAL.cx + DIAL.r} y="118" text-anchor="middle">${tidy(ends[1])}</text>
+      ${usual === undefined
+        ? nothing
+        : svg`<line class="usual" style="transform: rotate(${(along(usual, ends) * 180 - 90).toFixed(1)}deg)"
+            x1=${DIAL.cx} y1=${DIAL.cy - DIAL.r - 11} x2=${DIAL.cx} y2=${DIAL.cy - DIAL.r + 11} />`}
       ${value === undefined
         ? nothing
         : svg`<g class="needle" style="transform: rotate(${turn.toFixed(1)}deg)">
@@ -226,6 +237,12 @@ export class SensorWatchGauge extends LitElement {
       .end {
         fill: var(--secondary-text-color);
         font-size: 10px;
+      }
+      /* The sensor's usual value, for a watch against its own history: a mark across the arc. */
+      .usual {
+        transform-origin: 100px 100px;
+        stroke: var(--primary-text-color);
+        stroke-width: 2;
       }
       /* The needle in the colour of the level that counts (the face's), which the band
          under it may not be; no level yet: the text's colour. */

@@ -1036,6 +1036,25 @@
     },
     {
       "category": "Computers and network",
+      "name": "Wi-Fi signal, own history (dBm)",
+      "about": "For devices that each have their own normal signal, near an access point or far from one: a device counts when it reads well below its own usual value (the mean of its last 30 days), or below -85 dBm whatever its usual. A signal read once an hour is noisy, so a level must last 3 hours.",
+      "kind": "numeric",
+      "bands": [
+        {"from": null, "to": -85, "level": "error", "message": "Wi-Fi barely connected"},
+        {"from": -85, "to": null, "level": "nominal", "message": ""}
+      ],
+      "usual": {
+        "worse": "lower",
+        "steps": [
+          {"by": 6, "level": "task", "message": "Wi-Fi weaker than usual"},
+          {"by": 10, "level": "warning", "message": "Wi-Fi much weaker than usual"}
+        ]
+      },
+      "otherwise": "error",
+      "unavailable": "error", "hold_off": 10800
+    },
+    {
+      "category": "Computers and network",
       "name": "CPU temperature (°C)",
       "about": "A small computer's CPU (a Raspberry Pi throttles from 80 °C and hard at 85 °C): keep it under 70 °C with a case and airflow.",
       "kind": "numeric",

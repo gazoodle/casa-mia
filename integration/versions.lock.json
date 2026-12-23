@@ -12,8 +12,8 @@
     "version": "2026.11.17"
   },
   "casa_mia_dash_bored": {
-    "digest": "306ce95edd00035cd024f1a30478fdeb0859a1abe517b75bdac3176c22c313f7",
-    "version": "2026.12.1-b2"
+    "digest": "4ab09e5b6af4a567ff8ad37e1d06bcece2bf19d89bb082b31113dd9061b921fb",
+    "version": "2026.12.1-b15"
   },
   "casa_mia_guest_login": {
     "digest": "324237ff75c593fb8c2b8e638a9dae04a6f5ec41327b171821a0f6a26b220eca",
@@ -36,7 +36,7 @@
     "version": "2026.12.1-b7"
   },
   "casa_mia_sensor_watch": {
-    "digest": "105b963fc7fa38d9e4cf3cc99c20d42a172b8ec8a03bbd99a553fba07dcfd6f2",
-    "version": "2026.11.14"
+    "digest": "291b208b489d15f675235e94a0902a1fba6705109c9893ce3b65a8cd49f73024",
+    "version": "2026.12.1-b15"
   }
 }

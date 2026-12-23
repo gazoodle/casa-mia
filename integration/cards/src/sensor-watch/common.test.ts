@@ -5,6 +5,7 @@ import {
   DEFAULTS,
   type Row,
   along,
+  usualMarks,
   arcPath,
   arcs,
   columns,
@@ -93,6 +94,18 @@ test("the gauge's arc ends come from the bands unless the card gives them", () =
   // One edge only: half of it either side (a freezer at -15: -22.5 to -7.5).
   assert.deepEqual(scale([{ from: null, to: -15, level: "nominal" }, { from: -15, to: null, level: "warning" }]), [-22.5, -7.5]);
   assert.deepEqual(scale(closed, { min: 90 }), [90, 91]); // a min over the max: still an arc
+});
+
+test("the gauge's arc shows a sensor's usual value and its furthest step from it", () => {
+  // A Wi-Fi signal barely connected below -85, usually -33, a warning 10 below that.
+  const wifi: Band[] = [{ from: null, to: -85, level: "error" }, { from: -85, to: null, level: "nominal" }];
+  const usual = { worse: "lower" as const, value: -33, steps: [{ by: 6, level: "task" as const }, { by: 10, level: "warning" as const }] };
+  assert.deepEqual(usualMarks(usual), [-33, -43]);
+  assert.deepEqual(usualMarks({ ...usual, worse: "higher" }), [-33, -23]);
+  assert.deepEqual(scale(wifi, { marks: usualMarks(usual) }), [-111, -7]);
+  // Still learning: nothing to mark, and the arc is the bands' own.
+  assert.deepEqual(usualMarks({ ...usual, value: null }), []);
+  assert.deepEqual(usualMarks(undefined), []);
 });
 
 test("each band's part of the gauge's arc, and where the needle points", () => {

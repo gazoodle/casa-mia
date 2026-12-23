@@ -63,6 +63,12 @@ def behaviour(p: dict[str, Any]) -> str:
         if accuracy := p.get("accuracy"):
             unit = " %" if accuracy["percent"] else ""
             text += f", ±{_n(accuracy['amount'])}{unit}"
+        if usual := p.get("usual"):
+            way = "below" if usual["worse"] == "lower" else "above"
+            text += "".join(
+                f" · {_n(s['by'])} or more {way} its usual {s['level']}"
+                for s in usual["steps"]
+            )
     elif kind == "binary":
         text = f"off {p['off']['level']} · on {p['on']['level']}"
     elif kind == "state":

@@ -5689,7 +5689,7 @@ function os(e, t, n) {
 	}), () => void r.then((e) => e()).catch(() => {});
 }
 function ss(e, t = {}) {
-	let n = e.flatMap((e) => [e.from, e.to]).filter((e) => e !== null), [r, i] = [0, 100];
+	let n = [...e.flatMap((e) => [e.from, e.to]).filter((e) => e !== null), ...t.marks ?? []], [r, i] = [0, 100];
 	if (t.unit !== "%" && n.length) {
 		r = Math.min(...n), i = Math.max(...n);
 		let t = (i - r) / 2 || Math.abs(r) / 2 || 1, a = (t) => i === r || e.some((e) => e[t] === null);

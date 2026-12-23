@@ -4,7 +4,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Field } from "../ui";
-import { LEVELS, LEVEL_NAMES, margin, type Accuracy, type Band, type Level, type Side, type Stale, type StateLevel, type WatchRecord } from "./common";
+import { LEVELS, LEVEL_NAMES, margin, type Accuracy, type Band, type Level, type Side, type Stale, type StateLevel, type Usual, type WatchRecord } from "./common";
 import css from "./sensor-watch.module.css";
 import ui from "../ui.module.css";
 import { Select } from "../controls";
@@ -16,6 +16,10 @@ export type Kind = WatchRecord["kind"];
 const MAX_MESSAGE = 255;
 const LONG = 80;
 const LONG_HELP = `Up to ${MAX_MESSAGE} characters; keep it under ${LONG} to be shown whole in notifications and on cards.`;
+
+/** The steps from a sensor's usual value as they are typed: each `by` as text. */
+type UsualDraft = { worse: Usual["worse"]; steps: { by: string; level: Level; message: string }[] };
+const draftOf = (u?: Usual): UsualDraft => ({ worse: u?.worse ?? "lower", steps: (u?.steps ?? []).map((s) => ({ ...s, by: String(s.by) })) });
 
 /** The levels' state, from a record or profile (or none: a new one of `kind`). */
 export function useLevels(start: Partial<WatchRecord> | undefined, kind: Kind) {
@@ -40,6 +44,7 @@ export function useLevels(start: Partial<WatchRecord> | undefined, kind: Kind) {
   const [stale, setStale] = useState<Stale>(start?.stale ?? NO_STALE);
   const [accuracyAmount, setAccuracyAmount] = useState(start?.accuracy ? String(start.accuracy.amount) : "");
   const [accuracyPercent, setAccuracyPercent] = useState(start?.accuracy?.percent ?? true);
+  const [usual, setUsual] = useState<UsualDraft>(() => draftOf(start?.usual));
 
   /** Take another set of levels (a suggestion, a profile). */
   const adopt = (r: Partial<WatchRecord>) => {
@@ -64,6 +69,14 @@ export function useLevels(start: Partial<WatchRecord> | undefined, kind: Kind) {
     setStale(r.stale ?? NO_STALE);
     setAccuracyAmount(r.accuracy ? String(r.accuracy.amount) : "");
     setAccuracyPercent(r.accuracy?.percent ?? true);
+    setUsual(draftOf(r.usual));
+  };
+
+  /** The steps from its usual value as the app takes them; none when no step has a figure,
+   * or for a date (the days until it have no usual). */
+  const usualBody = (): Usual | undefined => {
+    const steps = usual.steps.filter((s) => s.by.trim()).map((s) => ({ ...s, by: Number(s.by) }));
+    return steps.length && !daysUntil ? { worse: usual.worse, steps } : undefined;
   };
 
   /** The accuracy as the app takes it; none when empty or 0. */
@@ -86,7 +99,7 @@ export function useLevels(start: Partial<WatchRecord> | undefined, kind: Kind) {
         ? { available, message }
       : k === "state"
         ? { states: split(states), other, message, exceptions: exceptions.filter((e) => e.state.trim()) }
-        : { bands: toBands(ladder), otherwise, ...(daysUntil ? { days_until: true } : {}), ...(accuracy() ? { accuracy: accuracy() } : {}) }),
+        : { bands: toBands(ladder), otherwise, ...(daysUntil ? { days_until: true } : {}), ...(accuracy() ? { accuracy: accuracy() } : {}), ...(usualBody() ? { usual: usualBody() } : {}) }),
   });
 
   /** Why the bands can't be saved (shown under them as they are edited), or "". */
@@ -96,7 +109,7 @@ export function useLevels(start: Partial<WatchRecord> | undefined, kind: Kind) {
   return {
     kind: k, setKind, ladder, setLadder, promoted: opened.promoted, edited, setEdited, otherwise, setOtherwise, off, setOff, on, setOn, other, setOther, available, setAvailable, message, setMessage,
     states, setStates, exceptions, setExceptions, unavailable, setUnavailable, holdOff, setHoldOff, goneHold, setGoneHold, daysUntil, setDaysUntil,
-    accuracyAmount, setAccuracyAmount, accuracyPercent, setAccuracyPercent, accuracy, escalate, setEscalate, stale, setStale,
+    accuracyAmount, setAccuracyAmount, accuracyPercent, setAccuracyPercent, accuracy, usual, setUsual, escalate, setEscalate, stale, setStale,
     adopt, body, sane, problem, drawn: () => toBands(ladder),
   };
 }
@@ -200,6 +213,8 @@ export function LevelFields({
           {L.problem}
         </span>
       )}
+
+      {L.kind === "numeric" && !L.daysUntil && <UsualEditor L={L} unit={unit} />}
 
       {L.kind === "numeric" && (
         <label className={css.tick}>
@@ -444,6 +459,54 @@ function LadderEditor({ L, unit }: { L: Levels; unit: string }) {
   );
 }
 
+/** The steps from the sensor's own usual value, the nearest first: how far, its level, its
+ * message. Rows as the bands' are, so the two ladders read alike. */
+function UsualEditor({ L, unit }: { L: Levels; unit: string }) {
+  const u = L.usual;
+  const set = (i: number, part: Partial<UsualDraft["steps"][number]>) => L.setUsual({ ...u, steps: u.steps.map((s, n) => (n === i ? { ...s, ...part } : s)) });
+  const outer = u.steps.length ? u.steps[u.steps.length - 1].level : "nominal";
+  const next = LEVELS[LEVELS.indexOf(outer) + 1];
+  return (
+    <div className={css.bands}>
+      {u.steps.length > 0 && (
+        <Sentence>
+          Also, by how far
+          <Select value={u.worse} onChange={(worse) => L.setUsual({ ...u, worse: worse as Usual["worse"] })}>
+            <option value="lower">below</option>
+            <option value="higher">above</option>
+          </Select>
+          its own usual value it reads:
+        </Sentence>
+      )}
+      {u.steps.map((s, i) => (
+        <div key={i} className={`${css.bandRow} ${css[`edge_${s.level}`]}`}>
+          <LevelSelect value={s.level} beyond={i ? u.steps[i - 1].level : "nominal"} onChange={(v) => set(i, { level: v as Level })} />
+          <span className={css.rungEdge}>
+            <input inputMode="decimal" placeholder="how far" value={s.by} onChange={(e) => set(i, { by: e.target.value })} aria-label={`${LEVEL_NAMES[s.level]}: how far from its usual`} />
+            {unit} or more
+          </span>
+          <MessageInput placeholder={u.worse === "lower" ? "e.g. Weaker than usual" : "e.g. Warmer than usual"} value={s.message} onChange={(v) => set(i, { message: v })} />
+          <button className={`${ui.button} ${ui.small}`} onClick={() => L.setUsual({ ...u, steps: u.steps.filter((_, n) => n !== i) })} aria-label={`Remove ${LEVEL_NAMES[s.level]}`}>
+            ✕
+          </button>
+        </div>
+      ))}
+      {next && (
+        <button className={`${ui.button} ${ui.small}`} onClick={() => L.setUsual({ ...u, steps: [...u.steps, { by: "", level: next, message: "" }] })}>
+          + A step from its usual value
+        </button>
+      )}
+      {u.steps.length > 0 && (
+        <p className={css.note}>
+          For sensors that each have their own normal, such as Wi-Fi signals near and far from an access point. Its usual value is the mean of its last 30 days in Home
+          Assistant's statistics, leaving out the last 24 hours, worked out once a day; it needs a week of history first. A reading the other way is nominal. The
+          level is the worse of these steps and the bands above. A noisy reading wants a long hold-off, below.
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** A message box, flagged (with its length) past the length that shows whole everywhere. */
 function MessageInput({ value, placeholder, onChange }: { value: string; placeholder?: string; onChange: (v: string) => void }) {
   const long = value.length > LONG;
@@ -460,7 +523,7 @@ function MessageInput({ value, placeholder, onChange }: { value: string; placeho
 }
 
 /** A hold-off's steps, seconds: fine where it matters (the first minutes), up to a day. */
-const HOLD_OFFS = [0, 10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21600, 43200, 86400];
+const HOLD_OFFS = [0, 10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400];
 
 /** No stale rule (never), with what one starts as when its time is set. */
 const NO_STALE: Stale = { after: 0, by: "report", level: "warning", message: "" };

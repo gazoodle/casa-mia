@@ -10,7 +10,8 @@ moved (`moved`)."""
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -55,6 +56,18 @@ _LOGGER = logging.getLogger(__name__)
 TELL = 0.2
 
 
+@dataclass
+class _Wait:
+    """A hold-off under way: the level waiting to count, why, since when the reading
+    has been at least that bad, whether it is for being unavailable, and its timer."""
+
+    level: str
+    message: str | None
+    began: datetime
+    gone: bool
+    cancel: CALLBACK_TYPE
+
+
 class _Rows(dict[str, dict[str, Any]]):
     """The levels now, noting each entity whose row is set or taken away (`touched`), so
     what follows them (the page) is sent those alone. A row changed in place must be
@@ -88,13 +101,14 @@ class Watcher:
         # record's stale rule's, not its reading's (stale.py). `gone`: for the entity
         # being unavailable. `under`: the failed integration it is rolled up into.
         # `snoozed`: {until, by}, not counted or said until then (snooze.py).
+        # `usual`: {value, at, why}, for a watch against its own history (usual.py).
         self.now = _Rows()
         # Which entities have stopped reporting: it has us consider one when that changes.
         self.stale = Stale(hass, self._consider)
         # The entities whose rows changed since the listeners were last told: read by a
         # listener while it is being told (_told).
         self.moved: set[str] = set()
-        self._pending: dict[str, tuple[str, CALLBACK_TYPE]] = {}  # level, its timer
+        self._pending: dict[str, _Wait] = {}  # each hold-off under way
         self._steps: dict[str, CALLBACK_TYPE] = {}  # each escalation's next step
         # The least an escalated sensor may show while its real level gets worse (it
         # mustn't drop then): kept here, not in its row. ponytail: lost at a restart.
@@ -121,6 +135,8 @@ class Watcher:
         # what checks it again (system.start_checks), when they change.
         self.system_settings: dict[str, Any] = {}
         self.recheck: Callable[[bool], None] | None = None  # found
+        # What works out the usual values (usual.py), told of watches made or changed.
+        self.usual_wanted: Callable[[Iterable[str]], None] | None = None
 
     def listen(self, told: Callable[[], None]) -> Callable[[], None]:
         """Be told after each change of level (the entities write their state)."""
@@ -206,6 +222,24 @@ class Watcher:
             len(changed),
             len(gone),
         )
+        if self.usual_wanted:
+            self.usual_wanted(changed)
+        self._tell()
+
+    def _usual(self, eid: str) -> float | None:
+        """The sensor's usual value, when one is kept (levels.from_usual)."""
+        return (self.kept.usual.get(eid) or {}).get("value")
+
+    @callback
+    def usual_changed(self, eids: Iterable[str]) -> None:
+        """These sensors' usual values were worked out again: each row says the new one,
+        and each is judged by it (a change of level waits out the hold-off as any)."""
+        for eid in eids:
+            row, usual = self.now.get(eid), self.kept.usual.get(eid)
+            if row is not None and usual and (self.records.get(eid) or {}).get("usual"):
+                row["usual"] = dict(usual)
+                self.now[eid] = row  # changed in place: noted (_Rows)
+            self._consider(eid)
         self._tell()
 
     @callback
@@ -254,7 +288,10 @@ class Watcher:
         # accuracy to hold on to, and its message is to go when the sensor reports.
         was_stale = bool(current and current.get("stale"))
         level, message = level_of(
-            record, reading(record, state, dt_util.now()), None if was_stale else real
+            record,
+            reading(record, state, dt_util.now()),
+            None if was_stale else real,
+            self._usual(eid),
         )
 
         # Stale, and that's worse than what its (old) reading gives: counted at once,
@@ -298,13 +335,20 @@ class Watcher:
             self._cancel(eid)
             self._commit(eid, level, message, state, since=began)
             return
-        if (pending := self._pending.get(eid)) and pending[0] == level:
-            return  # already waiting to see whether it lasts
-        self._cancel(eid)
         # Unavailable waits longer than a value: a restart, a reload or a car asleep is
         # usual, not trouble. An availability watch's whole point is unavailable: its
         # hold-off is the wait.
         gone = not there and record.get("kind") != "available"
+        # Already waiting to see whether it lasts, and still worse than it was: the wait
+        # goes on, for the least bad level seen in it. Why: a noisy reading that moved
+        # between two worse levels (a task one hour, a warning the next) started the
+        # wait again each time, so a long hold-off never ended and nothing was said
+        # (to 2026.12.1-b14).
+        if (waiting := self._pending.get(eid)) and waiting.gone == gone:
+            if rank(level) < rank(waiting.level):
+                waiting.level, waiting.message = level, message
+            return
+        self._cancel(eid)
         hold = (
             record.get("unavailable_hold", UNAVAILABLE_HOLD)
             if gone
@@ -321,9 +365,9 @@ class Watcher:
         # @callback: on HA's loop. A bare lambda runs in a worker thread, where firing
         # the event fails and nothing is told (the level changed, unseen).
         timer = async_call_later(
-            self.hass, wait, callback(lambda _now: self._held(eid, level, began))
+            self.hass, wait, callback(lambda _now: self._held(eid))
         )
-        self._pending[eid] = (level, timer)
+        self._pending[eid] = _Wait(level, message, began, gone, timer)
 
     @staticmethod
     def _began(record: dict[str, Any], state: State | None) -> datetime:
@@ -334,10 +378,12 @@ class Watcher:
         return state.last_updated if record.get("attribute") else state.last_changed
 
     @callback
-    def _held(self, eid: str, level: str, began: datetime) -> None:
-        self._pending.pop(eid, None)
+    def _held(self, eid: str) -> None:
+        """A hold-off ended: the level that waited counts if the reading is still at
+        least that bad, from when it began; a worse one it has now then waits its own."""
+        waited = self._pending.pop(eid, None)
         record = self.records.get(eid)
-        if record is None:
+        if record is None or waited is None:
             return
         state = self.hass.states.get(eid)
         current = self.now.get(eid)
@@ -345,15 +391,16 @@ class Watcher:
             record,
             reading(record, state, dt_util.now()),
             _real(current) if current else None,
+            self._usual(eid),
         )
-        if now == level:
-            self._commit(eid, level, message, state, since=began)
-        else:
+        if now is not None and rank(now) >= rank(waited.level):
+            self._commit(eid, waited.level, waited.message, state, since=waited.began)
+        if now != waited.level:
             self._consider(eid)
 
     def _cancel(self, eid: str) -> None:
-        if pending := self._pending.pop(eid, None):
-            pending[1]()
+        if waiting := self._pending.pop(eid, None):
+            waiting.cancel()
 
     def _unstep(self, eid: str) -> None:
         if step := self._steps.pop(eid, None):
@@ -406,6 +453,11 @@ class Watcher:
             **({"stale": True} if stale else {}),
             **({"gone": True} if absent else {}),
             **({"under": before["under"]} if before.get("under") else {}),
+            **(
+                {"usual": dict(usual)}
+                if record.get("usual") and (usual := self.kept.usual.get(eid))
+                else {}
+            ),
         }
         self._escalate(eid)
         if not before and (told := kept.get("told")):

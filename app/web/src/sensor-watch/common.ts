@@ -25,6 +25,10 @@ export const opens = (edit: () => void) => (e: MouseEvent) => {
   edit();
 };
 
+/** Judged also by how far a reading is from the sensor's own usual value, the `worse` way
+ * only: each step that far or more, the nearest first (levels.py from_usual). */
+export type Usual = { worse: "lower" | "higher"; steps: { by: number; level: Level; message: string }[] };
+
 export const margin = (edge: number, a?: Accuracy) => (!a ? 0 : a.percent ? (Math.abs(edge) * a.amount) / 100 : a.amount);
 
 /** A watched sensor's record, as the integration keeps it (sensor_watch/records/common.py). */
@@ -67,6 +71,8 @@ export type WatchRecord = {
   stale?: Stale;
   /** Numeric: how far the meter may be out (a level holds that close to an edge). */
   accuracy?: Accuracy;
+  /** Numeric: steps from the sensor's own usual value, beside its bands. */
+  usual?: Usual;
   /** The profile it follows (its levels then come from there). */
   profile?: string;
   /** The group it joined by (groups.py), if any. */
@@ -167,7 +173,20 @@ export type Live = {
   under?: string;
   /** Snoozed until a time, by whoever asked (none: an automation): not counted. */
   snoozed?: { until: string; by?: string | null };
+  /** For a watch against its own history: the sensor's usual value, when it was worked
+   * out, and why it has none (usual.py). */
+  usual?: { value: number | null; at: string; why: string | null };
 };
+
+/** A row's note on its sensor's usual value: the value, with its age once a day's
+ * calculation has been missed, or why there is none yet. "" for a watch without one. */
+export function usualNote(now: Pick<Live, "usual" | "precision">): string {
+  const u = now.usual;
+  if (!u) return "";
+  if (u.value === null) return u.why === "no statistics" ? "no usual value: Home Assistant keeps no statistics of it" : "learning its usual value";
+  const days = Math.floor((Date.now() - Date.parse(u.at)) / 86400000);
+  return `usual ${u.value.toFixed(now.precision ?? 0)}${days >= 2 ? `, worked out ${days} days ago` : ""}`;
+}
 /** Every watch's level, as the levels feed keeps it; `error`: why there are none (Sensor
  * Watch isn't running, the connection is lost). */
 export type LevelsView = { levels: Record<string, Live>; error: string | null };
@@ -314,13 +333,14 @@ export function span(b: Band): string {
 }
 
 /** The nominal band(s) of a record, in words. */
-export function summary(r: Pick<WatchRecord, "kind" | "bands" | "off" | "on" | "other" | "states" | "available" | "unavailable" | "days_until">): string {
+export function summary(r: Pick<WatchRecord, "kind" | "bands" | "off" | "on" | "other" | "states" | "available" | "unavailable" | "days_until" | "usual">): string {
   if (r.kind === "available") return `available ${r.available?.level ?? "?"}, unavailable ${r.unavailable}`;
   if (r.kind === "binary") return `off ${r.off?.level ?? "?"}, on ${r.on?.level ?? "?"}`;
   if (r.kind === "state") return `nominal ${(r.states ?? []).join(", ") || "?"}, else ${r.other}`;
   const nominal = (r.bands ?? []).filter((b) => b.level === "nominal");
   const days = r.days_until ? " days until it" : "";
-  return nominal.length ? `nominal ${nominal.map(span).join(", ")}${days}` : `no nominal band${days}`;
+  const own = r.usual?.steps.length ? `, or ${r.usual.steps[0].by} ${r.usual.worse === "lower" ? "below" : "above"} its usual` : "";
+  return (nominal.length ? `nominal ${nominal.map(span).join(", ")}${days}` : `no nominal band${days}`) + own;
 }
 
 /** Does `hay` (lower case) pass a search? Every word is in it, in any order, and no word

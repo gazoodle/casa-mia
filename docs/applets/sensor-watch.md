@@ -532,7 +532,10 @@ Error"):
   short absence doesn't raise the alarm.
 - **A worse level must last … before it counts:** the hold-off (60 seconds by default),
   so a blip doesn't raise the alarm. A better level counts at once: a sensor
-  back from unavailable, or back in its band, is told the moment it is.
+  back from unavailable, or back in its band, is told the moment it is. A reading that
+  moves between two worse levels during the wait (a task, then a warning, then a task
+  again) has been at least a task throughout, so it counts as a task when the wait is
+  up, and the warning then waits its own time.
 - **No report (or change) for … counts as:** Stale, for a sensor that is still there but
   has gone quiet (never, by default). Home Assistant goes on showing such a sensor's last
   value, so its level would otherwise stay as it was. Choose from 5 minutes to 30 days, a
@@ -580,6 +583,42 @@ Unavailable for and the hold-off are timed from when the entity changed, as Home
 ("Last changed"), so a level's "since" on the page is the moment it began, not the
 moment its wait ended. An availability watch has no Unavailable for: its hold-off is
 the wait.
+
+#### Against a sensor's own usual value
+
+Bands suit sensors that should all read the same. Some sensors of one kind each have
+their own normal: a Wi-Fi device beside its access point reads about -30 dBm and one at
+the end of the garden reads -80 dBm, and both are working as they always have. One set
+of bands either keeps the far one in warning for ever or says nothing when the near one
+drops 20 dB.
+
+A watch by bands can also be judged by how far a reading is from that sensor's own
+usual value. Under the bands, **+ A step from its usual value** adds a step: how far,
+its level and its message. Add a second for a worse level further away, and choose
+whether **below** or **above** its usual is the worse way.
+
+- The usual value is the mean of the sensor's last 30 days in Home Assistant's long-term
+  statistics, leaving out the most recent 24 hours so that a fault in progress isn't
+  taken as usual. It is worked out once a day and when the watch is made.
+- Only the worse way counts. A reading better than usual is nominal.
+- The level is the worse of what the bands and the steps give, so the bands can still
+  hold a limit that applies whatever the sensor's usual is (a Wi-Fi signal below
+  -85 dBm barely connects).
+- The row on the page shows the usual value beside the reading. A sensor with under a
+  week of statistics says it is **learning its usual value**, and one that Home Assistant
+  keeps no statistics of (it has no state class) says so. Until there is a usual value,
+  only the bands apply.
+- If a day's calculation fails, the last value stays in use, the row says how many days
+  old it is, and Home Assistant's log has the reason.
+- A reading that drops and stays there becomes the usual as the 30 days fill with it,
+  and is then no longer flagged. Keep a band for a value that is bad whatever its
+  history.
+- It works for a sensor's own state only, not for an attribute or the days until a
+  date, which Home Assistant keeps no statistics of.
+
+Readings that jump about want a long hold-off with this. The library's **Wi-Fi signal,
+own history** profile is a task at 6 dB below usual, a warning at 10 dB below and an
+error below -85 dBm, each after 3 hours.
 
 ### Profiles
 
@@ -679,6 +718,7 @@ hold-off, how long a new level must last before it counts.
 | Memory use (%) | Computers and network | bands | under 80 nominal · 80–90 task · 90 and over warning; after 15 min |
 | Wall tablet CPU use (%) | Computers and network | bands | under 75 nominal · 75–90 warning · 90 and over error; after 15 min |
 | Wi-Fi signal (dBm) | Computers and network | bands | under -85 error · -85–-75 warning · -75–-67 task · -67 and over nominal; after 10 min |
+| Wi-Fi signal, own history (dBm) | Computers and network | bands | under -85 error · -85 and over nominal · 6 or more below its usual task · 10 or more below its usual warning; after 3 h |
 | Door (on/off) | Doors, windows and covers | on/off | off nominal · on task; after 1 min |
 | Garage door (on/off) | Doors, windows and covers | on/off | off nominal · on task; after 1 min |
 | Opening (on/off) | Doors, windows and covers | on/off | off nominal · on task; after 1 min |
@@ -1127,6 +1167,8 @@ Under the arc are the value, the name, the level as a pill and the watch's messa
 needle and the pill are in the colour of the level that counts, which is not always the
 band the needle points into: a hold-off, an escalation or Stale can make them differ, and
 the message says which. A stale sensor's value is dimmed, as it is the last one it sent.
+A watch judged against the sensor's own usual value has a mark across the arc at that
+value, and a line under the card saying what it is.
 Tap the card for the entity's details.
 
 Options: the **entity**, a **name** instead of the entity's own, and where the **arc

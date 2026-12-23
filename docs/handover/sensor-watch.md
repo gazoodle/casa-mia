@@ -28,6 +28,26 @@ from `casa_mia` and works with no app. No app option: a user adds the integratio
   `snooze` and `unsnooze` services; device triggers; `blueprint.py` installs and keeps up **Notify on Sensor
   Watch** (still at `blueprints/automation/casa_mia/`, so automations made from it carry
   on).
+- **Against a sensor's own usual value** (owner, 2026-12-11; 2026.12.1-b15; brief
+  `docs/design/sensor-watch-own-history-bands.md`). Why: Wi-Fi devices near and far from
+  an access point each have their own normal, so one set of bands fits none of them.
+  - **Stored** on a numeric record or profile as `usual` {worse, steps: [{by, level,
+    message}]}, checked by `records/common._usual`; refused with an attribute or a date.
+  - **Judged** in `levels.from_usual`, worse way only; `level_of` gives the worse of it
+    and the bands. With no usual value only the bands apply.
+  - **The usual value** (`usual.py`): the mean of 30 days of hourly long-term statistics,
+    leaving out the last 24 hours; worked out at 03:17 each day, at Home Assistant's
+    start for those with none from the last day, and when such a watch is made. Kept in
+    `kept.py` (`usual`: value, at, why) and put on the row, so no reading works anything
+    out. A failed calculation keeps the old value with its date, and logs why.
+  - **Noise is the hold-off's job, not the evaluator's** (owner, 2026-12-23). A week of
+    the devices' hourly readings replayed gave 379 changes of level with the steps alone
+    and 17 with a 3-hour hold-off; a width from each sensor's own spread and a median of
+    recent readings did less, and are not to be built.
+  - **The hold-off waits for "at least this bad"** (`watch._Wait`): a reading that moves
+    between two worse levels keeps the wait, which ends at the least bad level seen.
+    Before, each move started it again, so a long hold-off on a noisy sensor never
+    ended.
 - **A failed integration is one problem** (owner, 2026-11-22; 2026.11.12-b1). Why: one
   cloud's outage took every row of every card and of Status's list, and the newer, real
   fault sorted below all of them. `rollup.py` owns HA's own rows and puts unavailable

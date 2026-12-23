@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026.12.1-b15
+
+- **Sensor Watch: a sensor can be judged against its own usual value.** A watch by bands
+  may also have steps measured from the sensor's usual value (the mean of its last 30
+  days in Home Assistant's statistics, worked out once a day): a task at 6 dB below
+  usual, a warning at 10 dB below. Only the worse way counts, and the level is the worse
+  of the bands' and the steps'. The row shows the usual value, or says the sensor is
+  still learning it, and the gauge card marks it on the arc. Before, a group of Wi-Fi
+  devices near and far from their access points could only share one set of bands, which
+  kept the far ones in warning for ever and missed a near one that dropped 19 dB. The
+  library has a new profile for it, **Wi-Fi signal, own history**.
+- **Sensor Watch: a reading that moves between two worse levels now counts.** During the
+  hold-off, a reading that went from a task to a warning and back started the wait again
+  each time, so with a long hold-off and a noisy sensor nothing was ever said. It now
+  counts as the better of the levels it kept to when the wait is up.
+- Sensor Watch: the hold-off can be set to 3 hours on the page.
+
 ## 2026.12.1-b14
 
 - **Kiosk Satellites: the wall tablets reload their page after a power cut.** When Home

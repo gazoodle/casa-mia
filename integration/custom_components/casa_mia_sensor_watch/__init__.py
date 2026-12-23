@@ -57,6 +57,7 @@ from .migrate import take_over
 from .restart_notice import async_check_restart, manifest_version
 from .swap import same, shown
 from .system import start_checks
+from .usual import Usual
 from .watch import Watcher
 
 _LOGGER = logging.getLogger(__name__)
@@ -113,6 +114,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Before the records: a failed integration is known before its sensors are judged.
     entry.async_on_unload(start_checks(hass, watcher))
     entry.async_on_unload(await admin.start(hass, watcher))
+    entry.async_on_unload(Usual(hass, entry, kept, watcher).start())
     await panel.show(hass, LOADED_VERSION)
     await follow_blueprint(hass, entry, watcher)
     entry.async_on_unload(async_track_time_interval(hass, watcher.tick, DAYS_EVERY))

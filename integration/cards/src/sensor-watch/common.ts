@@ -166,6 +166,8 @@ export type Watch = {
   bands?: Band[];
   /** The level of a number in none of the bands. */
   otherwise?: Level;
+  /** Judged also by how far it is from its own usual value (none yet: still learning). */
+  usual?: { worse: "lower" | "higher"; value: number | null; steps: { by: number; level: Level }[] };
   attribute?: string;
   days_until?: boolean;
   disabled?: boolean;
@@ -240,9 +242,10 @@ export function reading(st: { state: string; attributes?: Record<string, any> } 
 /** The arc's ends. The card's own `min` and `max` come first. Without them: 0 to 100 for
  * a percentage; else the bands' outermost edges, pushed out by half their span on a side
  * where a band has no end (it goes on for ever, so some of it is shown), or by half the
- * edge itself when there is only one edge. */
-export function scale(bands: readonly Band[], o: { min?: number; max?: number; unit?: string } = {}): [number, number] {
-  const edges = bands.flatMap((b) => [b.from, b.to]).filter((e): e is number => e !== null);
+ * edge itself when there is only one edge. `marks` count as edges: values the arc must
+ * show (usualMarks). */
+export function scale(bands: readonly Band[], o: { min?: number; max?: number; unit?: string; marks?: readonly number[] } = {}): [number, number] {
+  const edges = [...bands.flatMap((b) => [b.from, b.to]).filter((e): e is number => e !== null), ...(o.marks ?? [])];
   let [lo, hi] = [0, 100];
   if (o.unit !== "%" && edges.length) {
     lo = Math.min(...edges);
@@ -255,6 +258,14 @@ export function scale(bands: readonly Band[], o: { min?: number; max?: number; u
   lo = o.min ?? lo;
   hi = o.max ?? hi;
   return hi > lo ? [lo, hi] : [lo, lo + 1]; // a min at or over the max: still an arc
+}
+
+/** What the arc must show of a watch against its own history: the sensor's usual value and
+ * its furthest step from it. None while the usual value isn't known. */
+export function usualMarks(usual: Watch["usual"]): number[] {
+  if (!usual || usual.value === null) return [];
+  const furthest = Math.max(0, ...usual.steps.map((s) => s.by));
+  return [usual.value, usual.value + (usual.worse === "lower" ? -furthest : furthest)];
 }
 
 /** How far along the arc a value is, 0 (its left end) to 1; one off either end stays there. */

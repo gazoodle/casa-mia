@@ -89,12 +89,17 @@ def days_until(text: str, now: datetime) -> str:
 
 
 def level_of(
-    record: dict[str, Any], state: str | None, current: str | None = None
+    record: dict[str, Any],
+    state: str | None,
+    current: str | None = None,
+    usual: float | None = None,
 ) -> tuple[str | None, str | None]:
     """The level a state puts its entity at, and why (a band's message, "unavailable",
     "outside every band"); (None, None) while unavailable and the record ignores that.
     `current`: the level it has now, which a numeric record's `accuracy` holds to while
-    the reading is too close to an edge to be sure (in_bands)."""
+    the reading is too close to an edge to be sure (in_bands). `usual`: the sensor's
+    usual value, for a numeric record judged against its own history too (from_usual);
+    None while that isn't known, and then only its bands apply."""
     if record.get("kind") == "available":  # there at all; unknown counts as there
         if state is None or state == "unavailable":
             level = record.get("unavailable", "error")
@@ -125,7 +130,21 @@ def level_of(
         value = float(state)
     except ValueError:
         return record.get("otherwise", "error"), f"not a number: {state}"
-    return in_bands(record, value, current)
+    found = in_bands(record, value, current)
+    if usual is None or not record.get("usual"):
+        return found
+    # The worse of the two sets; the bands' own when they agree (max keeps the first).
+    own = from_usual(record, value, usual, current)
+    return max(found, own, key=lambda f: rank(f[0]))
+
+
+def _margin(record: dict[str, Any], edge: float | None) -> float:
+    """How far a reading may be out at `edge`, by the record's `accuracy`."""
+    accuracy = record.get("accuracy") or {}
+    amount = accuracy.get("amount") or 0
+    if edge is None:
+        return 0
+    return abs(edge) * amount / 100 if accuracy.get("percent") else amount
 
 
 def in_bands(
@@ -137,13 +156,9 @@ def in_bands(
     counts only once the reading is past the edge by the accuracy; a better one as soon
     as it's back inside the real edge; in between the level holds, so a reading on the
     line doesn't flap. At the start (no `current`), the doubt goes the better way."""
-    accuracy = record.get("accuracy") or {}
-    amount = accuracy.get("amount") or 0
 
     def margin(edge: float | None) -> float:
-        if edge is None:
-            return 0
-        return abs(edge) * amount / 100 if accuracy.get("percent") else amount
+        return _margin(record, edge)
 
     # Each band the reading is in, or might be in: (level, message), the real one first.
     real: tuple[str, str | None] = (
@@ -171,6 +186,39 @@ def in_bands(
         (m for m in [real, *maybe] if rank(m[0]) > floor),
         key=lambda m: rank(m[0]),
     )
+
+
+def from_usual(
+    record: dict[str, Any], value: float, usual: float, current: str | None
+) -> tuple[str, str | None]:
+    """A number's level by how far it is from the sensor's `usual` value, the worse way
+    only (the record's `usual`: {worse: "lower" or "higher", steps: [{by, level,
+    message}], the nearest first}). A reading better than usual is nominal. Why: sensors
+    of one kind can each have their own normal (a Wi-Fi device beside its access point,
+    and one at the end of the garden), and one set of bands can't fit them all.
+    `accuracy` applies at each step as at a band's edge (in_bands)."""
+    own = record["usual"]
+    lower = own.get("worse", "lower") == "lower"
+    worse = usual - value if lower else value - usual
+    steps = own.get("steps") or []
+    nominal: tuple[str, str | None] = ("nominal", None)
+
+    def found(step: dict[str, Any]) -> tuple[str, str | None]:
+        return step.get("level", "warning"), step.get("message") or None
+
+    def edge(step: dict[str, Any]) -> float:
+        return usual - step["by"] if lower else usual + step["by"]
+
+    # The steps it is past, and those it is past by the accuracy too (never in doubt).
+    real = [found(s) for s in steps if worse >= s["by"]]
+    sure = [found(s) for s in steps if worse >= s["by"] + _margin(record, edge(s))]
+    if current is not None and rank((real or [nominal])[-1][0]) <= rank(current):
+        return (real or [nominal])[-1]  # better (or the same): the real step is enough
+    if current is None or rank((sure or [nominal])[-1][0]) > rank(current):
+        return (sure or [nominal])[-1]  # worse for sure, or the start
+    # In doubt: it holds the worst it might be that is no worse than it was.
+    held = [f for f in real if rank(f[0]) <= rank(current)]
+    return (held or [nominal])[-1]
 
 
 def escalation(
@@ -266,7 +314,8 @@ def watching(
     """One entity's watch, as the eye in its Home Assistant dialog and the gauge card
     show it: whether it's watched, and if so its level now (none yet while it waits out
     a hold-off) and what the gauge draws from its record: its kind, what it reads, and
-    a numeric one's bands (their edges and levels; the level at none of them)."""
+    a numeric one's bands (their edges and levels; the level at none of them), and its
+    steps from its usual value with that value (None while it isn't known)."""
     record = records.get(entity_id)
     if record is None:
         return {"watched": False}
@@ -288,6 +337,12 @@ def watching(
             for b in record.get("bands") or []
         ]
         watch["otherwise"] = record.get("otherwise", "error")
+        if own := record.get("usual"):
+            watch["usual"] = {
+                "worse": own.get("worse", "lower"),
+                "value": (row.get("usual") or {}).get("value"),
+                "steps": [{"by": s["by"], "level": s["level"]} for s in own["steps"]],
+            }
     return watch
 
 

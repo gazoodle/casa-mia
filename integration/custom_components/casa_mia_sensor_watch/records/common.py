@@ -7,6 +7,10 @@ A record watches one entity (keyed by its entity id):
   2026.10.11-b25, of a value in a gap between bands); `accuracy`
   (optional) {amount, percent}: how far the meter may be out, as a percentage of each
   edge or an amount in its unit, so a reading that close to an edge holds its level;
+  `usual` (optional) {worse, steps}: judged also by how far the reading is from the
+  sensor's own usual value, the `worse` way only ("lower" or "higher"); each step {by,
+  level, message}, the nearest first, each further and worse than the one before. The
+  level is the worse of the bands' and the steps' (levels.from_usual, usual.py);
 - binary: `off` and `on`, each {level, message}: what each state means, so either can
   be nominal, or neither (a task when off, an error when on). Records from before
   2026.10.8-b20 have `nominal` (the state all is well in), `other` (the other's level)
@@ -54,6 +58,7 @@ MAX_ACCURACY_PERCENT = 50
 MAX_ESCALATE = 365 * 24 * 3600  # seconds at one level before it moves up
 MAX_STALE = 365 * 24 * 3600  # seconds without a report before that counts
 STALE_BY = ("report", "change")
+USUAL_WORSE = ("lower", "higher")  # which way from its usual value a reading is worse
 MAX_STATES = 20
 MAX_TEXT = 80  # a name
 # A message: past 80 characters, notifications and cards may cut it short (the page says so).
@@ -243,6 +248,13 @@ def clean(entity_id: str, body: dict[str, Any]) -> dict[str, Any]:
         record["accuracy"] = accuracy
     if body.get("days_until") is True:
         record["days_until"] = True
+    if usual := _usual(body.get("usual")):
+        if record.get("attribute") or record.get("days_until"):
+            raise BadRequest(
+                "Below its usual: only for a sensor's own state. Home Assistant keeps no "
+                "statistics of an attribute or of the days until a date."
+            )
+        record["usual"] = usual
     return record
 
 
@@ -335,6 +347,42 @@ def _accuracy(value: Any) -> dict[str, Any] | None:
             f"Accuracy: more than 0{f', at most {MAX_ACCURACY_PERCENT} %' if percent else ''}."
         )
     return {"amount": amount, "percent": percent}
+
+
+def _usual(value: Any) -> dict[str, Any] | None:
+    """A numeric record's steps from its sensor's usual value, the nearest first, or
+    None for none (missing, or no steps)."""
+    if value is None:
+        return None
+    if not isinstance(value, dict) or not isinstance(value.get("steps") or [], list):
+        raise BadRequest("Below its usual: which way is worse, and steps.")
+    worse = value.get("worse", "lower")
+    if worse not in USUAL_WORSE:
+        raise BadRequest("Below its usual: lower or higher is the worse way.")
+    steps = value.get("steps") or []
+    if len(steps) > MAX_BANDS:
+        raise BadRequest(f"Below its usual: at most {MAX_BANDS} steps.")
+
+    out = []
+    for n, step in enumerate(steps, 1):
+        if not isinstance(step, dict):
+            raise BadRequest(f"Step {n}: expected by, level and message.")
+        by = _number(step.get("by"), f"Step {n}")
+        if by is None or by <= 0:
+            raise BadRequest(f"Step {n}: more than 0 from its usual.")
+        level = _level(step.get("level"), f"Step {n}'s level")
+        if level == LEVELS[0]:
+            raise BadRequest(f"Step {n}: a level worse than nominal.")
+        message = _text(step.get("message"), f"Step {n}'s message", MAX_MESSAGE)
+        out.append({"by": by, "level": level, "message": message})
+
+    out.sort(key=lambda s: s["by"])
+    for n, (a, b) in enumerate(zip(out, out[1:]), 2):
+        if b["by"] == a["by"]:
+            raise BadRequest(f"Step {n}: further than the one before.")
+        if LEVELS.index(b["level"]) <= LEVELS.index(a["level"]):
+            raise BadRequest(f"Step {n}: worse than the one before.")
+    return {"worse": worse, "steps": out} if out else None
 
 
 def sides(record: dict[str, Any]) -> dict[str, dict[str, Any]]:
