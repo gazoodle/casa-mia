@@ -155,6 +155,9 @@ const all: Record<string, Option> = {
 };
 export const label = (s: { name: string }) => all[s.name]?.label ?? s.name;
 export const helper = (s: { name: string }) => all[s.name]?.help?.replaceAll("{item}", "card");
+/** The Fit help for a whole view, which has no Own shape (a view has no shape of its own
+ * to measure): that choice's sentence left out. */
+export const viewFitHelp = () => helper({ name: "main_fit" })?.replace(/Own shape:.*?\. /, "") ?? "";
 
 // --- how big a card may be: one rule for every Casa Mia card ----------------------------
 // HA passes a card its width, never a height: a dashboard is a page that scrolls. So each

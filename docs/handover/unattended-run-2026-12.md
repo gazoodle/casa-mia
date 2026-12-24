@@ -119,6 +119,8 @@ and skipped.
 - **After the queue: the eye and the gauge say a watch is snoozed (2026.12.1-b31).** Seen
   on the test VM with the Shed Wi-Fi watch snoozed: the eye's sleep icon and tooltip, and
   the gauge's line at 1280 px and 390 px.
+- **After the queue: Tablet Layout's Fit help (2026.12.1-b32).** It no longer describes
+  Own shape, which a view doesn't offer. Checked by a test, not in the editor.
 
 ## For the owner
 
@@ -171,7 +173,7 @@ and skipped.
   dashboard's Sensor Watch view.
 - The `cm-probe` dashboard gained a view for each card the picker lists (`c-<type>`), each
   holding that one card made from its stub.
-- The app (`4e358812_casa_mia`) was updated to 2026.12.1-b15, then to b21, and left running, with Guest
+- The app (`4e358812_casa_mia`) was updated to 2026.12.1-b15, then to b21, b30 and b31, and left running, with Guest
   login, Kiosk Satellites, the camera dashboard and Phone and SMS switched on for the
   review (Phone and SMS shows as offline: the VM has no modem).
 - Entrance and Forecourt have their page controls again on the Cameras page (lost with

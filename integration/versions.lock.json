@@ -1,11 +1,11 @@
 {
   "casa-mia-tablet-layout": {
-    "digest": "a2f578696d59d8c0370a0cecb860d92b9f585424f5e4c2939cacd3c02233a3f4",
-    "version": "2026.11.16"
+    "digest": "51bd223cf39b89771a29bea9f4f3ace1016fc2c691bcfde447cfdc470a09f952",
+    "version": "2026.12.1-b32"
   },
   "casa_mia": {
-    "digest": "0672959b5271578e388f0fd3ef95c9975285fbc6d57146dd5db407ec025a9d60",
-    "version": "2026.12.1-b26"
+    "digest": "9cb11800976992ffddaf40404d33d39eea497cecf9798845643b33f51db1cdc0",
+    "version": "2026.12.1-b32"
   },
   "casa_mia_commander": {
     "digest": "301219afac89295ccdf25b7c6e22049ae212f90f610a33b18d8a566c220404be",

@@ -4,7 +4,7 @@
 // HA's page, so that part shows on the debug overlay instead: "screen (in hui-panel-view)".)
 import assert from "node:assert/strict";
 import test from "node:test";
-import { heightFor, LOOK, lookCss, modeOf } from "./ha.ts";
+import { heightFor, LOOK, lookCss, modeOf, viewFitHelp } from "./ha.ts";
 
 const WIDE = 16 / 9;
 
@@ -47,4 +47,10 @@ test("in an editor's preview: its own shape, uncapped", () => {
 test("the Security look's default filter is the one the page made", () => {
   assert.equal(lookCss(LOOK.tint, LOOK.strength, LOOK.darkness), "grayscale(1) sepia(1) hue-rotate(186deg) saturate(3) brightness(0.80) contrast(1.1)");
   assert.equal(lookCss([255, 0, 0], 2, 95), "grayscale(1) sepia(1) hue-rotate(-35deg) saturate(2) brightness(0.10) contrast(1.1)");
+});
+
+test("a view's Fit help leaves out Own shape, which a view doesn't offer", () => {
+  const help = viewFitHelp();
+  assert.doesNotMatch(help, /Own shape/);
+  assert.match(help, /^Fit: .* Crop: fills it, edges cut off\. Fixed shape: /);
 });

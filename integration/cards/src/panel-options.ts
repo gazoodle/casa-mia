@@ -10,7 +10,7 @@
 // Both keep their title and Save / Cancel in sight, only their middle scrolling. Shown on
 // the view as they change; Save writes them, Cancel puts them back.
 import { LitElement, css, html, nothing } from "lit";
-import { define, type Hass, haForm, helper, label, mainSchema, panelSchema } from "./ha.ts";
+import { define, type Hass, haForm, helper, label, mainSchema, panelSchema, viewFitHelp } from "./ha.ts";
 import { PILLS } from "./pills.ts";
 import { LAYOUT, PANELS, type Panel } from "./layout.ts";
 import { layerOf, type Place, SIDES, type Side, withLayer } from "./tablet.ts";
@@ -79,7 +79,7 @@ export function viewForm(layout: Layout): Form {
         ? []
         : [f],
   );
-  return { schema, data, change: (v) => ({ ...layout, ...v }) };
+  return { schema, data, labels: { main_fit: [label({ name: "main_fit" }), viewFitHelp()] }, change: (v) => ({ ...layout, ...v }) };
 }
 
 /** Edge `p` of layer `k`'s options: as tall (top, bottom) or wide (left, right) as its

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.12.1-b32
+
+- **Tablet Layout: the main panel's Fit help no longer describes Own shape.** A view
+  doesn't offer that choice, but the help under Fit still explained it.
+
 ## 2026.12.1-b31
 
 - **Sensor Watch: the eye and the gauge card say when a watch is snoozed.** The eye in an
