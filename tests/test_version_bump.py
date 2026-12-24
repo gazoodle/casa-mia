@@ -78,3 +78,22 @@ def test_dirty_version_file_is_not_touched(tmp_path, monkeypatch):
 
     assert fake_git_host.ensure_version_bumped() is None
     assert len(shouts) == 1
+
+
+def test_an_unbumped_change_under_a_later_commit_is_still_caught(tmp_path, monkeypatch):
+    """Two commits inside one poll: the app's change, then a note in the docs. Looking
+    at HEAD alone let the first slip past."""
+    repo = make_repo(tmp_path)
+    monkeypatch.setattr(fake_git_host, "REPO", repo)
+    monkeypatch.setattr(fake_git_host, "_shout", lambda message: None)
+    assert fake_git_host.ensure_version_bumped() is None  # the base commit, passed
+
+    (repo / "app" / "thing.py").write_text("x = 1\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "change app")
+    (repo / "README.md").write_text("docs only\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "docs")
+
+    assert fake_git_host.ensure_version_bumped() is not None
+    assert fake_git_host.ensure_version_bumped() is None  # and only once

@@ -124,6 +124,8 @@ _BOT_ENV = {
     "GIT_COMMITTER_EMAIL": "fake-git-host@localhost",
 }
 _warned_head: str | None = None
+# The commit the bump check last passed: the next check looks at everything since it.
+_checked_head: str | None = None
 _ARG_REPO_RE = re.compile(r"(?m)^ARG CM_REPO=.*$")
 _ARG_REF_RE = re.compile(r"(?m)^ARG CM_REF=.*$")
 
@@ -330,24 +332,38 @@ def _pyproject_version(text: str) -> str | None:
 
 
 def ensure_version_bumped() -> str | None:
-    """If HEAD changed app/ or integration/ without bumping the version, bump and commit.
+    """If app/ or integration/ changed without a version bump, bump and commit.
 
-    Returns the new version, or None when nothing was needed or possible.
-    # ponytail: only HEAD vs HEAD~1; two quick commits inside one poll can slip past.
+    It looks at everything since the commit it last passed (HEAD's parent the first
+    time), not at HEAD alone: two commits inside one poll, the app's change and then a
+    note in the docs, used to slip past. Returns the new version, or None when nothing
+    was needed or possible.
     """
-    global _warned_head
+    global _warned_head, _checked_head
     head = _run("rev-parse", "HEAD", check=False)
-    parent = _run("rev-parse", "--verify", "--quiet", "HEAD~1", check=False)
-    if not head or not parent:
+    if not head or head == _checked_head:
+        return None
+    # From the commit last passed while HEAD still descends from it (not after a
+    # rebase, nor in another repo), else from HEAD's parent.
+    passed = _checked_head
+    if passed and _run("merge-base", passed, head, check=False) == passed:
+        parent = passed
+    else:
+        parent = _run("rev-parse", "--verify", "--quiet", "HEAD~1", check=False)
+    if not parent:  # the repo's first commit: nothing to compare it with
+        _checked_head = head
         return None
     changed = _run(
         "diff", "--name-only", parent, head, "--", *WATCHED_PATHS, check=False
     ).split()
-    if not [path for path in changed if path not in NEEDS_NO_BUMP]:
-        return None
     now = _pyproject_version(_run("show", f"{head}:pyproject.toml", check=False))
     before = _pyproject_version(_run("show", f"{parent}:pyproject.toml", check=False))
-    if now is None or now != before:
+    if (
+        not [path for path in changed if path not in NEEDS_NO_BUMP]
+        or now is None
+        or now != before
+    ):
+        _checked_head = head
         return None
 
     if _run("status", "--porcelain", "--", *VERSION_FILES, check=False):
@@ -380,6 +396,7 @@ def ensure_version_bumped() -> str | None:
         "you. Bump the version FIRST, before any change. Without it the Supervisor "
         "never offers the update."
     )
+    _checked_head = _run("rev-parse", "HEAD", check=False) or None  # the bump itself
     return version
 
 
