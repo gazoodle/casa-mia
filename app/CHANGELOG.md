@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.1-b33
+
+- **Camera streams: the log says how each read went.** A stream's first frame is logged
+  with how long it took to come. When a stream is lost, or is no longer read, the line
+  says how many frames it gave and for how long, or that it never gave one.
+
 ## 2026.12.1-b32
 
 - **Tablet Layout: the main panel's Fit help no longer describes Own shape.** A view

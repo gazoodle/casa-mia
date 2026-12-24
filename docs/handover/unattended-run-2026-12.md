@@ -121,6 +121,10 @@ and skipped.
   the gauge's line at 1280 px and 390 px.
 - **After the queue: Tablet Layout's Fit help (2026.12.1-b32).** It no longer describes
   Own shape, which a view doesn't offer. Checked by a test, not in the editor.
+- **After the queue: logs that say how a stream read went (2026.12.1-b33).** The first
+  frame and how long it took; at a loss or a stop, the frames it gave and for how long.
+  A channel going up or down was logged already. Checked by tests on a file's stream;
+  the VM's cameras are stills, so no real stream was read.
 
 ## For the owner
 

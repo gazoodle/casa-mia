@@ -247,7 +247,6 @@ Its guide (`docs/applets/sensor-watch.md`) says what it does; `docs/handover/sen
 
 ## Safe by construction (RULE FIVE)
 
-- **Logs that say whether it worked** (asked 2026-10-12): every stream read logs its outcome (first frame after how long, frames received, or why none), and each channel going up or down.
 - **RULE FIVE review, what's left** (the review was done on 2026-12-24: `docs/design/rule-five-review.md`; ten findings fixed in 2026.12.1-b22 to b24). For the owner to decide: whether a text queued while the modem is down should still be sent long after (F2); whether a Talk call should hang up after some seconds of "disconnected" (T1). Small, each wanting an age shown: FONA's "connected" up to five minutes old (F3), a kiosk's "online" (K1), guest login's "running". Four admin-page requests outside `api.ts` still have no deadline. Not read, only searched: Jukebox, Love it or Loathe it, Auto Dashboards, the Intercom, Topology.
 
 ## The public release

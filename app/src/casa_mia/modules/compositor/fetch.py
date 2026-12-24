@@ -266,11 +266,13 @@ class Fetcher(Cache):
                 return None
             self._no_stream[entity] = (time.monotonic() + STREAM_RETRY, why)
             _LOGGER.warning(
-                "compositor (%s): %s, %s channel: stream lost (%s); snapshots for %.0f s",
+                "compositor (%s): %s, %s channel: stream lost (%s) after %s; "
+                "snapshots for %.0f s",
                 "cameras",
                 self._title(entity),
                 self._channel(entity)[1],
                 why,
+                reader.outcome(),
                 STREAM_RETRY,
             )
             return None
@@ -382,10 +384,11 @@ class Fetcher(Cache):
             gone.stop()
             self.count("gather_cpu", gone.cpu_s + gone.convert_s)
             _LOGGER.info(
-                "compositor (%s): %s, %s channel: stream no longer read",
+                "compositor (%s): %s, %s channel: stream no longer read, after %s",
                 "cameras",
                 self._title(entity),
                 self._channel(entity)[1],
+                gone.outcome(),
             )
 
     async def ready_still(self, entity: str) -> Picture | None:

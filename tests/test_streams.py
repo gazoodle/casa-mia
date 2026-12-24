@@ -4,6 +4,7 @@ the compositor drawing from them."""
 import asyncio
 import io
 import json
+import re
 import time
 
 import av
@@ -55,6 +56,14 @@ def test_reads_a_stream_at_its_own_size(tmp_path):
     assert got and got[0].size == (64, 48) and keys.frames == 1 and keys.keyframes_only
     assert every.frames == 5 and not every.keyframes_only and every.codec == "h264"
     assert keys.error == "the stream ended" and keys.cpu_s > 0 and keys.convert_s > 0
+    # What each read came to, for the log; and a stream that never gave a frame.
+    assert keys.first_s is not None and keys.first_s >= 0
+    assert re.fullmatch(
+        r"5 frames in \d+ s, the first after \d+\.\d s", every.outcome()
+    )
+    dead = streams.Reader("camera.a", str(tmp_path / "none.ts"))
+    dead._thread.join(5)
+    assert re.fullmatch(r"no frame in \d+ s", dead.outcome()) and dead.error
 
 
 def fake_ha(events: list[dict], registry: dict | None):
@@ -150,6 +159,9 @@ class StubReader:
 
     def fps(self):
         return 15.0
+
+    def outcome(self):
+        return "3 frames in 1 s, the first after 0.2 s"
 
     def stop(self):
         self.alive = False

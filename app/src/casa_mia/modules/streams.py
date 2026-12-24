@@ -225,7 +225,8 @@ class Reader:
     `keys_only(reader)` says so (see Gatherer: when its pace is no faster than the
     stream's keyframe interval, `gop_s`, measured here), else every frame. The CPU it
     takes (decoding, and turning frames into pictures) is counted. Its decoder's memory
-    is held through `hold` for as long as it reads."""
+    is held through `hold` for as long as it reads. Its first frame is logged with how
+    long it took, and `outcome()` says what the read came to, for whoever logs its end."""
 
     def __init__(
         self,
@@ -241,6 +242,7 @@ class Reader:
         self.frame: av.VideoFrame | None = None
         self.at = 0.0  # when the newest frame came
         self.frames = 0
+        self.first_s: float | None = None  # how long its first frame took, once it came
         self.error: str | None = None
         self.codec = ""  # FFmpeg's name for its video's codec, once open ("hevc")
         self.keyframes_only = True  # as last decided
@@ -273,6 +275,14 @@ class Reader:
                 for frame in _frames(c, self._stop, self._keys, self._seen):
                     self.frame, self.at = frame, time.monotonic()
                     self.frames += 1
+                    if self.first_s is None:
+                        self.first_s = self.at - self.started
+                        _LOGGER.info(
+                            "stream of %s: first frame after %.1f s (%s)",
+                            self.entity,
+                            self.first_s,
+                            self.codec,
+                        )
             if not self._stop.is_set():
                 self.error = "the stream ended"
         except FAILS as exc:
@@ -296,6 +306,15 @@ class Reader:
         image = frame.to_image()
         self.convert_s += time.thread_time() - started
         return image, at
+
+    def outcome(self) -> str:
+        """What the read came to, for the log: "no frame in 12 s", or "1840 frames in
+        31 min, the first after 1.2 s"."""
+        took = time.monotonic() - self.started
+        lasted = f"{took:.0f} s" if took < 120 else f"{took / 60:.0f} min"
+        if self.first_s is None:
+            return f"no frame in {lasted}"
+        return f"{self.frames} frames in {lasted}, the first after {self.first_s:.1f} s"
 
     def fps(self) -> float:
         """Frames decoded a second, since it started."""

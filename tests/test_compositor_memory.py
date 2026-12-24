@@ -156,6 +156,7 @@ def stub(entity: str) -> Any:
         cpu_s=0.0,
         convert_s=0.0,
         stop=lambda: None,
+        outcome=lambda: "no frame in 1 s",
     )
 
 
