@@ -9,6 +9,7 @@ Pillow's own built-in font, the only one there was before 2026.11.5-b10."""
 from __future__ import annotations
 
 import functools
+import io
 import logging
 from typing import Any, NamedTuple
 
@@ -70,7 +71,11 @@ def font(name: str, size: int) -> Any:
     another font is better than a commander with no picture."""
     if name in FILES:
         try:
-            return ImageFont.truetype(str(FONTS / FILES[name]), size)
+            # Its bytes, not its path: given a path that isn't there, Pillow looks among
+            # the system's fonts for a file of that name and uses it without a word.
+            return ImageFont.truetype(
+                io.BytesIO((FONTS / FILES[name]).read_bytes()), size
+            )
         except OSError as err:
             _LOGGER.error(
                 "compositor: the label font %s (%s) can't be read: %s; "

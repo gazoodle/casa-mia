@@ -44,13 +44,27 @@ def test_each_font_is_a_file_the_app_holds(font):
     assert L.font(font, 16).getname()[0].startswith("DejaVu")
 
 
+def _no_system_fonts(real):
+    """Pillow's truetype, refusing a path: the app must hand it the font's bytes."""
+
+    def truetype(font, size, **more):
+        assert not isinstance(font, str), (
+            "a path lets Pillow fall back to a system font"
+        )
+        return real(font, size, **more)
+
+    return truetype
+
+
 def test_a_font_that_cant_be_read_is_said_and_the_standard_one_drawn(
     monkeypatch, tmp_path, caplog
 ):
-    # A name no machine has: for a path that isn't there, Pillow looks among the system's
-    # fonts for a file of that name, and a Linux box has DejaVuSansMono.ttf.
+    # Its own file name, in a folder without it: a Linux box has a DejaVuSansMono.ttf of
+    # its own, which Pillow would find for a path that isn't there (until 2026.12.1-b18).
     monkeypatch.setattr(L, "FONTS", tmp_path)
-    monkeypatch.setitem(L.FILES, "mono", "casa-mia-no-such-font.ttf")
+    monkeypatch.setattr(
+        L.ImageFont, "truetype", _no_system_fonts(L.ImageFont.truetype), raising=True
+    )
     L.font.cache_clear()
     with caplog.at_level(logging.ERROR):
         drawn = L.font("mono", 16)

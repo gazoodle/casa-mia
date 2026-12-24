@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.1-b18
+
+- **Camera Commander: a label font whose file is missing is reported.** Where the file
+  wasn't in the app, the names could be drawn in a font of the same name found on the
+  machine, with nothing in the log. The log now says the font can't be read, and the
+  names are drawn in the standard font.
+
 ## 2026.12.1-b17
 
 From a review of every page and dialog of the admin page at a desktop's and a phone's
