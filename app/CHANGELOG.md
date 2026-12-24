@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.1-b25
+
+- **Intercom and Protect Talkback no longer look for the old Intercom talkback
+  integration.** They refused to set up while an entry of the separate integration they
+  replaced was enabled. Nobody used that integration, so the check is gone.
+
 ## 2026.12.1-b24
 
 - **Admin page: no request waits for ever.** A Save or any other request the app never

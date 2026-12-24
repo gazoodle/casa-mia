@@ -4,8 +4,8 @@
     "version": "2026.11.16"
   },
   "casa_mia": {
-    "digest": "2f54b1f0c987851fd22d1a0d26fcf934448bf92579504300ebb6cbc49bc610e6",
-    "version": "2026.12.1-b21"
+    "digest": "3fc8978a002f71548cd7dedb97bbe5376aba26430ac5581af6f852fb75a9b6b1",
+    "version": "2026.12.1-b25"
   },
   "casa_mia_commander": {
     "digest": "850660e0adaf9fe7a485e6547f194308295e55c388e7953b5f2a698bd0c4c079",
@@ -20,8 +20,8 @@
     "version": "2026.11.17"
   },
   "casa_mia_intercom": {
-    "digest": "bc96ffb339bea88bfb34273d0ac77622d8027085ef27e41edaa1712cbcda81f5",
-    "version": "2026.11.14"
+    "digest": "b6274d1e2e4f00c9da56d7a5b35e7b255ee215f35f834c257540c4106d50eabe",
+    "version": "2026.12.1-b25"
   },
   "casa_mia_jukebox": {
     "digest": "41db2e538b705e2928328d0687b883b9c43dc17ff452f6beee38f20e67ec2a89",
@@ -32,8 +32,8 @@
     "version": "2026.12.1-b2"
   },
   "casa_mia_protect_talkback": {
-    "digest": "44c723001f69c12ef7b28996aaa175c2cf09e04979c1092cc7bbda4879b2b5e0",
-    "version": "2026.12.1-b7"
+    "digest": "a261ec4f0be51d18378ceea13c4d9d0ae0bc92d4dde7483ad4bb182c34b5666f",
+    "version": "2026.12.1-b25"
   },
   "casa_mia_sensor_watch": {
     "digest": "5240523b591303ea03fa54cc47f2e4121eb17a18136b621cda9637b210d6db2e",

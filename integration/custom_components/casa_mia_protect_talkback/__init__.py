@@ -25,7 +25,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.start import async_at_started
 
 from ..casa_mia.children import follow_module, parent_coordinator
-from ..casa_mia.patching import PatchError, refuse_beside_old
+from ..casa_mia.patching import PatchError
 from . import patches
 from .const import CONF_CAMERAS, DOMAIN, MODULE
 from .protect import CannotConnect, InvalidAuth, speaker_cameras
@@ -51,7 +51,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if not patches._targets:
             entry.async_on_unload(async_at_started(hass, patches.restart_if_amended))
         return True
-    refuse_beside_old(hass)
 
     host, api_key = entry.data[CONF_HOST], entry.data[CONF_API_KEY]
     try:

@@ -22,7 +22,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
 from ..casa_mia.children import follow_module, parent_coordinator
-from ..casa_mia.patching import PatchError, refuse_beside_old
+from ..casa_mia.patching import PatchError
 from . import call, patches
 from .const import DOMAIN, MODULE
 from .restart_notice import async_check_restart, manifest_version
@@ -53,7 +53,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if off:
         _LOGGER.info("Switched off in the app: no calls")
     else:
-        refuse_beside_old(hass)
         try:
             patches.install(hass)
         except PatchError as exc:

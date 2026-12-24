@@ -256,8 +256,7 @@ labels did: `compositor_enabled` is **Camera Commander**, `camera_dashboard_enab
     go2rtc config and stream patches, the two-way flag, `talk.py` (must stay
     executable; a test checks). Delete it when go2rtc PR #2340 and HA's UniFi Protect
     two-way audio land (BACKLOG).
-  - Shared: `casa_mia/patching.py` (Patches: apply, put back, Repair on failure; and the
-    refusal to set up beside an enabled `intercom_talkback` entry). Brands from
+  - Shared: `casa_mia/patching.py` (Patches: apply, put back, Repair on failure). Brands from
     `tools/brand_children.py`.
   - **Cutover on the live box:** leave the old app and integration installed with its
     entry disabled until these are proven, then remove them.

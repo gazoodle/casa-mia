@@ -15,7 +15,6 @@ from collections.abc import Iterable
 from awesomeversion import AwesomeVersion
 from homeassistant.const import __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import issue_registry as ir
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,8 +25,6 @@ ISSUE_ID = "patch_failed"  # each child's translations say what stops working
 # in every release between. tools/check_patches.py compares a new release with the newest
 # and moves it on (docs/augmenting-home-assistant.md, "After a Home Assistant update").
 CHECKED = ("2026.11.0", "2026.12.0")
-# The integration these two replace, from the separate intercom repo (up to 2026.11.1-b11).
-OLD_DOMAIN = "intercom_talkback"
 
 
 class PatchError(Exception):
@@ -91,13 +88,3 @@ class Patches:
 
     def succeed(self, hass: HomeAssistant) -> None:
         ir.async_delete_issue(hass, self.domain, ISSUE_ID)
-
-
-def refuse_beside_old(hass: HomeAssistant) -> None:
-    """Both would patch the same parts of HA's go2rtc: the old one must be disabled first
-    (it stays installed, switched off, until these are proven on the box)."""
-    if any(not e.disabled_by for e in hass.config_entries.async_entries(OLD_DOMAIN)):
-        raise ConfigEntryError(
-            "The old Intercom talkback integration is still enabled. Disable its entry "
-            "(Settings > Devices & services), then reload this one."
-        )

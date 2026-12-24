@@ -234,7 +234,6 @@ Its guide (`docs/applets/sensor-watch.md`) says what it does; `docs/handover/sen
 
 ## Intercom and UniFi Protect talkback
 
-- **Drop the Intercom talkback check** (owner, 2026-11-10): nobody used the separate integration, so the refusal to set up beside an enabled `intercom_talkback` entry (`casa_mia/patching.py`) guards nothing. Remove it, its tests and the docs' line.
 - **Retire Protect Talkback when upstream catches up** (owner, 2026-11-05: decide around 2026-11-12, now overdue). Watch go2rtc PR #2340 (`unifi-talkback:`), HA's Protect declaring two-way audio, and HA's release notes; then add `casa_mia_protect_talkback` to `components.py` `RETIRED`. Otherwise consider releasing it alone for other Protect users (saying it patches HA internals). Either way, a test report on #2340 from a G4 Doorbell Pro on Protect 7.3.
 - **Measure talk** on the owner's hardware: delay, intelligibility and echo.
 - **Audio route on the phone and tablets** (2026-11-09): the iOS Companion app plays the visitor from the earpiece and KS as quiet call audio; the owner holds the drafted feature requests. Never tried from the card: `navigator.audioSession.type` set to `play-and-record`, and the microphone without echo cancelling. A throw-away page on the box (`/local/casa-mia-audio-test.html`) waits for the owner to run it on the phone and a tablet; change `commander/talk.ts` only on its result, then delete the page.

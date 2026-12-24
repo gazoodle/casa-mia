@@ -63,8 +63,6 @@ was added, checked against the live process).
 - **Talk connects but nothing is heard at the door.** go2rtc logs `talk.py`'s errors: no
   talkback session (the key, or the camera id), or a codec Protect asked for that the
   script doesn't support.
-- **The integration won't set up beside Intercom talkback.** The old Intercom talkback
-  integration patches the same parts of go2rtc. Disable its entry, then reload this one.
 
 ## How-to guides
 
