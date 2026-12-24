@@ -1,6 +1,6 @@
 """Band profiles: say a range once for many sensors. A profile is a named set of levels
 (bands, on/off, or exact states, with what unavailable counts as and the hold-off);
-a record that follows one keeps only its entity and name. The integration is sent each
+a record that follows one keeps only its entity and name. The watcher is given each
 record resolved (resolve()), so it never sees a profile: editing one moves the
 revision, and every follower changes with it.
 
@@ -52,7 +52,7 @@ def new_id(profiles: dict[str, Any]) -> str:
 def resolve(
     record: dict[str, Any], profiles: dict[str, dict[str, Any]]
 ) -> dict[str, Any]:
-    """The record as the integration and the page use it: a follower gets its profile's
+    """The record as the watcher and the page use it: a follower gets its profile's
     levels (keeping its own entity, name and the profile's id); a lost profile leaves
     what the record still has."""
     profile = profiles.get(record.get("profile") or "")

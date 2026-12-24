@@ -401,7 +401,7 @@ def sides(record: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def normal(record: dict[str, Any]) -> dict[str, Any]:
-    """A record with an on/off watch in today's form (the page and the integration read
+    """A record with an on/off watch in today's form (the page and the watcher read
     that); any other as it is."""
     if record.get("kind") != "binary":
         return record

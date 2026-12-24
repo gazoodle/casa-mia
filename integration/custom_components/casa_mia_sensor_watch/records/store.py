@@ -25,7 +25,7 @@ from .profiles import follower, resolve
 
 _LOGGER = logging.getLogger(__name__)
 
-# Home Assistant's own health (the integration's levels.system_rows), set on the page:
+# Home Assistant's own health (levels.system_rows, beside this package), set on the page:
 # the Recorder and History, integrations failing to set up, and those to leave out
 # (entry id -> its name when it was ignored, to list them).
 SYSTEM = {"core": True, "integrations": True, "ignore": {}}

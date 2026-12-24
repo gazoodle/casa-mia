@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.12.1-b29
+
+- **Sensor Watch, inside only: comments brought up to date.** Its records' code still
+  described the watcher as "the integration", from when the app kept the records.
+
 ## 2026.12.1-b28
 
 - **Sensor Watch, inside only: an on/off watch is given to the watcher in one form.**
