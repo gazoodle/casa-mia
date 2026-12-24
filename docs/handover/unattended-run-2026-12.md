@@ -132,6 +132,14 @@ and skipped.
 
 ## For the owner
 
+- **A long hold-off does not outlast a restart** (checked on the test VM, 2026-12-24). The
+  Shed's Wi-Fi watch has the library's 3-hour hold-off. With its level at -75 against a
+  usual -62 when Home Assistant started, the row was at warning 25 seconds later, as
+  "found". `watch.py` does this on purpose: a level found at the start counts at once and
+  the hold-off is only for changes. For a noisy Wi-Fi signal it means each restart can
+  put up a warning that clears at the next better reading. My recommendation: at the
+  start, a watch whose last level was kept and is better than the reading waits out its
+  hold-off as it would while running. Not built, because it changes a deliberate rule.
 - **A waiting level is not said anywhere** (seen 2026-12-24). During a hold-off the row and
   the gauge show the old level with nothing about the worse one that is waiting. With the
   own-history profile's 3-hour hold-off that is a long time to say nothing. Proposed: the
