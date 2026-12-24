@@ -15,7 +15,7 @@ from sensor_watch_fakes import (
 )
 
 BadRequest, clean = common.BadRequest, common.clean
-normal, with_legacy = common.normal, common.with_legacy
+normal = common.normal
 from_history, thin = history.from_history, history.thin
 default_record = defaults.default_record
 
@@ -120,7 +120,7 @@ def test_clean_binary():
         clean("binary_sensor.pump", {"kind": "binary", "on": {"level": "fine"}})
 
 
-def test_binary_records_read_and_send_both_forms():
+def test_binary_records_are_read_in_both_forms():
     old = {"kind": "binary", "nominal": "on", "other": "warning", "message": "Down"}
     new = normal(old)
     assert new == {
@@ -128,13 +128,11 @@ def test_binary_records_read_and_send_both_forms():
         "on": {"level": "nominal", "message": ""},
         "off": {"level": "warning", "message": "Down"},
     }
-    sent = with_legacy(new)  # for an integration not restarted yet
-    assert (sent["nominal"], sent["other"], sent["message"]) == (
-        "on",
-        "warning",
-        "Down",
+    assert (
+        levels.level_of(new, "off")
+        == levels.level_of(old, "off")
+        == ("warning", "Down")
     )
-    assert levels.level_of(sent, "off") == ("warning", "Down")
 
 
 def test_numeric_suggestion_sets_outliers_aside():

@@ -19,7 +19,6 @@ from .common import (
     clean,
     normal,
     sides,
-    with_legacy,
 )
 from .history import Reader, kind_of
 from .profiles import follower, resolve
@@ -103,7 +102,7 @@ class Store:
     def _sent(self, record: dict[str, Any]) -> dict[str, Any]:
         """A record as the watcher has it: resolved, with its group's name (the
         `list` service filters by it). Caller holds the lock."""
-        r = with_legacy(normal(resolve(record, self.profiles)))
+        r = normal(resolve(record, self.profiles))
         group = self.groups.get(r.get("group") or "")
         return {k: v for k, v in r.items() if k != "group"} | (
             {"group": group["name"]} if group else {}

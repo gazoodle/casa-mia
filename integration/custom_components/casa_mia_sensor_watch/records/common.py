@@ -14,8 +14,8 @@ A record watches one entity (keyed by its entity id):
 - binary: `off` and `on`, each {level, message}: what each state means, so either can
   be nominal, or neither (a task when off, an error when on). Records from before
   2026.10.8-b20 have `nominal` (the state all is well in), `other` (the other's level)
-  and `message`: read as they are (sides()), turned into the new form when saved, and
-  sent to the integration in both (with_legacy(), for one not yet restarted);
+  and `message`: read as they are (sides()), turned into the new form when saved and
+  when given to the watcher (normal());
 - state (exact states): `states` (the nominal ones, as text: "0", or "idle" and
   "standby"), `exceptions` (states with a level and message of their own: a lock's
   "jammed"), `other` (the level of anything else) and its `message`;
@@ -407,24 +407,6 @@ def normal(record: dict[str, Any]) -> dict[str, Any]:
         return record
     old = ("nominal", "other", "message")
     return {k: v for k, v in record.items() if k not in old} | sides(record)
-
-
-def with_legacy(record: dict[str, Any]) -> dict[str, Any]:
-    """An on/off record with the form before b20 beside today's, for an integration not
-    yet restarted: the better state as nominal, the other's level and message."""
-    if record.get("kind") != "binary":
-        return record
-    s = sides(record)
-    good = min(
-        ("off", "on"),
-        key=lambda k: LEVELS.index(s[k]["level"]) if s[k]["level"] in LEVELS else 0,
-    )
-    bad = "on" if good == "off" else "off"
-    return record | {
-        "nominal": good,
-        "other": s[bad]["level"],
-        "message": s[bad]["message"],
-    }
 
 
 def _span(band: dict[str, Any]) -> str:

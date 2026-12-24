@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.1-b28
+
+- **Sensor Watch, inside only: an on/off watch is given to the watcher in one form.**
+  It was also given in the form used before 2026.10.8, for an integration that hadn't
+  been restarted since. The records now live in that integration, so there is no such
+  integration to serve. Nothing you see changes.
+
 ## 2026.12.1-b27
 
 - **Sensor Watch, inside only: the levels' names are written down once.** The levels,
