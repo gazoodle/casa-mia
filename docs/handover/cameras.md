@@ -211,8 +211,6 @@ labels did: `compositor_enabled` is **Camera Commander**, `camera_dashboard_enab
     kiosk that keeps a status bar (another shape). Since b19 it fills the window too
     wherever `canFill()` is false: the HA Companion app on iOS (iPad included) has no
     page full screen. The iPhone's video-player fallback (`playFull`) is gone.
-  - The docs' screenshots (`cameras-controls.webp`, `commander-controls.webp`,
-    `commander-names-settings.webp`, `commander-full-screen.webp`) show the old look.
 - **A stale picture gives way** (`Cache.pick(camera, channel, stale)`, 2026.11.14-b8): one
   older than the commander's `stale` seconds is replaced by the camera's newest channel
   (its tile's), so a camera chosen as main doesn't start with last night's picture. No

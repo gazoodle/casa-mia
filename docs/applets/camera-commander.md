@@ -251,7 +251,7 @@ centre.
 
 ### Camera names and Talk chips
 
-<img src="../screenshots/commander-names-settings.webp" alt="The Camera names box: Font (DejaVu Sans Bold), Tile name size and Main camera name size as sliders, A tile's name and The main camera's name each as Bar, Pill or None, Text colour, Background colour and Background opacity; then Talk, over the main camera: Call status at and Talk buttons at, each with nudge across and nudge down sliders, a switch to show where they go in the preview, and Reset to defaults" width="800">
+<img src="../screenshots/commander-names-settings.webp" alt="The Camera names box: Font (Standard), Tile name size and Main camera name size as sliders at 100%, A tile's name and The main camera's name each as Bar, Pill or None, Text colour, Background colour and Background opacity; then Talk, over the main camera: Call status at and Talk buttons at, each with nudge across and nudge down sliders, a switch to show where they go in the preview, and Reset to defaults" width="800">
 
 Each commander has a box of settings for how its cameras' names look, in either layout.
 The **Any size** preview shows the names as you change them.
@@ -513,7 +513,7 @@ A camera can have page controls: entities you choose for it on the
 [Cameras](cameras.md) page, such as a gate, a lock or a light. The card can show them as
 buttons over the main camera, in one bar with two buttons of its own.
 
-<img src="../screenshots/commander-controls.webp" alt="A commander on a dashboard whose main camera, Entrance, shows a front door. Along the foot of the main camera are three rounded buttons: Full screen, Front door with a padlock icon, and Hall light with a lamp icon. Panels of other cameras run down the left and along the bottom" width="800">
+<img src="../screenshots/commander-controls.webp" alt="A commander on a dashboard whose main camera, Entrance, shows a front door. Down the right edge of the main camera, from the top, are three small buttons in capitals: Full, Front door with a padlock icon, and Hall light with a lamp icon. The other cameras are in rows below it and in a column to its right" width="800">
 
 - **The buttons** have Casa Mia's chip size, font and shape: the same on every device,
   in capitals, and always with their names. They are white on a see-through black.
@@ -562,7 +562,7 @@ buttons over the main camera, in one bar with two buttons of its own.
 
 #### The commander full screen
 
-<img src="../screenshots/commander-full-screen.webp" alt="The same commander after a tap on Full screen: it fills the whole screen, with no browser bars and none of Home Assistant's header or sidebar. The first button now reads Exit full screen and is coloured; Front door and Hall light are beside it" width="800">
+<img src="../screenshots/commander-full-screen.webp" alt="The same commander after a tap on Full: it fills the whole screen, with no browser bars and none of Home Assistant's header or sidebar. The Full button is now coloured; Front door and Hall light are below it" width="800">
 
 A tap on **Full** asks the browser to show the card by itself. The browser's
 address bar and tabs go, and so do Home Assistant's header and sidebar. The commander is

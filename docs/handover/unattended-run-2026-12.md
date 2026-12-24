@@ -90,6 +90,10 @@ and skipped.
 - **Item 6, Sensor Watch's event-driven remainder (2026-12-24, nothing built).** Two of
   its four parts were already done by the move into Home Assistant. The other two are
   under "For the owner".
+- **Item 7, the Commander's four pictures (2026-12-24, docs only).** `cameras-controls`,
+  `commander-controls`, `commander-names-settings` and `commander-full-screen` retaken
+  on the test VM at 2026.12.1-b21, with their alt text. The two of the card are now
+  1600 x 1000 (a tablet's shape), not the whole window's 1600 x 1188.
 
 ## For the owner
 
@@ -140,6 +144,8 @@ and skipped.
 - The app (`4e358812_casa_mia`) was updated to 2026.12.1-b15, then to b21, and left running, with Guest
   login, Kiosk Satellites, the camera dashboard and Phone and SMS switched on for the
   review (Phone and SMS shows as offline: the VM has no modem).
+- Entrance and Forecourt have their page controls again on the Cameras page (lost with
+  the app's data on 2026-11-27): Front door and Hall light, Garage door and Garden lights.
 - Two update entities there are unavailable (`update.casa_mia_update_2`,
   `update.sensor_watch`), left from earlier installs, and the VM's Anthropic integration
   fails to set up (its key is refused). Sensor Watch reports all three, correctly.
