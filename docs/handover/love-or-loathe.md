@@ -168,9 +168,7 @@ imported from `casa_mia`, no app option. Guide: `docs/applets/love-or-loathe.md`
 
 - 2026.11.8-b38 made songs played too often the entry's strike (owner, 2026-11-15: "a
   repetition is a strike", whatever a group says of the song), with a Repeats switch;
-  `__init__._repeats_to_entry` moves 2026.11.7's group settings once. **Screenshots to
-  take again on the test VM once it runs b38:** the page (`love-or-loathe.webp`,
-  `-detail`: a Settings button, the Songs played too often row, no "Heard too often"
-  group), the Settings dialog's strike (the guide's section has no picture yet), and
-  the Activity page (`love-or-loathe-logbook.webp`, uncommitted: its return line now
-  names the station), which then goes into the guide under "What happened".
+  `__init__._repeats_to_entry` moves 2026.11.7's group settings once. The page's
+  pictures were retaken on the test VM on 2026-12-24, with one of the Settings dialog's
+  strike. **Still to take:** the Activity page (`love-or-loathe-logbook.webp`, whose
+  return line names the station), which then goes into the guide under "What happened".

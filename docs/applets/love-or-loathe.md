@@ -19,7 +19,7 @@ truly love to hear.
 A full integration with events, so you can trigger your own automations too, including
 notifications of what happened!
 
-<img src="../screenshots/love-or-loathe-detail.webp" alt="Love it or Loathe it's page in Casa Mia for an entry named Downstairs. Playing now: the kitchen is away on another station until 14:10, the living room is playing a song in the group Loathed by Ben, and the garden a song in Loved by Ann, each with Love it and Loathe it buttons. Under them the groups of songs, each with Love, Loathe and Ignore to click: Christmas songs, Heard too often, Loved by Ann and Loathed by Ben" width="800">
+<img src="../screenshots/love-or-loathe-detail.webp" alt="Love it or Loathe it's page in Casa Mia for an entry named Downstairs. Playing now: the kitchen is away on another station until 12:25, the living room is playing a song in the group Loathed by Ben, and the garden a song in Loved by Ann, each with Love it and Loathe it buttons. Under them the groups of songs, each with Love, Loathe and Ignore to click: Christmas songs, Loved by Ann and Loathed by Ben. Below the groups, Songs played too often: any song played 3 times in the last 4 hours, with its switch on" width="800">
 
 **Not built yet:** the fade. Adverts can be shunted for a station that names them
 (see "Adverts" under the worked examples). Casa Mia's local radio station
@@ -151,7 +151,7 @@ Everything below can be done with Home Assistant's own screens. Where the Casa M
 is installed as well, its Home page has a **Love it or Loathe it** tile once the
 integration has been added, and the tile opens a page with all of it on one screen:
 
-<img src="../screenshots/love-or-loathe.webp" alt="The Love it or Loathe it page inside Home Assistant: the entry Downstairs with its Watching switch and Players button, what its three players are playing now, and its groups of songs and stations" width="800">
+<img src="../screenshots/love-or-loathe.webp" alt="The Love it or Loathe it page inside Home Assistant: the entry Downstairs with its Watching switch and Settings button, what its three players are playing now, its groups of songs, the Songs played too often row and its stations" width="800">
 
 - **Playing now:** each player, the song it is on, and the group that has the song.
   **Love it** and **Loathe it** rate the song, as yourself or as a person who has
@@ -282,6 +282,8 @@ under **Songs played too often**, or **Settings** on the page in Casa Mia. **Tim
 played** and **In the last** (hours, up to 48) say when; **When one comes on** says what
 is done, with the same choices as a group's action. Set to 3 times in 4 hours, a song is
 struck the third time it comes round in four hours. At 0 times this is off.
+
+<img src="../screenshots/love-or-loathe-strike.webp" alt="Songs played too often in an entry's Settings dialog on the page: a switch that is on, 3 times in the last 4 hours, and under When one is struck, Switch station for some minutes with 10 minutes on the other station" width="800">
 
 Each entry's **Repeats** switch turns it off and on without losing the numbers, so an
 automation can leave a station's favourites alone for an evening. On the page in Casa
@@ -640,7 +642,7 @@ The page in Casa Mia shows the last 100 lines since Home Assistant started, unde
 Last match sensor: open the sensor, or the entry's device, to read them there. The
 Logbook keeps them for as long as it keeps anything.
 
-<img src="../screenshots/love-or-loathe-what-happened.webp" alt="What happened, on the page: lines with a time, a pill and the words. A match for a Christmas song in the kitchen, then Done: switched to another station until 14:10. A match for a song Ann loves in the garden, then the volume from 40% to 44% until the next track. A match for a song Ben loathes, then muted. Before them, Started, Stopped, a rating by Ben and a volume put back" width="800">
+<img src="../screenshots/love-or-loathe-what-happened.webp" alt="What happened, on the page: lines with a time, a pill and the words. The newest is at the top. A match for a Christmas song in the kitchen, then Done: switched to Rock Garden until 12:25. A match for a song Ann loves in the garden, then the volume from 40% to 44% until the next track. A match for a song Ben loathes in the living room, then muted until the next track. Before them, Started" width="800">
 
 ## Switching an entry off
 

@@ -105,10 +105,10 @@ The owner's idea, 2026-11-20: one place for the house's music across Sonos, Spot
 - **The page, what's left** (agreed 2026-11-13): a group's songs as rows with a search, delete a line, and which lines matched lately, in place of the one text box; "who would take this?", a title and artist typed in to see which group wins and why; adding or deleting an entry; browsing for a station.
 - **Collapsible sections** (asked 2026-11-14): each entry and each section under it folds away, remembered per section, with the compositor's `FoldArea` (`app/web/src/compositor/fold.tsx`); move it out of the compositor to share it, never copy it.
 - **Docs: rating with ordinary dashboard buttons, step by step** (asked 2026-11-13): the walk-through given in chat (edit the dashboard, Add card, Manual, paste, your own player; the wall-tablet version with `person` and a pair of buttons per person; what a tap does; when buttons suit better than the thumbs card).
+- **A screenshot to take:** the Activity page's, as `docs/handover/love-or-loathe.md` says.
 - **Play a song from Spotify in place of switching station** (asked 2026-11-25): an option beside the stations to switch to, chosen at random from the songs played in the last 12 hours, where possible one as long as the song switched away from; not counted towards songs played too often. Open: where a radio song's Spotify name comes from (Jukebox finds one for its cover), how close in length is close enough, what plays when none fits.
 - **A fade** to the other station in place of an immediate switch (a volume ramp either side of `play_media`).
 - **Shipped lists:** an Adverts list once other stations' names for them are known (a group for a station that names them is built, 2026.11.8-b39); more beside the Christmas songs as they are asked for.
-- **Screenshots to retake** once the test VM runs 2026.11.8-b38: listed in `docs/handover/love-or-loathe.md`.
 - Not this integration's: the house's own radio station (owner, 2026-11-13); when it exists it is one more station to switch to.
 
 ## Topology (begun 2026.11.9-b23)
