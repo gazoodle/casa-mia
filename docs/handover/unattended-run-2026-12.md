@@ -22,8 +22,8 @@ and skipped.
 6. Small decided fixes: the HA calls that stop working in 2027.8 (**device lookups done,
    b26; the rest needs the owner**), dropping the Intercom talkback check (**done, b25**),
    the label font taken from the system (**done, b18**), `fake_git_host`'s bump check
-   (**done**), Sensor Watch's tidying after the move into HA and its remaining
-   event-driven work.
+   (**done**), Sensor Watch's tidying after the move into HA (**done, b27 to b29**) and its
+   remaining event-driven work (**looked at; what is left needs the owner**).
 7. Screenshots to retake on the VM.
 8. Dash-Bored's `OWED` parity gaps not marked "ask whether it suits".
 
@@ -83,6 +83,13 @@ and skipped.
 - **Item 6, `fake_git_host`'s bump check (2026-12-24, a tool, no build).** It looks at
   everything since the commit it last passed, not at the last commit alone. The copy that
   is running was started before this and runs the old code until it is restarted.
+- **Item 6, Sensor Watch's tidying (2026.12.1-b27 to b29).** The levels, the unavailable
+  hold and the rounding are defined once (b27); `with_legacy()` is gone (b28); the
+  records' comments say "the watcher" (b29). Checked by tests (819, and 327 in Home
+  Assistant), not on the VM.
+- **Item 6, Sensor Watch's event-driven remainder (2026-12-24, nothing built).** Two of
+  its four parts were already done by the move into Home Assistant. The other two are
+  under "For the owner".
 
 ## For the owner
 
@@ -114,6 +121,9 @@ and skipped.
   integration stay installed and switched off on the live box "until these are proven,
   then remove them". The check for the old integration went in b25. Are they proven, and
   can the old ones come off the box?
+- **Three Sensor Watch backlog entries I recommend striking** (reasons in `BACKLOG.md`):
+  a websocket command per route, forgetting the candidates cache on registry changes,
+  and a feed of changes for the card in place of its `list` call.
 - **The compositor's gatherer table is still a wide table on a phone**: it scrolls
   sideways inside its box. A phone layout for it would be a redesign, so it is left.
 
