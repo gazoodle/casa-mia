@@ -24,7 +24,7 @@ and skipped.
    the label font taken from the system (**done, b18**), `fake_git_host`'s bump check
    (**done**), Sensor Watch's tidying after the move into HA (**done, b27 to b29**) and its
    remaining event-driven work (**looked at; what is left needs the owner**).
-7. Screenshots to retake on the VM. **Done, but for the Activity page's.**
+7. Screenshots to retake on the VM. **Done.**
 8. Dash-Bored's `OWED` parity gaps not marked "ask whether it suits".
 
 ## Done
@@ -101,8 +101,10 @@ and skipped.
   level. Whether it covers a device's first reading after a restart is still not checked.
 - **Item 7, Love it or Loathe it's pictures (2026-12-24, docs only).** The page, its
   detail and What happened retaken on the test VM from one staged moment, and a new one
-  of Songs played too often in the Settings dialog. Not taken: the Activity page's
-  (it needs a player to come back from another station first).
+  of Songs played too often in the Settings dialog and one of Home Assistant's Activity
+  page, both new in the guide.
+- **Item 8, the first step (2026-12-24, docs only).** The capability table's eleven `?`
+  cells are filled in from the source (`docs/design/dash-bored-survey.md`).
 
 ## For the owner
 

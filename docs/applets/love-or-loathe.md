@@ -644,6 +644,8 @@ Logbook keeps them for as long as it keeps anything.
 
 <img src="../screenshots/love-or-loathe-what-happened.webp" alt="What happened, on the page: lines with a time, a pill and the words. The newest is at the top. A match for a Christmas song in the kitchen, then Done: switched to Rock Garden until 12:25. A match for a song Ann loves in the garden, then the volume from 40% to 44% until the next track. A match for a song Ben loathes in the living room, then muted until the next track. Before them, Started" width="800">
 
+<img src="../screenshots/love-or-loathe-logbook.webp" alt="Home Assistant's Activity page for the entry's Last match sensor. The same lines as on the page, each beside its time, and above them the newest: Kitchen: Switched back to Jazz Cellar, five minutes after it was switched to Rock Garden" width="800">
+
 ## Switching an entry off
 
 Each entry has a switch, **Watching** (`switch.love_it_or_loathe_it_watching` when the

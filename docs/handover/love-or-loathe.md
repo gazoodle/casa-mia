@@ -170,5 +170,6 @@ imported from `casa_mia`, no app option. Guide: `docs/applets/love-or-loathe.md`
   repetition is a strike", whatever a group says of the song), with a Repeats switch;
   `__init__._repeats_to_entry` moves 2026.11.7's group settings once. The page's
   pictures were retaken on the test VM on 2026-12-24, with one of the Settings dialog's
-  strike. **Still to take:** the Activity page (`love-or-loathe-logbook.webp`, whose
-  return line names the station), which then goes into the guide under "What happened".
+  strike. The Activity page's
+  (`love-or-loathe-logbook.webp`) was taken then too, and is in the guide under "What
+  happened".
