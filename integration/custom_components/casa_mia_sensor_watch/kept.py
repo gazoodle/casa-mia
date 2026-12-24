@@ -1,7 +1,8 @@
 """What must outlive a restart of Home Assistant, kept in its storage: which integrations
 are failing and since when, for each lasting fault (an integration, the Recorder, an
-unavailable sensor) since when and what was said of it, what is snoozed (snooze.py), and
-each sensor's usual value with when it was worked out (usual.py).
+unavailable sensor) since when and what was said of it, what is snoozed (snooze.py),
+each sensor's usual value with when it was worked out (usual.py), and the level of each
+sensor that is not nominal.
 
 Why: a restart stamps every entity as just changed, so an outage of days said it began at
 the restart; and with nothing remembered, "found" and "new" couldn't be told apart, so a
@@ -39,6 +40,10 @@ class Kept:
         # entity -> {value: its usual value, or None, at (ISO): when that was worked
         # out, why: None, or why it has none ("learning", "no statistics")}: usual.py's.
         self.usual: dict[str, dict[str, Any]] = {}
+        # entity -> its reading's level, for those not nominal. `knew`: they were kept
+        # before this start, so a sensor not among them was nominal then.
+        self.levels: dict[str, str] = {}
+        self.knew = False
 
     async def load(self) -> Kept:
         try:
@@ -63,6 +68,9 @@ class Kept:
                 ):
                     raise ValueError(f"not a usual value: {found}")
                 times.append(found["at"])
+            levels = data.get("levels")
+            if not all(isinstance(level, str) for level in (levels or {}).values()):
+                raise ValueError(f"not levels: {levels}")
             for time in times:
                 if datetime.fromisoformat(time).tzinfo is None:
                     raise ValueError(f"a time with no zone: {time}")
@@ -82,12 +90,21 @@ class Kept:
             return self
         self.failing, self.said, self.snoozed = failing, said, snoozed
         self.usual = usual
+        self.levels, self.knew = levels or {}, levels is not None
         return self
 
     def note(self, key: str, **fields: Any) -> None:
         was = self.said.get(key, {"told": None})
         if (now := was | fields) != self.said.get(key):
             self.said[key] = now
+            self.changed()
+
+    def level(self, eid: str, level: str | None) -> None:
+        """A sensor's level as it is now (none: no longer watched)."""
+        was = self.levels.pop(eid, None)
+        if level not in (None, "nominal"):
+            self.levels[eid] = level
+        if self.levels.get(eid) != was:
             self.changed()
 
     def forget(self, key: str) -> None:
@@ -107,6 +124,7 @@ class Kept:
             "said": dict(self.said),
             "snoozed": dict(self.snoozed),
             "usual": dict(self.usual),
+            "levels": dict(self.levels),
         }
 
 

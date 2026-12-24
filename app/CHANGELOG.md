@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026.12.1-b35
+
+- Sensor Watch: a hold-off now lasts through a restart of Home Assistant. A sensor that was
+  nominal before the restart and reads worse after it waits out its hold-off, as it would
+  while running. Before, the level counted at once, so a Wi-Fi signal with a 3-hour
+  hold-off raised a warning after any restart that met it in a dip. A sensor that was
+  already at a fault is still found at once. The first start after this update behaves as
+  before, because no levels were kept yet.
+
 ## 2026.12.1-b34
 
 - **Ready for Home Assistant 2027.12: the admin page reads the new ingress header.**

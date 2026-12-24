@@ -584,6 +584,10 @@ Unavailable for and the hold-off are timed from when the entity changed, as Home
 moment its wait ended. An availability watch has no Unavailable for: its hold-off is
 the wait.
 
+The hold-off lasts through a restart of Home Assistant. A sensor that was nominal before
+the restart and reads worse after it waits as it would for any other change. A sensor
+that was already at a fault is shown at that level at once.
+
 #### Against a sensor's own usual value
 
 Bands suit sensors that should all read the same. Some sensors of one kind each have

@@ -119,6 +119,8 @@ class Watcher:
         # no hold-off that had to wait ever counted, 2026.11.2-b27 to 2026.11.4.)
         self._unsaid: dict[str, tuple[str | None, bool]] = {}
         self._waiting: CALLBACK_TYPE | None = None  # for _started
+        # Watched since before this start, and no level yet in this run (_consider).
+        self._resumed: set[str] | None = None
         self._unsub: CALLBACK_TYPE | None = None
         self._listeners: list[Callable[[], None]] = []
         self.swap: Rule = same  # the screenshot swap (swap.py), looked at every few s
@@ -161,6 +163,7 @@ class Watcher:
         unavailable). For when something looks stuck."""
         for eid in list(self._pending):
             self._cancel(eid)
+        self._resumed = set()
         for eid, record in self.records.items():
             self.now.pop(eid, None)
             self.stale.watch(eid, record)
@@ -197,6 +200,13 @@ class Watcher:
         changed = {e for e, r in records.items() if r != self.records.get(e)}
         gone = set(self.records) - set(records)
         self.records = records
+        if self._resumed is None:  # the records as this run starts
+            self._resumed = set(changed) if self.kept.knew else set()
+            self.kept.changed()  # the levels are kept from here on, if they weren't
+        else:
+            self._resumed -= changed
+        for eid in gone:
+            self.kept.level(eid, None)
         for eid in changed | gone:
             self._cancel(eid)
             self._unstep(eid)
@@ -335,6 +345,20 @@ class Watcher:
         # unavailable (a car asleep at HA's start): the hold-off is for changes from a
         # level it has, not for having one at all.
         if there and (initial or current is None):
+            # Unless it was nominal before Home Assistant restarted: then this is a
+            # change like any other, and waits out its hold-off. Why: a Wi-Fi signal
+            # with a 3-hour hold-off was a warning 25 s after each restart that met it
+            # in a dip (to 2026.12.1-b34).
+            # ponytail: one kept at a level and found at a worse one still counts at
+            # once; keep each level's message too if that matters.
+            if (
+                eid in (self._resumed or ())
+                and level != "nominal"
+                and eid not in self.kept.levels
+            ):
+                self._commit(eid, "nominal", None, state, initial=True)
+                self._consider(eid)
+                return
             self._commit(eid, level, message, state, initial=True)
             return
         began = self._began(record, state)
@@ -428,6 +452,8 @@ class Watcher:
         stale: bool = False,
     ) -> None:
         record = self.records[eid]
+        (self._resumed or set()).discard(eid)
+        self.kept.level(eid, level)
         name = record.get("name") or (state.name if state else eid)
         before = self.now.get(eid) or {}
         previous = before.get("level")

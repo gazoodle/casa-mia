@@ -518,3 +518,22 @@ async def test_updated_to_in_the_middle_of_an_outage(house, hass_storage):
     assert set(await house.rows()) == {house.key, FREEZER}
     assert house.notes() == ["Critical: Freezer", "Error: Cloudy"]
     assert sorted(house.titles()) == ["Critical: Freezer", "Error: Cloudy"]
+
+
+async def test_a_change_during_a_restart_waits_out_its_hold_off(house):
+    house.hass.states.async_set(FRIDGE, "on")
+    await house.later(80)
+    assert set(await house.rows()) == {FRIDGE}
+    told = house.titles()
+
+    # Nominal before the restart and a fault after it: a change, so its hold-off.
+    # At a fault before it and still so: found at once, as it was.
+    house.hass.states.async_set(HOB, "on")
+    await house.restart()
+    assert set(await house.rows()) == {FRIDGE}
+    assert house.titles() == told
+
+    await house.later(80)
+    assert set(await house.rows()) == {FRIDGE, HOB}
+    assert house.titles() == [*told, "Error: Hob"]
+    assert not house.events[-1].data["initial"]
