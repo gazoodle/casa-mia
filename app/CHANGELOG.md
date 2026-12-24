@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.1-b16
+
+- **Sensor Watch: the bands editor is usable on a phone.** In a narrow window each band's
+  level menu was squeezed to nothing and "Nominal" was hidden under its own box. The
+  level and its edge now share one line, with the message and its ✕ on the next. The
+  steps from a sensor's usual value, new in b15, had the same fault.
+
 ## 2026.12.1-b15
 
 - **Sensor Watch: a sensor can be judged against its own usual value.** A watch by bands

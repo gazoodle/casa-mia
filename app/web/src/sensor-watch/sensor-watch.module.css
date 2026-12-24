@@ -707,8 +707,19 @@
     justify-content: flex-start;
   }
 
+  /* A phone: the level and its edge on one line, the message and its ✕ on the next. Two
+     columns of "1fr auto" let the edge's inputs take the line and squeezed the level to
+     nothing (seen 2026-12-24). */
   .bandRow {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 120px minmax(0, 1fr) auto;
+  }
+
+  .bandRow > :nth-child(2) {
+    grid-column: 2 / -1;
+  }
+
+  .bandRow > :nth-child(3) {
+    grid-column: 1 / 3;
   }
 }
 

@@ -245,5 +245,5 @@ CLAUDE.md has them all. What trips agents here:
 - **Loose ends:** move the card's motion test into the cards' `npm test`; HA warns about
   `via_device` in commanders' DeviceInfo (until 2027.8); the compositor's log lines give
   viewers' addresses only; the Tablet Layout guide's examples.
-- **Next:** the owner picks from BACKLOG. Nested sections wait until HA ships them (don't
-  build ahead of HA).
+- **Next:** an unattended run began 2026-12-24: `docs/handover/unattended-run-2026-12.md`
+  has its queue and what waits for the owner. Don't build nested sections ahead of HA.
