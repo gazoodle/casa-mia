@@ -15,7 +15,8 @@ sidebar label agreed with the owner). Standalone like Sensor Watch: nothing impo
   which every family is given. Nobody noticed until Aurora was compared with other
   dashboards. `tests/test_dash_bored_parity.py` enforces what it can read from the
   sources (the fields of `House`, a device's optional fields, the feeds): what a family
-  lacks is in its `OWED` with the reason. The table still has cells marked `?`.
+  lacks is in its `OWED` with the reason. The table's `?` cells were filled in from the
+  source on 2026-12-24.
 - **A card for one room** (2026.11.9-b19; owner, 2026-11-18: any family should be usable
   on an ordinary page that is about one room). `room.ts` `roomCard(Family, tag)` makes a
   family's `-room` card: it tells the family's element `rooms: [room]` and that it is

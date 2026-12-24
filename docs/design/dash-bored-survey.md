@@ -21,9 +21,8 @@ forecast. One that any family reads must be read by all six, or be in the test's
 list with the reason. It sees what a family reads and not what it draws, so this table is
 still kept by hand.
 
-How to read it: **yes** means built, **no** means not built, **part** is explained under
-the table, and **?** means it was not checked when this was written. Check a **?** in the
-source before relying on it, and replace it.
+How to read it: **yes** means built, **no** means not built, and **part** is explained
+under the table. The cells first marked **?** were checked in the source on 2026-12-24.
 
 | Capability | Gazette | Console | Fridge | Aurora | Digs | Contraption |
 |---|---|---|---|---|---| --- |
@@ -32,7 +31,7 @@ source before relying on it, and replace it.
 | Two presses to unlock, open or sound | yes | yes | yes | yes | yes | no |
 | Scenes | yes | yes | yes | yes | yes | no |
 | Sensor Watch's alerts | yes | yes | yes | yes | yes | no |
-| A camera's latest picture and what it last saw | yes | yes | yes | yes || part | no |
+| A camera's latest picture and what it last saw | yes | yes | yes | yes | part | no |
 | Casa Mia's cameras: presets, zoom and controls | yes | yes | no | yes | no | no |
 | The weather now | yes | yes | yes | no | yes | no |
 | The forecast by the day | yes | yes | no | no | yes | no |
@@ -40,16 +39,16 @@ source before relying on it, and replace it.
 | People's comings and goings, with times | yes | no | no | no | no | no |
 | Casa Mia People's ages and birthdays | no | no | no | no | yes | no |
 | What the players played lately | yes | no | no | no | no | no |
-| What is playing, and pause or play | yes | ? | ? | no | yes | part |
+| What is playing, and pause or play | yes | yes | yes | no | yes | part |
 | Which appliances are drawing power | yes | no | no | no | no | no |
 | Love it or Loathe it's ratings | yes | no | no | no | no | no |
-| Power in use | yes | ? | yes | yes | yes | no |
-| A device's history | yes | part | ? | part | no | no |
-| A door found unlocked, said on the front | yes | ? | yes | ? | yes | no |
-| Devices not answering, said on the front | yes | ? | ? | ? | yes | yes |
-| What the house is missing (devices in no area and the like) | yes | no | no | no || part | no |
+| Power in use | yes | yes | yes | yes | yes | no |
+| A device's history | yes | part | no | part | no | no |
+| A door found unlocked, said on the front | yes | part | yes | no | yes | no |
+| Devices not answering, said on the front | yes | part | part | no | yes | yes |
+| What the house is missing (devices in no area and the like) | yes | no | no | no | part | no |
 | A thermostat's modes and a player's source | no | no | no | yes | no | no |
-| Finding a device by typing | ? | no | no | yes | no | no |
+| Finding a device by typing | no | no | no | yes | no | no |
 | The house's own agent's column (ZenOS-AI) | yes | no | no | no | no | no |
 | A card for one room alone | never | yes | yes | yes | yes | yes |
 
@@ -68,6 +67,14 @@ source before relying on it, and replace it.
   camera's frame, and not what it last saw.
 - **What the house is missing:** Digs has a board that counts the rooms on no floor and the
   devices in no area, and names none of them.
+- **What is playing, and pause or play:** on the Console the player's knob has the song
+  on its plate, and on the Fridge its magnet says it; the device's own switch pauses and
+  plays.
+- **Said on the front:** the Console says a door is unlocked, or a device is not
+  answering, on that device's own switch or plate, and the Fridge strikes through the
+  magnet of one that is not answering. Neither has a line that gathers them, as the
+  Gazette's front page, the Fridge's notepad (for doors) and Digs' lost hearts do.
+  Aurora says both on the device's tile in its room, and nothing on its home screen.
 - **A device's history:** the Console has a chart recorder for a room. Aurora has the
   last hour of the house's power and nothing for a device.
 - Each family's own varieties (the Gazette's three papers, the Console's five eras, the
