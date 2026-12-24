@@ -60,15 +60,22 @@ import vm from "node:vm";
 
 const flush = () => new Promise((done) => setImmediate(done));
 
-function load(connection) {
-  const page = { window: { hassConnection: connection }, errors: [], stopped: false, listened: [] };
+function load(connection, pathname = "/rooms/0") {
+  const page = { window: { hassConnection: connection }, errors: [], stopped: false, listened: [], reloads: 0 };
+  // Home Assistant's page, as far down as the dashboard, and not being edited.
+  const node = (inside) => ({ shadowRoot: { querySelector: (what) => inside[what] ?? null } });
+  const main = node({ "ha-drawer": node({}), "ha-panel-lovelace": node({ "hui-root": node({}) }) });
   vm.runInNewContext(readFileSync(process.argv[1], "utf8"), {
     window: page.window,
+    document: { location: { pathname, reload: () => page.reloads++ }, querySelector: () => node({ "home-assistant-main": main }) },
+    setTimeout: (run) => run(),
     console: { info() {}, error: (text) => page.errors.push(text) },
     setInterval: (run) => { page.tick = run; return 1; },
     clearInterval: () => { page.stopped = true; },
   });
-  page.connection = { conn: { socket: { addEventListener: (name) => page.listened.push(name) } } };
+  // The connection keeps a subscription through a break, which a listener on its socket was not.
+  const subscribeEvents = (heard, name) => { page.listened.push(name); page.heard = heard; return page.refused ?? Promise.resolve(); };
+  page.connection = { conn: { subscribeEvents } };
   return page;
 }
 
@@ -80,9 +87,31 @@ assert.deepEqual(page.listened, []);
 page.window.hassConnection = Promise.resolve(page.connection);
 page.tick();
 await flush();
-assert.deepEqual(page.listened, ["message"]);
+assert.deepEqual(page.listened, ["lovelace_updated"]);
 assert.equal(page.stopped, true);
 assert.deepEqual(page.errors, []);
+
+// Another dashboard saved is nothing to this page; its own reloads it.
+page.heard({ data: { url_path: "garden" } });
+assert.equal(page.reloads, 0);
+page.heard({ data: { url_path: "rooms" } });
+assert.equal(page.reloads, 1);
+
+// The home dashboard has no path of its own.
+page = load(undefined, "/lovelace/home");
+page.window.hassConnection = Promise.resolve(page.connection);
+page.tick();
+await flush();
+page.heard({ data: { url_path: null } });
+assert.equal(page.reloads, 1);
+
+// A subscription Home Assistant refuses is said.
+page = load(undefined);
+page.refused = Promise.reject(new Error("unauthorized"));
+page.window.hassConnection = Promise.resolve(page.connection);
+page.tick();
+await flush();
+assert.match(page.errors[0], /refused the subscription \\(unauthorized\\)/);
 
 // Never there: it says so, once, and stops looking.
 page = load(undefined);

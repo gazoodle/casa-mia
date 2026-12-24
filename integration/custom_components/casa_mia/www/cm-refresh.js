@@ -1,4 +1,4 @@
-// Casa Mia: reload a dashboard when it changes. Listens on HA's websocket for
+// Casa Mia: reload a dashboard when it changes. Subscribes on HA's websocket to
 // lovelace_updated and reloads the page when the dashboard being shown was changed (the
 // home dashboard too), but not while it is being edited. Wall tablets pick up a deployed
 // dashboard this way. Loaded by the Casa Mia integration (switched on on the Casa Mia panel's Settings page).
@@ -40,31 +40,20 @@ function canReload() {
   return true;
 }
 
+// A dashboard was saved: reload if it is the one being shown (the home dashboard has no url_path).
 function autoReloadHandler(e) {
-
-  let evt = JSON.parse(e.data);
-  if (!Array.isArray(evt)) {
-    evt = new Array(evt);
-  }
-
-  // Handle update, including lovelace home page
-  evt.forEach(e => {
-    if (e.type === 'event' && e.event.event_type === 'lovelace_updated') {
-      if (document.location.pathname.startsWith('/' + e.event.data.url_path) || ((document.location.pathname === '/lovelace/home') && ( e.event.data.url_path === null ))) {
-        if (canReload()) {
-          setTimeout(() => document.location.reload(), 500);
-        }
-      }                 
-    }           
-  });   
+  const path = e.data.url_path;
+  const shown = document.location.pathname.startsWith('/' + path) || (document.location.pathname === '/lovelace/home' && path === null);
+  if (shown && canReload()) setTimeout(() => document.location.reload(), 500);
 }
 
 // HA imports its core and these scripts separately, so the connection may not exist yet, and
 // nothing announces it: look until it's there (owner's approval of this start-up retry,
 // 2026-11-02), or say this won't work and give up. As cards/src/connection.ts does; this file
 // loads apart from that bundle.
+const failed = why => console.error(`CASA-MIA REFRESH: dashboards won't reload when they change: ${why}`);
+
 function whenConnected(use) {
-  const failed = why => console.error(`CASA-MIA REFRESH: dashboards won't reload when they change: ${why}`);
   const attach = () => {
     window.hassConnection?.then(use, code => failed(`Home Assistant's connection failed (${code})`));
     return !!window.hassConnection;
@@ -81,7 +70,10 @@ function whenConnected(use) {
   }, 100);
 }
 
-whenConnected(t => t.conn.socket.addEventListener("message", autoReloadHandler));
+// A subscription of our own, which the connection makes again by itself after a break. A
+// listener on its socket died with the socket, so a page open through a restart of Home
+// Assistant stopped reloading, with nothing said (fixed 2026.12.1-b20).
+whenConnected(t => t.conn.subscribeEvents(autoReloadHandler, "lovelace_updated").catch(err => failed(`Home Assistant refused the subscription (${err?.message ?? err})`)));
 
 
 console.info(

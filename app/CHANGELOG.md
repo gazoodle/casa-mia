@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026.12.1-b20
+
+- **Dashboards reload when saved, after Home Assistant has restarted too.** With "reload
+  a dashboard when it is saved" switched on, a page that stayed open while Home
+  Assistant restarted (a wall tablet, usually) stopped reloading, and said nothing. The
+  helper listened on the connection's socket, which is replaced when the connection
+  comes back. It now holds a subscription, which the connection makes again by itself,
+  and says so in the browser's console if Home Assistant refuses it.
+
 ## 2026.12.1-b19
 
 - **Dash-Bored: an alert that ended while a page was disconnected is no longer shown.**
