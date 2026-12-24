@@ -17,8 +17,7 @@ and skipped.
 3. Every card side by side, the survey half only (asked 2026-11-29). **Done (a document).**
 4. RULE FIVE review (asked 2026-10-12), then its named fixes: Dash-Bored keeping an alert
    that ended while it was disconnected, the WebSocket frames with no lease,
-   `cm-refresh.js` after a reconnect. **The three named fixes done, b19 to b21; the
-   review is next.**
+   `cm-refresh.js` after a reconnect. **Done, b19 to b24.**
 5. FONA tests flaky on CI (asked 2026-10-10).
 6. Small decided fixes: the HA calls that stop working in 2027.8, dropping the Intercom
    talkback check, the label font taken from the system (**done, b18**), Sensor Watch's tidying after the
@@ -62,6 +61,13 @@ and skipped.
   said as "Picture failing for …" from the last frame. The notice now lasts 20 s after
   the last failure (was 15 s), so it doesn't go out between retries. Checked by a test of
   the deadline only: a stalled socket wasn't simulated on the VM.
+- **Item 4, the review (2026-12-24).** `docs/design/rule-five-review.md` lists what is
+  already a lease, and every flag, wait with no deadline and cleanup that depends on a
+  path being reached. Ten findings were fixed and are steps 4 to 6 of
+  `docs/never-silently-stuck.md`: the app's loops that one fault ended (FONA, guest
+  login's expiry, the firmware check, the compositor's generator, the kiosks' tunnel;
+  2026.12.1-b22), Sensor Watch's one-loop judging and telling (b23), and the admin
+  page's requests with no deadline (b24). All checked by tests, none on a real box.
 
 ## For the owner
 
@@ -81,6 +87,9 @@ and skipped.
 - **A long Sensor Watch message isn't shortened anywhere** (seen 2026-12-24): an
   integration's whole error text filled about eleven lines of a row at 390 px, a Console
   lamp's plate and a Fridge note. It is number 12 in that list.
+- **From the RULE FIVE review:** should a text queued while the modem is down still be
+  sent when it comes back hours later (F2)? Should a Talk call hang up after some seconds
+  of a "disconnected" connection (T1)? Both are in the backlog.
 - **The compositor's gatherer table is still a wide table on a phone**: it scrolls
   sideways inside its box. A phone layout for it would be a redesign, so it is left.
 
