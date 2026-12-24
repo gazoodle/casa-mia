@@ -107,6 +107,15 @@ lapses. No flag that says "live" is ever stored, so nothing can leave one set.
 - **Seen:** by a test inside Home Assistant with one record and one listener made to
   fail (`tests_ha/test_sensor_watch.py`).
 
+### Step 6: no request from the admin page waits for ever (2026.12.1-b24)
+
+- **Why:** the Save that hung on 2026-10-12, and the same review (findings W1, W2).
+- **What:** every request made through `api.ts` has a 60 second deadline and says "The
+  app didn't answer" when it passes; the health poll's is 10 seconds, so polls that hang
+  show "Can't reach the Casa Mia app" as refused ones do.
+- **Seen:** by a test of `api.ts` in node (`tests/test_web_api.py`). A request held
+  open for 60 seconds was not tried in a browser.
+
 ## Findings (investigation, not fixes)
 
 - **Nothing in Casa Mia knew** about the stuck camera: the compositor was "fine" (its own
@@ -168,7 +177,9 @@ None is a step until it's chosen as the next one.
 - The drawn picture (MJPEG) frozen without a sign: the same lease, renewed by frames
   arriving. Done for the frames over a WebSocket (2026.12.1-b21, `FRAME_LEASE_MS`); the
   stream in an `<img>` gives the page no sign of each frame, so it still has none.
-- Casa Mia pages: no request waits for ever; Save says "Not saved" and keeps the edits.
+- Casa Mia pages: the four requests made outside `api.ts` (a kiosk backup's download,
+  Remote control's launch, the Commander's preview, Auto Dashboards' YAML) have no
+  deadline yet (step 6 did the rest).
 - The compositor's stream warm-up reports its failures instead of dropping them.
 - Sensor Watch watching Casa Mia's own parts (the compositor's health), so a stuck system
   raises a notification.

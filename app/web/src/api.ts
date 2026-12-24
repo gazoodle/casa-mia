@@ -5,6 +5,11 @@ import type { About } from "./personStatus";
 
 export class ApiError extends Error {}
 
+/** How long any request may wait for the app (RULE FIVE). With none, a request that was
+ * never answered left Save waiting for ever with nothing said (2026-10-12, when another
+ * window held all the browser's connections). */
+export const DEADLINE_MS = 60_000;
+
 async function send<T>(module: string, method: string, path: string, body?: unknown): Promise<T> {
   const response = await fetch(`api/${module}/${path}`, {
     method,
@@ -12,6 +17,11 @@ async function send<T>(module: string, method: string, path: string, body?: unkn
     // A file (a photo) goes as it is; anything else as JSON.
     headers: body === undefined || body instanceof Blob ? undefined : { "Content-Type": "application/json" },
     body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
+    signal: AbortSignal.timeout(DEADLINE_MS),
+  }).catch((err) => {
+    // Said as what it is. Whether a change was made is not known, so the page keeps the edits.
+    if (err?.name === "TimeoutError") throw new ApiError(`The app didn't answer within ${DEADLINE_MS / 1000} seconds. Check whether the change was made before trying again.`);
+    throw err;
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new ApiError(data.error ?? `The app answered ${response.status}.`);

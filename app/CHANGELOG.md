@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.12.1-b24
+
+- **Admin page: no request waits for ever.** A Save or any other request the app never
+  answered left the page waiting with nothing said. After 60 seconds the page now says
+  the app didn't answer, and keeps what was typed. The page's check of the app's health
+  has a deadline too (10 seconds), so "Can't reach the Casa Mia app" shows when the app
+  stops answering as well as when it refuses.
+
 ## 2026.12.1-b23
 
 - **Sensor Watch: one watch that can't be judged doesn't stop the others.** A fault

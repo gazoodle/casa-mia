@@ -28,7 +28,9 @@ export function useHealth(): { health?: Health; error?: string } {
     let alive = true;
     const load = async () => {
       try {
-        const response = await fetch("health", { cache: "no-store" });
+        // A poll that hangs is a failure, said as one: with no deadline it was never an
+        // error, and the last answer stood as current for as long as polls hung (RULE FIVE).
+        const response = await fetch("health", { cache: "no-store", signal: AbortSignal.timeout(POLL_MS * 2) });
         if (!response.ok) throw new Error(`the app answered ${response.status}`);
         const body = (await response.json()) as Health;
         loadedVersion ??= body.version;
