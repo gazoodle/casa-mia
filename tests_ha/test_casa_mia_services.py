@@ -72,3 +72,34 @@ async def test_the_cameras_feed_says_them_now_and_at_each_change(
     app.data = {"modules": {}}
     listeners[0]()
     assert (await client.receive_json())["event"] == []
+
+
+async def test_a_module_device_is_found_by_the_entry_that_owns_it(hass):
+    """By Home Assistant's newer call: the one it replaces stops working in 2027.8,
+    and raises when a test calls it."""
+    from custom_components.casa_mia.children import add_module_device, device_of
+    from homeassistant.helpers import device_registry as dr
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    parent, child = MockConfigEntry(domain="casa_mia"), MockConfigEntry(domain="child")
+    parent.add_to_hass(hass)
+    child.add_to_hass(hass)
+    registry = dr.async_get(hass)
+    app = ("casa_mia", parent.entry_id)
+    made = registry.async_get_or_create(
+        config_entry_id=parent.entry_id, identifiers={app}
+    )
+
+    add_module_device(
+        hass,
+        child,
+        {
+            "identifiers": {("child", "module")},
+            "name": "Module",
+            "manufacturer": "Casa Mia",
+            "via_device": app,
+        },
+    )
+    found = device_of(registry, ("child", "module"), child.entry_id)
+    assert found and found.via_device_id == made.id
+    assert device_of(registry, ("child", "module"), parent.entry_id) is None

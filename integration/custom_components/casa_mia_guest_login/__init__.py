@@ -11,7 +11,12 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 
-from ..casa_mia.children import add_module_device, follow_module, parent_coordinator
+from ..casa_mia.children import (
+    add_module_device,
+    device_of,
+    follow_module,
+    parent_coordinator,
+)
 from .const import DOMAIN, MODULE
 from .guest import async_follow_logins, async_prune_endpoint_devices, login_device
 from .qr import setup as setup_qr
@@ -41,7 +46,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     device = login_device(entry, coordinator)
     if not off:
         add_module_device(hass, entry, device)
-    elif found := registry.async_get_device(identifiers=device["identifiers"]):
+    elif found := device_of(
+        registry, next(iter(device["identifiers"])), entry.entry_id
+    ):
         _LOGGER.info("guest login is switched off in the app: removing its device")
         registry.async_remove_device(found.id)
     # Drop devices of endpoints that were renamed or deleted, now and on each update.

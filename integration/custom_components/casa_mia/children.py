@@ -66,6 +66,17 @@ def discover_children(hass: HomeAssistant, coordinator: CasaMiaCoordinator) -> N
             )
 
 
+def device_of(
+    registry: dr.DeviceRegistry, identifier: tuple[str, str], entry_id: str
+) -> dr.DeviceEntry | None:
+    """The device with this identifier that the entry owns. By Home Assistant's newer
+    call where it has it (from 2026.8): the older one is deprecated there, and stops
+    working in 2027.8."""
+    if hasattr(registry, "async_get_device_by_identifier"):
+        return registry.async_get_device_by_identifier(identifier, entry_id)
+    return registry.async_get_device(identifiers={identifier})
+
+
 @callback
 def add_module_device(
     hass: HomeAssistant, entry: ConfigEntry, device: DeviceInfo
@@ -73,7 +84,8 @@ def add_module_device(
     """A child's module device, linked to the Casa Mia app device (by its registry id:
     `via_device` is deprecated in async_get_or_create)."""
     registry = dr.async_get(hass)
-    via = registry.async_get_device(identifiers={device["via_device"]})
+    # The app's device is Casa Mia's own entry's, whose id its identifier ends with.
+    via = device_of(registry, device["via_device"], device["via_device"][1])
     registry.async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers=device["identifiers"],

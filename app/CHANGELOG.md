@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.1-b26
+
+- **Ready for Home Assistant 2027.8: devices are looked up the new way.** Casa Mia,
+  Camera Commander and Guest Login found their own devices with a call that Home
+  Assistant has deprecated and will remove in 2027.8. They use its replacement where
+  Home Assistant has it.
+
 ## 2026.12.1-b25
 
 - **Intercom and Protect Talkback no longer look for the old Intercom talkback

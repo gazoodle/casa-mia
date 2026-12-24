@@ -29,7 +29,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util import dt as dt_util
 
 from . import layout_resource, sensor_watch, topology, velux_startup
-from .children import discover_children, reload_children
+from .children import device_of, discover_children, reload_children
 from .const import CARDS_JS, DOMAIN, FONA_EVENT, SCRIPTS_URL, SETTINGS_EVENT
 from .coordinator import (
     CasaMiaCoordinator,
@@ -118,7 +118,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 manufacturer="Casa Mia",
                 via_device_id=app_device.id,
             )
-        elif device := registry.async_get_device(identifiers=identifiers):
+        elif device := device_of(registry, device_id(entry, module), entry.entry_id):
             _LOGGER.info("%s is switched off in the app: removing its device", name)
             registry.async_remove_device(device.id)
     # The screenshot swap's rules, now and whenever /health's stamp moves.

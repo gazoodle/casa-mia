@@ -24,6 +24,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .children import device_of
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -37,13 +38,9 @@ OLD_SERVICES = {"sensor_watch_list": "list", "sensor_watch_refresh": "refresh"}
 
 def _device(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEntry | None:
     """Sensor Watch's device while it is still Casa Mia's: there only if its module was
-    switched on, and until Sensor Watch has taken it. Home Assistant's newer call,
-    where it has it (the older one stops working in 2027.8)."""
-    devices = dr.async_get(hass)
+    switched on, and until Sensor Watch has taken it."""
     identifier = (DOMAIN, f"{entry.entry_id}_sensor_watch")
-    if hasattr(devices, "async_get_device_by_identifier"):
-        return devices.async_get_device_by_identifier(identifier, entry.entry_id)
-    return devices.async_get_device(identifiers={identifier})
+    return device_of(dr.async_get(hass), identifier, entry.entry_id)
 
 
 async def hand_over(hass: HomeAssistant, entry: ConfigEntry, url: str) -> None:

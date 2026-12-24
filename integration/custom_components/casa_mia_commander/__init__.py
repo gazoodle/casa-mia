@@ -11,7 +11,12 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 
-from ..casa_mia.children import add_module_device, follow_module, parent_coordinator
+from ..casa_mia.children import (
+    add_module_device,
+    device_of,
+    follow_module,
+    parent_coordinator,
+)
 from .clips import setup as setup_clips
 from .commanders import async_prune_commander_devices, commander_device
 from .const import DOMAIN, MODULE
@@ -50,7 +55,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     device = commander_device(entry, coordinator)
     if not off:
         add_module_device(hass, entry, device)
-    elif found := registry.async_get_device(identifiers=device["identifiers"]):
+    elif found := device_of(
+        registry, next(iter(device["identifiers"])), entry.entry_id
+    ):
         _LOGGER.info(
             "the commanders are switched off in the app: removing their device"
         )
