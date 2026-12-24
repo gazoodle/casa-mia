@@ -14,13 +14,14 @@ and skipped.
 
 1. See 2026.12.1-b15 (a sensor's own usual value) on the test VM. **Done, b16.**
 2. Admin page UI review at 1280 px and 390 px (asked 2026-10-27). **Done, b17.**
-3. Every card side by side, the survey half only (asked 2026-11-29).
+3. Every card side by side, the survey half only (asked 2026-11-29). **Done (a document).**
 4. RULE FIVE review (asked 2026-10-12), then its named fixes: Dash-Bored keeping an alert
    that ended while it was disconnected, the WebSocket frames with no lease,
-   `cm-refresh.js` after a reconnect.
+   `cm-refresh.js` after a reconnect. **The three named fixes done, b19 to b21; the
+   review is next.**
 5. FONA tests flaky on CI (asked 2026-10-10).
 6. Small decided fixes: the HA calls that stop working in 2027.8, dropping the Intercom
-   talkback check, the label font taken from the system, Sensor Watch's tidying after the
+   talkback check, the label font taken from the system (**done, b18**), Sensor Watch's tidying after the
    move into HA and its remaining event-driven work, `fake_git_host`'s bump check.
 7. Screenshots to retake on the VM.
 8. Dash-Bored's `OWED` parity gaps not marked "ask whether it suits".
@@ -41,6 +42,26 @@ and skipped.
   VM, as switching it on downloads four large APKs), the Kiosk Satellites and Guest login
   pages with tablets, logins or endpoints on them (the VM has none), and Sensor Watch's
   and Jukebox's pages beyond what item 1 saw.
+- **Item 6, the label font (2026.12.1-b18, 2026-12-24).** A label font whose file is
+  missing is now reported in the log; before, a font of the same name on the machine
+  could be used with nothing said.
+- **Item 3 (2026-12-24, a document, no build).** `docs/design/cards-side-by-side.md`:
+  the 24 cards the picker lists, each pictured with its edit dialog at 1280 px and 390 px
+  on the test VM, where they differ, and 13 proposed fixes for the owner to agree. No
+  card was changed. Not surveyed: Jukebox's cards (not set up on the VM), tap actions,
+  loading states, a wall tablet.
+- **Item 4, an alert that ended while a page was disconnected (2026.12.1-b19).** Each
+  Dash-Bored feed's message now says whether it is the whole of what is held, and a page
+  starts again from the whole. Checked by tests only (986 card tests, 325 in Home
+  Assistant), not on the VM.
+- **Item 4, `cm-refresh.js` (2026.12.1-b20).** It subscribes to `lovelace_updated`
+  instead of listening on the socket. Seen on the test VM: with the old script a
+  dashboard saved after Home Assistant had restarted under the page reloaded nothing;
+  with the new one it reloads.
+- **Item 4, frames over the WebSocket (2026.12.1-b21).** 25 s with no frame is a failure,
+  said as "Picture failing for …" from the last frame. The notice now lasts 20 s after
+  the last failure (was 15 s), so it doesn't go out between retries. Checked by a test of
+  the deadline only: a stalled socket wasn't simulated on the VM.
 
 ## For the owner
 
@@ -54,6 +75,12 @@ and skipped.
   asked for the mark alone. Say if the steps should colour the arc too.
 - **Topology's tile has no maturity badge** on the home page, as its backlog entry says
   (it needs its level in `maturity.json`, which is yours to choose).
+- **The cards' fix list** (`docs/design/cards-side-by-side.md`, 13 items) waits for you
+  to agree, change or strike each one. Number 8 (shorter names in the card picker) needs
+  your wording.
+- **A long Sensor Watch message isn't shortened anywhere** (seen 2026-12-24): an
+  integration's whole error text filled about eleven lines of a row at 390 px, a Console
+  lamp's plate and a Fridge note. It is number 12 in that list.
 - **The compositor's gatherer table is still a wide table on a phone**: it scrolls
   sideways inside its box. A phone layout for it would be a redesign, so it is left.
 
@@ -65,7 +92,9 @@ and skipped.
   `input_number.shed_wi_fi_level`) with a month of invented hourly statistics, watched with
   the library's "Wi-Fi signal, own history (dBm)" profile, and a gauge for it on the House
   dashboard's Sensor Watch view.
-- The app (`4e358812_casa_mia`) was updated to 2026.12.1-b15 and left running, with Guest
+- The `cm-probe` dashboard gained a view for each card the picker lists (`c-<type>`), each
+  holding that one card made from its stub.
+- The app (`4e358812_casa_mia`) was updated to 2026.12.1-b15, then to b21, and left running, with Guest
   login, Kiosk Satellites, the camera dashboard and Phone and SMS switched on for the
   review (Phone and SMS shows as offline: the VM has no modem).
 - Two update entities there are unavailable (`update.casa_mia_update_2`,
