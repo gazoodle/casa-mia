@@ -94,6 +94,11 @@ and skipped.
   `commander-controls`, `commander-names-settings` and `commander-full-screen` retaken
   on the test VM at 2026.12.1-b21, with their alt text. The two of the card are now
   1600 x 1000 (a tablet's shape), not the whole window's 1600 x 1188.
+- **Item 7, Sensor Watch's editor picture (2026-12-24, docs only).** Retaken on the test
+  VM, whose Hot water temperature now has a month of invented hourly statistics.
+- **Seen on the VM while there (2026-12-24):** the Shed Wi-Fi row is at Task with "Wi-Fi
+  weaker than usual", so the own-history profile's 3-hour hold-off does end in the
+  level. Whether it covers a device's first reading after a restart is still not checked.
 
 ## For the owner
 
@@ -146,6 +151,8 @@ and skipped.
   review (Phone and SMS shows as offline: the VM has no modem).
 - Entrance and Forecourt have their page controls again on the Cameras page (lost with
   the app's data on 2026-11-27): Front door and Hall light, Garage door and Garden lights.
+- `sensor.hot_water_temperature` was given a month of invented hourly statistics (44.6 to
+  53.6 °C), in place of its flat 46.8, for the editor's picture.
 - Two update entities there are unavailable (`update.casa_mia_update_2`,
   `update.sensor_watch`), left from earlier installs, and the VM's Anthropic integration
   fails to set up (its key is refused). Sensor Watch reports all three, correctly.
