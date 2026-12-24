@@ -18,10 +18,12 @@ and skipped.
 4. RULE FIVE review (asked 2026-10-12), then its named fixes: Dash-Bored keeping an alert
    that ended while it was disconnected, the WebSocket frames with no lease,
    `cm-refresh.js` after a reconnect. **Done, b19 to b24.**
-5. FONA tests flaky on CI (asked 2026-10-10).
-6. Small decided fixes: the HA calls that stop working in 2027.8, dropping the Intercom
-   talkback check, the label font taken from the system (**done, b18**), Sensor Watch's tidying after the
-   move into HA and its remaining event-driven work, `fake_git_host`'s bump check.
+5. FONA tests flaky on CI (asked 2026-10-10). **Done: not reproducible, item removed.**
+6. Small decided fixes: the HA calls that stop working in 2027.8 (**device lookups done,
+   b26; the rest needs the owner**), dropping the Intercom talkback check (**done, b25**),
+   the label font taken from the system (**done, b18**), `fake_git_host`'s bump check
+   (**done**), Sensor Watch's tidying after the move into HA and its remaining
+   event-driven work.
 7. Screenshots to retake on the VM.
 8. Dash-Bored's `OWED` parity gaps not marked "ask whether it suits".
 
@@ -68,6 +70,19 @@ and skipped.
   login's expiry, the firmware check, the compositor's generator, the kiosks' tunnel;
   2026.12.1-b22), Sensor Watch's one-loop judging and telling (b23), and the admin
   page's requests with no deadline (b24). All checked by tests, none on a real box.
+- **Item 5, FONA tests flaky on CI (2026-12-24, no build).** Not reproducible. Every
+  test was read for an assert that races a wait and none was found; 24 runs under heavy
+  CPU load on the Mac all passed; of the last 40 CI runs, 9 failed and none of them in
+  `test_fona` (a stale web build, a Love it or Loathe it test, the label-font test fixed
+  in b18, missing `lit` and `haffmpeg`). The backlog item is removed.
+- **Item 6, the Intercom talkback check (2026.12.1-b25).** Intercom and Protect Talkback
+  no longer refuse to set up beside the old Intercom talkback integration.
+- **Item 6, device lookups (2026.12.1-b26).** One helper, `children.device_of`, uses Home
+  Assistant's newer lookup where it exists. Checked by the tests in Home Assistant
+  2026.10.4 (327 pass).
+- **Item 6, `fake_git_host`'s bump check (2026-12-24, a tool, no build).** It looks at
+  everything since the commit it last passed, not at the last commit alone. The copy that
+  is running was started before this and runs the old code until it is restarted.
 
 ## For the owner
 
@@ -90,6 +105,15 @@ and skipped.
 - **From the RULE FIVE review:** should a text queued while the modem is down still be
   sent when it comes back hours later (F2)? Should a Talk call hang up after some seconds
   of a "disconnected" connection (T1)? Both are in the backlog.
+- **The lowest Home Assistant we say we support is wrong.** `via_device_id` and the newer
+  device lookup first exist in Home Assistant 2026.8.0 (not in 2026.3.0, 2026.5.0 or
+  2026.7.0), and `casa_mia` has passed `via_device_id` since 2026-10-09, so it can't have
+  worked on 2026.3 since then. Recommended: say 2026.8. It is in the backlog with the
+  2027.8 calls.
+- **A half-finished move:** `docs/handover/cameras.md` still says the old intercom app and
+  integration stay installed and switched off on the live box "until these are proven,
+  then remove them". The check for the old integration went in b25. Are they proven, and
+  can the old ones come off the box?
 - **The compositor's gatherer table is still a wide table on a phone**: it scrolls
   sideways inside its box. A phone layout for it would be a redesign, so it is left.
 
