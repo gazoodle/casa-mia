@@ -191,7 +191,10 @@
 
 /* A second line in a table cell: shown, not hidden in a tooltip (the page is used by
    touch, where tooltips never show). */
+/* As wide as its words, up to 260px. Without a width, "anywhere" lets the table shrink it
+   to the badge above it, and a failed stream's reason ran to eight lines (2026-12-24). */
 .cellNote {
+  width: max-content;
   max-width: 260px;
   color: var(--muted);
   font-size: 11px;

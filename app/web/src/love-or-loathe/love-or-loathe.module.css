@@ -28,9 +28,14 @@
   overflow-wrap: anywhere;
 }
 
-/* A song's title is read in full, on as many lines as it needs. */
+/* A song's title is read in full, on as many lines as it needs. The wrapping is in a rule
+   of its own, more specific than rowMeta's one line: as one class the build put
+   rowMeta's rule last and the title was cut short (seen 2026-12-24). */
 .song {
   composes: rowMeta from "../guest.module.css";
+}
+
+span.song {
   overflow-wrap: anywhere;
   white-space: normal;
 }

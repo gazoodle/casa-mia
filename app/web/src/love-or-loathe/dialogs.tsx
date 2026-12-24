@@ -245,6 +245,8 @@ export function PlayersDialog({ entry, view, onClose, onSave }: { entry: Entry; 
               />
               <span>
                 {p.name}
+                {/* two players of one name (a room's speaker and its television): told apart by their ids */}
+                {all.filter((q) => q.name.toLowerCase() === p.name.toLowerCase()).length > 1 && <span className={guest.checkHelp}>{p.entity_id}</span>}
                 {elsewhere.has(p.entity_id) && <span className={guest.checkHelp}>Watched by {elsewhere.get(p.entity_id)}.</span>}
               </span>
             </label>

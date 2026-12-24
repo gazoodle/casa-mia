@@ -136,6 +136,12 @@
   font-size: 13.5px;
 }
 
+/* "Check now" under the rows: across both columns, or it widens the labels' column and
+   the choices beside them wrap early on a phone. */
+.backupSettings > button {
+  grid-column: 1 / -1;
+}
+
 .panelHead {
   display: flex;
   align-items: flex-start;

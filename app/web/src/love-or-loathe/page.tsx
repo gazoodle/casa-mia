@@ -174,7 +174,7 @@ function EntryArea({ entry, view, current, act, show }: { entry: Entry; view: Vi
         <li className={`${css.row} ${css.fixed}`}>
           <span className={css.main}>
             <span className={css.title}>{entry.repeats.times ? `Any song played ${entry.repeats.times} times in the last ${entry.repeats.hours} hours` : "Off: no number of times is set"}</span>
-            <span className={guest.rowMeta}>
+            <span className={css.song}>
               {entry.repeats.times ? `${inShort(entry.repeats)}, whatever the groups say about the song` : "Set it under Settings, for a station with a short playlist."}
             </span>
           </span>

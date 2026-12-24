@@ -13,7 +13,7 @@ and skipped.
 ## The queue
 
 1. See 2026.12.1-b15 (a sensor's own usual value) on the test VM. **Done, b16.**
-2. Admin page UI review at 1280 px and 390 px (asked 2026-10-27).
+2. Admin page UI review at 1280 px and 390 px (asked 2026-10-27). **Done, b17.**
 3. Every card side by side, the survey half only (asked 2026-11-29).
 4. RULE FIVE review (asked 2026-10-12), then its named fixes: Dash-Bored keeping an alert
    that ended while it was disconnected, the WebSocket frames with no lease,
@@ -31,6 +31,16 @@ and skipped.
   at 390 px: the editor's steps from the usual value, the row's "usual" note and the gauge's
   mark. The usual value was worked out as soon as the watch was saved. Fixed: the band
   rows, and so the new step rows, were unusable at phone width.
+- **Item 2 (2026.12.1-b17, 2026-12-24).** All 14 routes of the admin page and every
+  dialog a page opens, pictured on the test VM at 1280 px and 390 px, each measured for
+  sideways overflow and read. Fixed: the Camera Commander's preview never shrinking (it
+  overflowed at 1280 px too) and its list running off a phone; the compositor's gatherer
+  table squeezing a failed stream's reason; Kiosk Satellites' Keep row; Auto Dashboards'
+  ragged list; Love it or Loathe it's cut-off lines and same-named players; Kiosk mode's
+  "HACS". Not reviewed: Swap (developer mode only) and the Firmware server (off on the
+  VM, as switching it on downloads four large APKs), the Kiosk Satellites and Guest login
+  pages with tablets, logins or endpoints on them (the VM has none), and Sensor Watch's
+  and Jukebox's pages beyond what item 1 saw.
 
 ## For the owner
 
@@ -42,6 +52,10 @@ and skipped.
 - **The gauge's arc is coloured by the bands only.** The steps from the usual value are not
   drawn as zones, so a reading well into Task sits on green beside the mark. The brief
   asked for the mark alone. Say if the steps should colour the arc too.
+- **Topology's tile has no maturity badge** on the home page, as its backlog entry says
+  (it needs its level in `maturity.json`, which is yours to choose).
+- **The compositor's gatherer table is still a wide table on a phone**: it scrolls
+  sideways inside its box. A phone layout for it would be a redesign, so it is left.
 
 ## The test VM, as the run changed it
 
@@ -51,3 +65,9 @@ and skipped.
   `input_number.shed_wi_fi_level`) with a month of invented hourly statistics, watched with
   the library's "Wi-Fi signal, own history (dBm)" profile, and a gauge for it on the House
   dashboard's Sensor Watch view.
+- The app (`4e358812_casa_mia`) was updated to 2026.12.1-b15 and left running, with Guest
+  login, Kiosk Satellites, the camera dashboard and Phone and SMS switched on for the
+  review (Phone and SMS shows as offline: the VM has no modem).
+- Two update entities there are unavailable (`update.casa_mia_update_2`,
+  `update.sensor_watch`), left from earlier installs, and the VM's Anthropic integration
+  fails to set up (its key is refused). Sensor Watch reports all three, correctly.

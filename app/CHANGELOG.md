@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026.12.1-b17
+
+From a review of every page and dialog of the admin page at a desktop's and a phone's
+width, on the test VM.
+
+- **Camera Commander: a picked commander's preview shrinks to the window.** The Any size
+  preview stayed 960 px wide whatever room it had, so in a 1280 px window the page
+  scrolled sideways, and on a phone every setting was laid out about 1,000 px wide and
+  cut off. It now shrinks, as it was meant to, and says "shown at 33%".
+- **Camera Commander: the list of commanders fits a phone.** It ran off the right edge,
+  so Delete and the move-down arrow could not be reached. Its button shared a style name
+  with the cameras dialog's list and took that list's wide columns.
+- **Camera compositor: a failed stream's reason can be read.** In the gatherer's table the
+  reason was squeezed into a column the width of its badge, eight lines to a camera, and
+  "used every 2 s" broke a few letters to a line. Each now takes the width of its words.
+- **Kiosk Satellites: Keep's choices stay on one line on a phone.** The Check now button
+  was widening the labels' column.
+- **Auto Dashboards: under Live card per camera the choices line up**, whatever the
+  length of each camera's name.
+- **Love it or Loathe it: long lines wrap instead of being cut off** (a song's title, and
+  what "Songs played too often" does). In an entry's settings, two media players of the
+  same name show their entity ids, so they can be told apart.
+- **Kiosk mode:** the notice names the Marketplace, as HACS is now called.
+
 ## 2026.12.1-b16
 
 - **Sensor Watch: the bands editor is usable on a phone.** In a narrow window each band's

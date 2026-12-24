@@ -148,8 +148,12 @@
   gap: 8px;
 }
 
+/* One column no wider than the page: a column sized by its content grew to the preview's
+   960px, so the preview never saw less room and never shrank (seen 2026-12-24). The
+   same for the dock below. */
 .commander {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -176,11 +180,13 @@
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
-.pick {
-  display: flex;
+/* A commander to pick: its name over its count. Not `.pick`, which is the cameras dialog's
+   list further down: sharing the name gave this button that list's 260px columns, wider
+   than a phone (2026-10-09 to 2026-12-24). */
+.choose {
+  display: grid;
   flex: 1;
-  align-items: baseline;
-  gap: 10px;
+  gap: 6px;
   min-width: 0;
   padding: 4px 0;
   border: 0;
@@ -198,6 +204,7 @@
   top: 64px; /* the Save bar's height; a wrapped bar overlaps it a little */
   z-index: 4;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 6px 10%;
   background: var(--surface);
@@ -592,6 +599,7 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap; /* a phone: "+ Copy of …" and "+ Blank commander" don't fit one line */
   gap: 6px;
 }
 
@@ -746,9 +754,11 @@
   gap: 6px 16px;
 }
 
+/* A camera's name, then its choice, the choices in line down the list whatever the
+   names' lengths. */
 .liveCards label {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
 }

@@ -107,7 +107,7 @@ export function Commanders({
       <ul className={css.picker}>
         {list.map((c, i) => (
           <li key={i} className={open === i ? css.picked : undefined}>
-            <button className={css.pick} aria-pressed={open === i} onClick={() => setOpen(open === i ? -1 : i)}>
+            <button className={css.choose} aria-pressed={open === i} onClick={() => setOpen(open === i ? -1 : i)}>
               <strong>{c.name.trim() || "(no name)"}</strong>
               <span className={css.muted}>
                 {plural(camerasOf(c).length, "camera")}

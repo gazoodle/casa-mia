@@ -144,7 +144,7 @@ export function KioskModePage({ state }: { state?: string }) {
       {view.error && <div className={guest.warning}>Home Assistant could not be asked: {view.error}</div>}
       {!view.error && !view.resource && (
         <div className={guest.warning}>
-          kiosk-mode was not found among the dashboards' resources, so these settings do nothing yet. Install it from HACS (search for{" "}
+          kiosk-mode was not found among the dashboards' resources, so these settings do nothing yet. Install it from the Marketplace, once called HACS (search for{" "}
           <em>Kiosk Mode</em>), or see{" "}
           <a href="https://github.com/NemesisRE/kiosk-mode#installation" target="_blank" rel="noreferrer">
             its installation notes ↗
