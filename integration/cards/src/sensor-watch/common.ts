@@ -171,7 +171,16 @@ export type Watch = {
   attribute?: string;
   days_until?: boolean;
   disabled?: boolean;
+  /** Snoozed, so its level counts for nothing: until when, and by whom. */
+  snoozed?: { until: string; by?: string | null };
 };
+
+/** "Snoozed until 14:30 by Ann": what the eye and the gauge say of a snoozed watch; ""
+ * for one that isn't. */
+export function snoozedNote(w: Pick<Watch, "snoozed">, now: number): string {
+  if (!w.snoozed) return "";
+  return `Snoozed until ${clock(Date.parse(w.snoozed.until), now)}${w.snoozed.by ? ` by ${w.snoozed.by}` : ""}`;
+}
 
 /** One entity's watch, now and at each change of its level or its record. `heard` is
  * given the watch, or why there is none to give (Sensor Watch has stopped, or isn't in

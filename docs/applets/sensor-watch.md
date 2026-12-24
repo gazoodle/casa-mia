@@ -953,7 +953,8 @@ A snoozed fault:
 - is still shown. The card keeps a line for it ("1 snoozed until 30 Nov 09:09: Acme
   Cloud, error for 9 d"), the page lists it dimmed under **Snoozed**, Casa Mia's Home tile
   counts it, and Status has `snoozed` and `snoozed_list`. Each says who snoozed it and
-  until when.
+  until when. The eye in the entity's own dialog shows a sleep icon, and the gauge card
+  says "Snoozed until 14:30 by Ann" under the gauge.
 
 **To snooze,** on the page choose **Snooze…** on a row that needs attention, or on a
 failed integration under Home Assistant itself: 4 hours, 1 day, 1 week, 30 days, or until a date

@@ -17,6 +17,7 @@ import {
   since,
   snoozable,
   snoozedLine,
+  snoozedNote,
   stateColor,
   tidy,
   watchPath,
@@ -172,4 +173,12 @@ test("what is snoozed stays in sight: one named, more counted", () => {
   assert.match(line, /^1 snoozed until .*27.*: Acme Cloud, error for 9 d$/);
   assert.equal(snoozedLine([cloud, cloud, cloud], now), "3 snoozed");
   assert.match(snoozedLine([{ ...cloud, since: "2026-11-23T11:59:40Z" }], now), /error just now$/);
+});
+
+test("a snoozed watch says until when and by whom", () => {
+  const now = Date.parse("2026-12-24T12:00:00Z");
+  assert.equal(snoozedNote({}, now), "");
+  assert.match(snoozedNote({ snoozed: { until: "2026-12-24T15:30:00Z", by: "Ann" } }, now), /^Snoozed until \d\d:30.* by Ann$/);
+  // Another day: the date too. Snoozed by an automation: nobody to name.
+  assert.match(snoozedNote({ snoozed: { until: "2026-12-27T15:30:00Z", by: null } }, now), /^Snoozed until .*27.*:30[^b]*$/);
 });

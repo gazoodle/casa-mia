@@ -9,7 +9,7 @@ import { LitElement, css, html, nothing, svg } from "lit";
 import { fire, type Hass, inPicker, navigate } from "../ha.ts";
 import { PILLS } from "../pills.ts";
 import { LEVEL_TONES } from "./card.ts";
-import { DIAL, type GaugeConfig, PANEL, type Watch, along, arcPath, arcs, clock, follow, reading, scale, tidy, usualMarks, watchPath } from "./common.ts";
+import { DIAL, type GaugeConfig, PANEL, type Watch, along, arcPath, arcs, clock, follow, reading, scale, snoozedNote, tidy, usualMarks, watchPath } from "./common.ts";
 
 /** In HA's card picker, where no entity is chosen yet: how it looks in use. */
 const EXAMPLE: { name: string; value: number; unit: string; watch: Watch } = {
@@ -143,7 +143,8 @@ export class SensorWatchGauge extends LitElement {
   private _face(name: string, w: Watch, value: number | undefined, shown: string, unit: string, id?: string) {
     const admin = !!this._hass?.user?.is_admin && !!this._hass?.panels?.[PANEL];
     const level = w.watched && !w.disabled ? w.level : undefined;
-    const said = [name, shown, level, w.message].filter(Boolean).join(", ");
+    const snoozed = w.disabled ? "" : snoozedNote(w, Date.now());
+    const said = [name, shown, level, w.message, snoozed].filter(Boolean).join(", ");
     const lapsed = this._lapsed;
     return html`<ha-card class=${lapsed ? "lapsed" : ""}>
       <button class="face ${level ?? ""}" aria-label=${said} @click=${() => id && fire(this, "hass-more-info", { entityId: id })}>
@@ -169,6 +170,7 @@ export class SensorWatchGauge extends LitElement {
             : !level
               ? html`<p class="note">No level yet: Sensor Watch is waiting out its hold-off.</p>`
               : nothing}
+      ${snoozed ? html`<p class="note">${snoozed}.</p>` : nothing}
       ${w.watched && !w.disabled && w.usual
         ? html`<p class="note">
             ${w.usual.value === null ? "Still learning its usual value." : `The mark is its usual value, ${tidy(w.usual.value)}${unit ? ` ${unit}` : ""}.`}

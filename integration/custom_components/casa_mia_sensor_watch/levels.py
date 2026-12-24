@@ -315,13 +315,14 @@ def watching(
     show it: whether it's watched, and if so its level now (none yet while it waits out
     a hold-off) and what the gauge draws from its record: its kind, what it reads, and
     a numeric one's bands (their edges and levels; the level at none of them), and its
-    steps from its usual value with that value (None while it isn't known)."""
+    steps from its usual value with that value (None while it isn't known). `snoozed`,
+    while it is: until when and by whom, since a snoozed watch counts for nothing."""
     record = records.get(entity_id)
     if record is None:
         return {"watched": False}
     row = now.get(entity_id) or {}
 
-    keep = ("level", "message", "escalated", "real", "since", "stale")
+    keep = ("level", "message", "escalated", "real", "since", "stale", "snoozed")
     watch = {"watched": True, "kind": record.get("kind", "numeric")}
     watch |= {k: row[k] for k in keep if row.get(k) is not None}
     watch |= {

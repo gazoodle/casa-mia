@@ -168,6 +168,16 @@ def test_one_entitys_watch_for_the_eye_in_its_dialog():
         )
         == {"watched": True, "level": "warning", "stale": True} | door
     )
+    # Snoozed: until when and by whom, so the eye and the gauge can say it counts for nothing.
+    snoozed = {"until": "2026-12-25T09:00:00+00:00", "by": "Ann"}
+    assert (
+        levels.watching(
+            records,
+            {"sensor.salt": {"level": "task", "snoozed": snoozed}},
+            "sensor.salt",
+        )["snoozed"]
+        == snoozed
+    )
     # Not watched: HA's own health rows (in `now`, not records) and anything else.
     assert levels.watching(
         records, now | {"recorder": {"level": "error"}}, "recorder"

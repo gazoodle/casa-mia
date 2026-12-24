@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.1-b31
+
+- **Sensor Watch: the eye and the gauge card say when a watch is snoozed.** The eye in an
+  entity's dialog shows a sleep icon, and its tooltip says until when and by whom. The
+  gauge card has a line under it: "Snoozed until 14:30 by Ann." Before, both showed the
+  level as if it still counted.
+
 ## 2026.12.1-b30
 
 - **Dash-Bored, the Fridge: more on the notepad.** It now says which devices are not

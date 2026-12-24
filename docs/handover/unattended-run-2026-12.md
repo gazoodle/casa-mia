@@ -112,6 +112,13 @@ and skipped.
   household (the forecast and the counts; nothing there was not answering or running,
   so those two lines are checked by the test only). The other two households were not
   looked at.
+- **After the queue: the new login's Show/Hide (2026-12-24, no build).** The backlog's
+  bug from 2026-10-10 doesn't happen in 2026.12.1-b30: on the test VM the button shows
+  and hides the password in Chromium and in WebKit, by mouse and by keyboard. The
+  backlog item is removed.
+- **After the queue: the eye and the gauge say a watch is snoozed (2026.12.1-b31).** Seen
+  on the test VM with the Shed Wi-Fi watch snoozed: the eye's sleep icon and tooltip, and
+  the gauge's line at 1280 px and 390 px.
 
 ## For the owner
 
