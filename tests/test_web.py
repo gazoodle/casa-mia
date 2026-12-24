@@ -30,6 +30,12 @@ def test_ui_is_served_with_the_ingress_prefix():
         )
         assert status == 200 and headers["Content-Type"].startswith("text/html")
         assert b'<base href="/api/hassio_ingress/abc123/">' in body
+        # Home Assistant 2026.12 and later send the standard header, which wins.
+        new = {
+            "X-Forwarded-Prefix": "/api/hassio_ingress/new456",
+            "X-Ingress-Path": "/api/hassio_ingress/abc123",
+        }
+        assert b'<base href="/api/hassio_ingress/new456/">' in fetch(base + "/", new)[2]
         # A deep link gets the page too; the UI routes itself.
         assert fetch(base + "/some/page")[0] == 200
         asset = next((WEB_DIR / "assets").glob("*.js")).name
@@ -44,6 +50,8 @@ def test_bad_ingress_header_and_traversal_are_ignored():
     server, base = serve(admin_from=None)
     try:
         body = fetch(base + "/", {"X-Ingress-Path": '"><script>'})[2]
+        assert b'<base href="/">' in body
+        body = fetch(base + "/", {"X-Forwarded-Prefix": "/elsewhere"})[2]
         assert b'<base href="/">' in body
         status, _, body = fetch(base + "/../server.py")
         assert b"API_VERSION" not in body

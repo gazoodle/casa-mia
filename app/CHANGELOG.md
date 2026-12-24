@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.1-b34
+
+- **Ready for Home Assistant 2027.12: the admin page reads the new ingress header.**
+  Home Assistant 2026.12 tells an app where its page is served with `X-Forwarded-Prefix`,
+  and will stop sending `X-Ingress-Path` in 2027.12. Casa Mia reads the new one and falls
+  back to the old, so it works on both.
+
 ## 2026.12.1-b33
 
 - **Camera streams: the log says how each read went.** A stream's first frame is logged

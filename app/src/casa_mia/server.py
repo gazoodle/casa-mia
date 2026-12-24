@@ -239,7 +239,12 @@ class Handler(BaseHTTPRequestHandler):
         elif (web / "index.html").is_file():
             # Ingress serves us under a prefix the browser must resolve against (a pattern
             # adapted from an earlier app): rewrite <base href> from the Supervisor's header.
-            prefix = self.headers.get("X-Ingress-Path", "")
+            # X-Forwarded-Prefix since Home Assistant 2026.12; X-Ingress-Path, which holds
+            # the same and goes in 2027.12, for one older than that. A browser can send
+            # the first itself, so only ingress's own prefix is taken, and escaped.
+            prefix = self.headers.get("X-Forwarded-Prefix") or self.headers.get(
+                "X-Ingress-Path", ""
+            )
             if not prefix.startswith("/api/hassio_ingress/"):
                 prefix = ""
             page = (web / "index.html").read_text()

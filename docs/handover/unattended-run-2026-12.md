@@ -125,6 +125,10 @@ and skipped.
   frame and how long it took; at a loss or a stop, the frames it gave and for how long.
   A channel going up or down was logged already. Checked by tests on a file's stream;
   the VM's cameras are stills, so no real stream was read.
+- **After the queue: the new ingress header (2026.12.1-b34).** The admin page reads
+  `X-Forwarded-Prefix` (Home Assistant 2026.12) and falls back to `X-Ingress-Path`, which
+  goes in 2027.12. Checked by tests; the test VM is on Home Assistant 2026.11.1, which
+  sends only the old header, so the new one was not seen from a real Supervisor.
 
 ## For the owner
 
@@ -164,6 +168,8 @@ and skipped.
   history and the ratings anywhere but the Gazette, a camera's presets on the Fridge.
   Each is a new part of a family's picture, so none was built. Say which you would like
   mocked up first.
+- **`addon_config` in `app/config.yaml`:** the new name, `app_config`, needs Supervisor
+  2026.07.1 or later. Say whether Casa Mia may require that, and I'll change it.
 - **The compositor's gatherer table is still a wide table on a phone**: it scrolls
   sideways inside its box. A phone layout for it would be a redesign, so it is left.
 

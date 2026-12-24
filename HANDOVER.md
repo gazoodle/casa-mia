@@ -225,7 +225,7 @@ CLAUDE.md has them all. What trips agents here:
     clear no longer ask first because of it, and the wait its six extra requests add
     hasn't been measured.
   - Guest login: 2FA against a real user, the reach check's fixes, Who's signed in.
-  - Sensor Watch's Snooze and Love it or Loathe it's b38 screenshots: see their notes.
+  - Sensor Watch's Snooze: see its notes.
 - **Never silently stuck** (`docs/never-silently-stuck.md`): one agreed step at a time,
   seen on the test tablet, never redone. Steps 1 to 3 are done; the next is the owner's.
 - **Seen often after an update (owner, 2026-11-24):** Jukebox's and Sensor Watch's pages
@@ -245,5 +245,5 @@ CLAUDE.md has them all. What trips agents here:
 - **Loose ends:** move the card's motion test into the cards' `npm test`; HA warns about
   `via_device` in commanders' DeviceInfo (until 2027.8); the compositor's log lines give
   viewers' addresses only; the Tablet Layout guide's examples.
-- **Next:** an unattended run began 2026-12-24: `docs/handover/unattended-run-2026-12.md`
-  has its queue and what waits for the owner. Don't build nested sections ahead of HA.
+- **Next:** the unattended run of 2026-12-24 finished its queue (`dev` at b33): what waits
+  for the owner is in `docs/handover/unattended-run-2026-12.md`. No nested sections ahead of HA.
