@@ -99,6 +99,11 @@ export class Fridge extends Family {
     this._resized(this.clientWidth);
   }
 
+  /** The forecast, for the notepad, which a room's card does not have. */
+  protected _surveyed() {
+    if (!this._alone) this._outlook();
+  }
+
   protected _listen() {
     super._listen();
     // The sticky notes are the whole house's: a room's card has none.
@@ -321,7 +326,7 @@ export class Fridge extends Family {
         : nothing}
       <div class="board">
         <aside class="side">
-          <div class="pad"><h2>${skin.pad}</h2><ul>${today(house).map((line) => html`<li>${line}</li>`)}</ul><i class="ring" aria-hidden="true"></i></div>
+          <div class="pad"><h2>${skin.pad}</h2><ul>${today(house, this._days).map((line) => html`<li>${line}</li>`)}</ul><i class="ring" aria-hidden="true"></i></div>
           ${words.length
             ? html`<div class="poetry">${words.map((w, i) => (typeof w === "string" ? html`<span style="--r: ${tilt(w + i, 5)}deg">${w}</span>` : word(w, w.full)))}</div>`
             : nothing}

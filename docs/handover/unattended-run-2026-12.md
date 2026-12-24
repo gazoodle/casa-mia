@@ -25,7 +25,8 @@ and skipped.
    (**done**), Sensor Watch's tidying after the move into HA (**done, b27 to b29**) and its
    remaining event-driven work (**looked at; what is left needs the owner**).
 7. Screenshots to retake on the VM. **Done.**
-8. Dash-Bored's `OWED` parity gaps not marked "ask whether it suits".
+8. Dash-Bored's `OWED` parity gaps not marked "ask whether it suits". **The table and the Fridge's
+   notepad done (b30); the rest needs the owner.**
 
 ## Done
 
@@ -105,6 +106,12 @@ and skipped.
   page, both new in the guide.
 - **Item 8, the first step (2026-12-24, docs only).** The capability table's eleven `?`
   cells are filled in from the source (`docs/design/dash-bored-survey.md`).
+- **Item 8, the Fridge's notepad (2026.12.1-b30).** It says which devices are not
+  answering, which appliances are running, the next day's weather and a count of what the
+  house is missing. Seen on the test VM at 1400 px and 390 px with the young family's
+  household (the forecast and the counts; nothing there was not answering or running,
+  so those two lines are checked by the test only). The other two households were not
+  looked at.
 
 ## For the owner
 
@@ -139,6 +146,11 @@ and skipped.
 - **Three Sensor Watch backlog entries I recommend striking** (reasons in `BACKLOG.md`):
   a websocket command per route, forgetting the candidates cache on registry changes,
   and a feed of changes for the card in place of its `list` call.
+- **The rest of Dash-Bored's parity gaps need a drawing from you first**: who is at home
+  on the Console, the weather, forecast and people on Aurora's home screen, the players'
+  history and the ratings anywhere but the Gazette, a camera's presets on the Fridge.
+  Each is a new part of a family's picture, so none was built. Say which you would like
+  mocked up first.
 - **The compositor's gatherer table is still a wide table on a phone**: it scrolls
   sideways inside its box. A phone layout for it would be a redesign, so it is left.
 

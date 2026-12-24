@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.12.1-b30
+
+- **Dash-Bored, the Fridge: more on the notepad.** It now says which devices are not
+  answering and which appliances are running (up to two names each, then how many
+  more), the next day's weather where your weather entity gives a forecast, and a count
+  of what Home Assistant hasn't been told about the house, such as things with no room.
+  The Gazette and Digs already said these; the Fridge did not.
+
 ## 2026.12.1-b29
 
 - **Sensor Watch, inside only: comments brought up to date.** Its records' code still

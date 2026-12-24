@@ -803,8 +803,11 @@ does.
   a task, orange for a warning, pink for an error, and a red one that won't keep still
   for critical.
 - **A notepad** above the rooms with the day jotted on it: how many lights are on, what
-  the house is using, the weather outside, the warmest and coldest rooms, who is in, and
-  any lock that is undone.
+  the house is using, the weather outside and the next day's, the warmest and coldest
+  rooms, who is in, and any lock that is undone. It also says which devices are not
+  answering and which appliances are running, each with up to two names and how many
+  more there are, and counts what Home Assistant hasn't been told about the house, such
+  as things with no room.
 - **Word magnets**, as for fridge poetry. The ones with a coloured edge are your scenes:
   press one to run it. The others are only words. A scene that belongs to a room (see
   [The Console](#the-console) for how that is decided) is under that room's magnets.
