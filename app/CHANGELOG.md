@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026.12.1-b22
+
+From a review of the whole of Casa Mia for things that can stop without saying so
+(`docs/design/rule-five-review.md`):
+
+- **Phone and SMS: the serial link recovers from any fault.** A fault nobody foresaw
+  (in a line from the Arduino, or in checking a caller's number) ended the part that
+  reads the line. The state stayed "connected" and no call or text arrived again until
+  the app restarted. It now goes offline with the reason, logs it, and opens the port
+  again.
+- **Phone and SMS: a command the modem never answers counts as failed.** It was
+  dropped with a line in the log, and the count of failures said nothing of it.
+- **Guest login: signing visitors out when a timed opening ends can't stop for good.**
+  One fault while closing an opening ended the part that closes them, and later
+  openings then shut without signing anyone out.
+- **Firmware server: a check that fails in an unforeseen way is reported.** It used to
+  end the checks for good, and could leave "downloading" on for ever, which made Home
+  Assistant ask the app for its health every 5 seconds.
+- **Camera compositor: one commander that can't be drawn doesn't stop the rest.** A
+  fault while drawing ended all drawing, while the app said "running" and each open
+  picture was sent again unchanged.
+- **Kiosk Satellites: a tablet's page that drops mid-session is let go.** The
+  connection to the tablet could be left open after a failure, or when the tablet
+  vanished.
+
 ## 2026.12.1-b21
 
 - **Camera Commander: a picture that stalls over a WebSocket says so.** Where the card

@@ -347,3 +347,45 @@ def test_a_change_of_state_or_signal_is_pushed_once():
     assert each.acquire(timeout=2)
     f._ready(_Session())
     assert not each.acquire(timeout=0.05) and len(told) == 2
+
+
+def test_the_serial_thread_survives_a_fault_nobody_foresaw(people, caplog):
+    """RULE FIVE review, F1: anything but an OSError used to end the thread, with the
+    state left at "connected" and no call or text arriving again."""
+    faults = [RuntimeError("the people store is odd")]
+
+    def check(number, kind):
+        if faults:
+            raise faults.pop()
+        return people.check(number, kind)
+
+    arduino, events = FakeArduino(), []
+    f = Fona(
+        check, events.append, port="/dev/x", open_port=arduino.open, backoff=(0.01,)
+    )
+    f.start()
+    try:
+        wait_for(lambda: f.health()["state"] == "connected")
+        arduino.say(f"RING:{ALEX}")
+        wait_for(lambda: "the serial loop failed" in caplog.text)
+
+        # Reopened, and the next call arrives.
+        wait_for(lambda: arduino.opens == 2 and f.health()["state"] == "connected")
+        arduino.say(f"RING:{ALEX}")
+        wait_for(lambda: [e["kind"] for e in events] == ["call"])
+    finally:
+        f.stop()
+
+
+def test_a_command_never_answered_counts_as_failed(run, monkeypatch):
+    """RULE FIVE review, F5: it was dropped with a line in the log and counted nowhere."""
+    monkeypatch.setattr(fona_module, "COMMAND_SECONDS", 0.05)
+    arduino = FakeArduino()
+    f, _ = run(arduino)
+    wait_for(
+        lambda: f.health()["state"] == "connected" and "ERASEALL" in arduino.written
+    )
+    arduino.mute = True
+    f.send_text(ALEX, "Gate is open")
+    wait_for(lambda: f.health()["failed"] == 1)
+    assert f.health()["sent"] == 1  # the ERASEALL, answered before

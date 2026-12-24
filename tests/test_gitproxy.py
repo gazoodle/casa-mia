@@ -198,3 +198,32 @@ def test_release_without_files_is_not_offered(tmp_path):
     offered = [r["tag_name"] for r in json.loads((out / "releases.json").read_text())]
     assert offered == ["3.0"]
     assert "failed to download" in proxy.health()["error"]
+
+
+def test_a_check_that_fails_unforeseen_is_said_and_isnt_left_downloading(tmp_path):
+    """RULE FIVE review, GP1: a download failing with anything but an OSError used to
+    end the checking thread with "downloading" left true for ever."""
+    src = tmp_path / "src"
+    src.mkdir()
+    assets = [{"name": f"kiosk-satellite-3.0{a}.apk", "size": 3} for a in ABI_SUFFIXES]
+    (src / "releases.json").write_text(
+        json.dumps([{"tag_name": "3.0", "assets": assets}])
+    )
+    proxy = GitProxy(
+        tmp_path / "served",
+        port=0,
+        releases_api=(src / "releases.json").as_uri(),
+        download_url=src.as_uri() + "/{name}",
+    )
+
+    def broken(url, dest):
+        raise ValueError("the server sent half a file")
+
+    proxy._download = broken
+    proxy.start()
+    try:
+        health = _wait_for_check(proxy)
+        assert "check failed" in health["error"] and "half a file" in health["error"]
+        assert not health["downloading"]
+    finally:
+        proxy.stop()

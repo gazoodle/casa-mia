@@ -40,3 +40,33 @@ def test_a_draw_under_way_during_a_flush_doesnt_keep_its_picture(
     compositor.flush()
     go.set()
     assert asked.result(5) is None
+
+
+def test_the_generator_survives_a_commander_it_cant_draw(
+    compositor,  # noqa: F811
+    caplog,
+):
+    """RULE FIVE review, C1: anything but an OSError or ValueError used to end the
+    generator, with "running" still said and every stream sent its last picture again."""
+    import urllib.error
+    import urllib.request
+
+    draw, faults = compositor._draw, [RuntimeError("a layout nobody foresaw")]
+
+    async def flaky(cmd):
+        if faults:
+            raise faults.pop()
+        await draw(cmd)
+
+    compositor._draw = flaky
+    url = f"http://127.0.0.1:{compositor.port}/g/cameras.jpg"
+    for _ in range(20):  # the first asking may get the fault; one after it is drawn
+        try:
+            with urllib.request.urlopen(url, timeout=10) as r:
+                if r.status == 200:
+                    break
+        except urllib.error.HTTPError:
+            pass
+    else:
+        raise AssertionError("no picture after the fault")
+    assert "drawing Cameras failed" in caplog.text

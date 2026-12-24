@@ -180,7 +180,13 @@ class GitProxy:
 
     def _mirror_loop(self) -> None:
         while not self._stop.is_set():
-            self.mirror()
+            # Anything a check raises is its result, and the next one still runs: this
+            # thread used to end with it, and no check ran again (RULE FIVE review, GP1).
+            try:
+                self.mirror()
+            except Exception as exc:  # noqa: BLE001 - the loop must survive anything
+                _LOGGER.exception("the firmware check failed")
+                self._finish(f"check failed: {exc!r}")
             self._stop.wait(MIRROR_INTERVAL_SECONDS)
 
     def mirror(self) -> None:
@@ -217,16 +223,21 @@ class GitProxy:
             with self._lock:
                 self._downloading, self._bytes = True, 0
                 self._total = sum(sizes.get(name, 0) for name in todo)
-        for name in todo:
-            _LOGGER.info("downloading %s", name)
-            try:
-                self._download(
-                    self.download_url.format(tag=tag, name=name), self.directory / name
-                )
-            except OSError as exc:
-                _LOGGER.warning("%s failed: %s", name, exc)
-                failed.append(name)
-        self._downloading = False
+        try:
+            for name in todo:
+                _LOGGER.info("downloading %s", name)
+                try:
+                    self._download(
+                        self.download_url.format(tag=tag, name=name),
+                        self.directory / name,
+                    )
+                except OSError as exc:
+                    _LOGGER.warning("%s failed: %s", name, exc)
+                    failed.append(name)
+        finally:
+            # However the downloads end: left set, the integration polled every 5 s
+            # for ever.
+            self._downloading = False
         # Prune only once the latest universal APK is on disk, so a failed
         # download can never leave the folder with nothing installable.
         if (self.directory / f"{APK_PREFIX}{tag}{APK_EXTENSION}").exists():

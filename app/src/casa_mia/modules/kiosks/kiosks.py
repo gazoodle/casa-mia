@@ -262,40 +262,45 @@ class Kiosks(Remote):
         except OSError as exc:
             h.send_error(502, f"{k['name']} is not answering ({exc})")
             return
-        upstream.settimeout(None)
-        lines = [f"GET /{path} HTTP/1.1", f"Host: {k['address']}"]
-        for name in (
-            "Upgrade",
-            "Connection",
-            "Sec-WebSocket-Key",
-            "Sec-WebSocket-Version",
-            "Sec-WebSocket-Protocol",
-            "Sec-WebSocket-Extensions",
-        ):
-            if h.headers.get(name):
-                lines.append(f"{name}: {h.headers[name]}")
-        upstream.sendall(("\r\n".join(lines) + "\r\n\r\n").encode())
-        h.close_connection = True
-        client = h.connection
-        client.settimeout(None)
-        _LOGGER.debug("kiosk %s: websocket opened", k["name"])
+        # Closed however this ends: a failure sending the opening lines used to leave
+        # it open (RULE FIVE review, K2). Keep-alive, so a tablet that vanishes without
+        # a word ends the tunnel in time, not never.
+        with upstream:
+            for sock in (upstream, h.connection):
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+            upstream.settimeout(None)
+            lines = [f"GET /{path} HTTP/1.1", f"Host: {k['address']}"]
+            for name in (
+                "Upgrade",
+                "Connection",
+                "Sec-WebSocket-Key",
+                "Sec-WebSocket-Version",
+                "Sec-WebSocket-Protocol",
+                "Sec-WebSocket-Extensions",
+            ):
+                if h.headers.get(name):
+                    lines.append(f"{name}: {h.headers[name]}")
+            upstream.sendall(("\r\n".join(lines) + "\r\n\r\n").encode())
+            h.close_connection = True
+            client = h.connection
+            client.settimeout(None)
+            _LOGGER.debug("kiosk %s: websocket opened", k["name"])
 
-        def pump(src: socket.socket, dst: socket.socket) -> None:
-            try:
-                while data := src.recv(65536):
-                    dst.sendall(data)
-            except OSError:
-                pass
-            finally:
-                for s in (src, dst):
-                    try:
-                        s.shutdown(socket.SHUT_RDWR)
-                    except OSError:
-                        pass
+            def pump(src: socket.socket, dst: socket.socket) -> None:
+                try:
+                    while data := src.recv(65536):
+                        dst.sendall(data)
+                except OSError:
+                    pass
+                finally:
+                    for s in (src, dst):
+                        try:
+                            s.shutdown(socket.SHUT_RDWR)
+                        except OSError:
+                            pass
 
-        back = threading.Thread(target=pump, args=(upstream, client), daemon=True)
-        back.start()
-        pump(client, upstream)
-        back.join()
-        upstream.close()
+            back = threading.Thread(target=pump, args=(upstream, client), daemon=True)
+            back.start()
+            pump(client, upstream)
+            back.join()
         _LOGGER.debug("kiosk %s: websocket closed", k["name"])

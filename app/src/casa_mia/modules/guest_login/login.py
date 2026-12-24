@@ -287,7 +287,13 @@ class GuestLogin(SignIn):
             self._wake.wait(wait)
             self._wake.clear()
             if not self._stopping.is_set():
-                self._expire()
+                # An opening stops letting people in by itself (_is_on), but signing its
+                # visitors out and telling Home Assistant happen only here: this thread
+                # must outlive anything _expire raises (RULE FIVE review, G1).
+                try:
+                    self._expire()
+                except Exception:  # noqa: BLE001 - the loop must survive anything
+                    _LOGGER.exception("guest login: closing a timed opening failed")
 
     def _changed(self, ep: Endpoint) -> None:
         if self.on_change:

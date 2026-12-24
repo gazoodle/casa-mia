@@ -194,6 +194,12 @@ class Fona:
                         self._session(port)
                     except OSError as exc:
                         self._offline(f"lost {path}: {exc}")
+                    except Exception as exc:  # noqa: BLE001 - the loop must survive anything
+                        # Anything unforeseen (a line the Arduino sent, a caller's check)
+                        # used to end this thread with the state left at "connected" and
+                        # no call or text arriving again (RULE FIVE review, F1).
+                        _LOGGER.exception("FONA: the serial loop failed; reopening")
+                        self._offline(f"failed on {path}: {exc!r}")
                     finally:
                         port.close()
             wait = self.backoff[min(failures, len(self.backoff) - 1)]
@@ -268,6 +274,8 @@ class Fona:
             if waiting and now - waiting[1] > COMMAND_SECONDS:
                 s.waiting_for = None
                 _LOGGER.warning("FONA gave no OK/FAILED for %s", waiting[0])
+                with self._lock:
+                    self._failed += 1  # it didn't happen, as far as anyone can tell
                 waiting = None
             if not s.ready:
                 continue

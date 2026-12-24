@@ -534,6 +534,13 @@ class Generator:
                         cmd["name"],
                         exc,
                     )
+                except Exception:  # noqa: BLE001 - the generator must survive anything
+                    # Anything else used to end this task with nobody waiting on it:
+                    # "running", and every stream sent its last picture again for ever
+                    # (RULE FIVE review, C1). One commander's fault isn't the others'.
+                    _LOGGER.exception(
+                        "compositor (%s): drawing %s failed", self.store, cmd["name"]
+                    )
             try:
                 await streams.within(
                     self._tick.wait(),

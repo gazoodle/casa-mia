@@ -82,6 +82,21 @@ lapses. No flag that says "live" is ever stored, so nothing can leave one set.
   one page. The websocket command has no test (the repo's tests can't load Home
   Assistant), so its log line is unseen until the first deploy.
 
+### Step 4: the app's loops outlive a fault nobody foresaw (2026.12.1-b22)
+
+- **Why:** the review of everything for RULE FIVE (`docs/design/rule-five-review.md`,
+  2026-12-24) found five threads and tasks that one unexpected exception ended, each
+  leaving its last state standing: FONA's serial thread ("connected"), guest login's
+  expiry thread, the firmware check ("downloading"), the compositor's generator
+  ("running", and the last picture sent again for ever) and the kiosks' websocket tunnel
+  (a socket left open).
+- **What:** each loop catches anything, logs it with its traceback, says so in its
+  state where it has one, and carries on (findings F1, F5, G1, GP1, C1, K2). The
+  tunnel's socket is closed by a `with`, with TCP keep-alive on both ends.
+- **Seen:** by tests that raise a fault inside each loop and check that the next call,
+  closing, check or picture still happens (`test_fona.py`, `test_guest_login.py`,
+  `test_gitproxy.py`, `test_compositor_flush.py`). Not seen on a real box.
+
 ## Findings (investigation, not fixes)
 
 - **Nothing in Casa Mia knew** about the stuck camera: the compositor was "fine" (its own

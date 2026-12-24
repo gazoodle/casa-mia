@@ -1,5 +1,7 @@
 import base64
 import json
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -347,3 +349,31 @@ def test_the_welcome_page_names_the_house(monkeypatch):
     monkeypatch.setattr(header, "HOUSE", "Villa Rosa")
     assert GuestLogin([], {}).welcome[0] == "Welcome to Villa Rosa"
     assert "Villa Rosa" in render_welcome("Hi", "", 0, None)
+
+
+def test_the_expiry_thread_survives_a_fault_in_closing(ha, caplog):
+    """RULE FIVE review, G1: signing visitors out when an opening's time runs out
+    happens only on this thread, which one exception used to end."""
+    gl, _, _ = make(ha)
+    try:
+        closing, closed = gl._expire, threading.Event()
+        faults = [RuntimeError("the store is odd")]
+
+        def expire():
+            if faults:
+                raise faults.pop()
+            closing()
+            closed.set()
+
+        gl._expire = expire
+        gl._wake.set()
+        for _ in range(200):
+            if "closing a timed opening failed" in caplog.text:
+                break
+            time.sleep(0.01)
+        assert "closing a timed opening failed" in caplog.text
+
+        gl._wake.set()
+        assert closed.wait(2)  # the thread is still there for the next one
+    finally:
+        gl.stop()
