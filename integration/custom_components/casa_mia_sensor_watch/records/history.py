@@ -15,7 +15,8 @@ import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from .common import Source, displayed, own, precision_of
+from ..levels import displayed
+from .common import Source, own, precision_of
 
 _LOGGER = logging.getLogger(__name__)
 

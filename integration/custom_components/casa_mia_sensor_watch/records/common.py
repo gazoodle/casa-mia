@@ -37,21 +37,18 @@ A record watches one entity (keyed by its entity id):
   `stale` (optional) {after, by, level, message}: there, but no report (`by` "report")
   or no change ("change") for `after` seconds counts as that level (stale.py, beside
   this package).
-The watcher works out the levels (levels.py, whose LEVELS must match these; a test
-checks)."""
+The watcher works out the levels (levels.py, beside this package, which also holds the
+levels' names)."""
 
 from __future__ import annotations
 
 import json
 from typing import Any, Protocol
 
-LEVELS = ("nominal", "task", "warning", "error", "critical")
-IGNORE = "ignore"
+from ..levels import IGNORE, LEVELS, UNAVAILABLE_HOLD
+
 KINDS = ("numeric", "binary", "state", "available")
 DEFAULT_HOLD_OFF = 60  # seconds
-# seconds unavailable before it counts: a restart, a reload or a car asleep is usual.
-# The integration's levels.UNAVAILABLE_HOLD, for records saved before it.
-DEFAULT_UNAVAILABLE_HOLD = 300
 MAX_HOLD_OFF = 24 * 3600
 MAX_BANDS = 12
 MAX_ACCURACY_PERCENT = 50
@@ -138,7 +135,7 @@ def clean(entity_id: str, body: dict[str, Any]) -> dict[str, Any]:
     if hold_off is None or not 0 <= hold_off <= MAX_HOLD_OFF:
         raise BadRequest(f"Hold-off: 0 to {MAX_HOLD_OFF} seconds.")
     gone_hold = _number(
-        body.get("unavailable_hold", DEFAULT_UNAVAILABLE_HOLD), "Unavailable for"
+        body.get("unavailable_hold", UNAVAILABLE_HOLD), "Unavailable for"
     )
     if gone_hold is None or not 0 <= gone_hold <= MAX_HOLD_OFF:
         raise BadRequest(f"Unavailable for: 0 to {MAX_HOLD_OFF} seconds.")
@@ -434,18 +431,6 @@ def _span(band: dict[str, Any]) -> str:
     low = "…" if band["from"] is None else f"{band['from']:g}"
     high = "…" if band["to"] is None else f"{band['to']:g}"
     return f"{low}–{high}"
-
-
-def displayed(value: Any, precision: int | None) -> Any:
-    """A reading as Home Assistant shows it: a number rounded to the entity's display
-    precision when it has one, anything else as it is. The same rule as the integration's
-    levels.displayed, which gives each row its precision (a test holds them together)."""
-    if precision is None:
-        return value
-    try:
-        return f"{float(value):.{precision}f}"
-    except (TypeError, ValueError):
-        return value
 
 
 def precision_of(entry: dict[str, Any]) -> int | None:

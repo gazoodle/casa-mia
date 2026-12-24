@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.1-b27
+
+- **Sensor Watch, inside only: the levels' names are written down once.** The levels,
+  the five minutes a sensor may be unavailable and the rounding of a reading were each
+  defined twice, from when the records were kept by the app. Nothing you see changes.
+
 ## 2026.12.1-b26
 
 - **Ready for Home Assistant 2027.8: devices are looked up the new way.** Casa Mia,

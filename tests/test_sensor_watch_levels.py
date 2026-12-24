@@ -18,11 +18,7 @@ from sensor_watch_fakes import (
 
 LEVELS = records.LEVELS
 BadRequest, clean = common.BadRequest, common.clean
-displayed, precision_of = common.displayed, common.precision_of
-
-
-def test_app_and_integration_agree_on_the_levels():
-    assert LEVELS == levels.LEVELS
+precision_of = common.precision_of
 
 
 @pytest.mark.parametrize(
@@ -109,9 +105,7 @@ def test_listing_is_worst_first_and_skips_nominal_unless_asked():
     ],
 )
 def test_a_value_is_shown_rounded_as_home_assistant_shows_it(value, precision, shown):
-    # The integration's rows and the app's live values: the same rule.
     assert levels.displayed(value, precision) == shown
-    assert displayed(value, precision) == shown
 
 
 def test_a_sensors_display_precision_as_home_assistant_takes_it():

@@ -299,7 +299,7 @@ def in_group(
 def displayed(value: Any, precision: int | None) -> Any:
     """A reading as Home Assistant shows it: a number rounded to the entity's display
     precision when it has one (HA's frontend shows every digit otherwise), anything else
-    as it is. The app's live values use the same rule (its common.displayed)."""
+    as it is."""
     if precision is None:
         return value
     try:
