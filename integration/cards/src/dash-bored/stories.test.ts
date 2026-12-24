@@ -396,6 +396,8 @@ test("a camera's zoom, presets and controls are each the call their own entity t
 
 test("a withdrawn alert leaves the page, with no story of being back to normal", () => {
   const said = (entity_id: string, more = {}) => ({ entity_id, level: "error", ...more }) as Parameters<typeof heard>[0][number];
-  const held = heard([], [said("sensor.oven"), said("sensor.loft")]);
-  assert.deepEqual(heard(held, [said("sensor.oven", { withdrawn: true })]).map((a) => a.entity_id), ["sensor.loft"]);
+  const held = heard([], [said("sensor.oven"), said("sensor.loft")], true);
+  assert.deepEqual(heard(held, [said("sensor.oven", { withdrawn: true })], false).map((a) => a.entity_id), ["sensor.loft"]);
+  // After a break the feed says the whole again: the loft's ended meanwhile, and it goes.
+  assert.deepEqual(heard(held, [said("sensor.oven")], true).map((a) => a.entity_id), ["sensor.oven"]);
 });

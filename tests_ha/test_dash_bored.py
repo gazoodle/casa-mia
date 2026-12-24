@@ -68,7 +68,9 @@ async def feed(hass, hass_ws_client, which=ALERTS):
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": which})
     assert (await client.receive_json())["success"]
-    return client, (await client.receive_json())["event"]
+    told = (await client.receive_json())["event"]
+    assert told["whole"]  # what a page that subscribes again starts from
+    return client, told["items"]
 
 
 async def test_the_set_up_has_nothing_to_fill_in_and_only_happens_once(hass):
@@ -145,7 +147,7 @@ async def test_a_withdrawn_alert_leaves_without_being_said_to_be_back(
     assert len(held) == 1
 
     hass.bus.async_fire(WATCH_WITHDRAWN, {"entity_id": FREEZER["entity_id"]})
-    [pushed] = (await client.receive_json())["event"]
+    [pushed] = (await client.receive_json())["event"]["items"]
     assert pushed["withdrawn"] and pushed["level"] == "warning"
     assert (await feed(hass, hass_ws_client))[1] == []
 
@@ -166,7 +168,8 @@ async def test_an_alert_is_pushed_to_a_page_that_is_open(hass, hass_ws_client):
 
     hass.bus.async_fire(WATCH_EVENT, FREEZER)
     pushed = (await client.receive_json())["event"]
-    assert [alert["level"] for alert in pushed] == ["warning"]
+    assert [alert["level"] for alert in pushed["items"]] == ["warning"]
+    assert not pushed["whole"]  # one item, added to what the page holds
 
 
 async def test_when_the_trouble_began_outlives_an_escalation_and_the_recovery(
@@ -236,7 +239,7 @@ async def test_a_song_somebody_rated_is_announced_and_a_rating_taken_away_is_not
     hass.bus.async_fire(
         RATED_EVENT, {**rating, "feeling": "loathe", "title": "Old Song", "artist": ""}
     )
-    pushed = [(await client.receive_json())["event"][0] for _ in range(2)]
+    pushed = [(await client.receive_json())["event"]["items"][0] for _ in range(2)]
     assert [(item["kind"], item["title"]) for item in pushed] == [
         ("clear", "Night Train"),
         ("loathe", "Old Song"),
@@ -286,7 +289,7 @@ async def test_what_the_players_play_is_kept_and_fed_once_each(hass, hass_ws_cli
             "media_content_type": "tvshow",
         },
     )
-    pushed = (await client.receive_json())["event"]
+    pushed = (await client.receive_json())["event"]["items"]
     assert [(item["title"], item["show"]) for item in pushed] == [
         ("The Lighthouse", True)
     ]
@@ -539,7 +542,7 @@ async def test_each_sighting_is_kept_with_its_own_photograph_for_half_an_hour(
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": log.SIGHTINGS})
     assert (await client.receive_json())["success"]
-    person, animal = (await client.receive_json())["event"]
+    person, animal = (await client.receive_json())["event"]["items"]
     assert [person["kind"], animal["kind"]] == ["person", "animal"]
     assert animal["at"] == person["at"] + 30 and person["id"] != animal["id"]
     assert person["entity"] == entity_id and person["camera"] == "camera.shed_cam"
@@ -591,7 +594,7 @@ async def test_the_house_settings_are_saved_in_the_dialog_and_pushed_to_the_page
         "room_order": ["kitchen", "hall"],
         "reload_when_idle": True,
     }
-    assert (await client.receive_json())["event"] == [saved]
+    assert (await client.receive_json())["event"]["items"] == [saved]
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     _, held = await feed(hass, hass_ws_client, SETTINGS)

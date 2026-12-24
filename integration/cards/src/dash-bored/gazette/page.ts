@@ -104,7 +104,7 @@ export class Page extends Family {
   /** The paper's own feeds: Sensor Watch's alerts, the cameras' sightings, and the columns'. */
   protected _listen() {
     super._listen();
-    this._follow(ALERTS, "Sensor Watch's alerts", (alerts: Alert[]) => this._take(alerts));
+    this._follow(ALERTS, "Sensor Watch's alerts", (alerts: Alert[], whole: boolean) => this._take(alerts, whole));
     this._follow(SIGHTINGS, "The cameras' sightings", (seen: Seen[]) => this._sight(seen));
     // A feed says all it holds again after a break, so each item is kept once.
     const once = <T>(items: T[], key: (item: T) => string) => [...new Map(items.map((item) => [key(item), item])).values()];
@@ -133,20 +133,23 @@ export class Page extends Family {
     this._seen = [...held.values()].filter((s) => now - s.at * 1000 < ARCHIVE);
   }
 
-  protected _take(alerts: Alert[]) {
+  protected _take(alerts: Alert[], whole: boolean) {
     const sent: Alert[] = [];
     for (const raw of alerts) {
       // The feed counts in seconds, and knows nothing of what sort of sensor it is.
       const alert = { ...raw, at: raw.at * 1000, began: raw.began * 1000, flavour: flavourOf(this._hass?.states[raw.entity_id]?.attributes.device_class) };
       sent.push(alert);
-      if (!this._primed || alert.withdrawn) continue; // withdrawn: no longer said, and no story
+      // Withdrawn: no longer said, and no story. And none a second time for an alert
+      // the page already holds, which the feed says again after a break.
+      const had = this._alerts.find((a) => a.entity_id === alert.entity_id);
+      if (!this._primed || alert.withdrawn || (had?.at === alert.at && had.level === alert.level)) continue;
 
       this._note({ time: alert.at, alert });
       if (alert.level !== NOMINAL) this.scrollIntoView({ block: "start", behavior: "smooth" }); // breaking news is no use below the fold
       else this._later(RECOVERED);
     }
     this._primed = true;
-    this._alerts = heard(this._alerts, sent);
+    this._alerts = heard(this._alerts, sent, whole);
   }
 
   /** Draw the page again once `ms` have passed. A date coming due, not a poll: a recovery

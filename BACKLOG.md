@@ -129,7 +129,6 @@ The brief, with what is agreed, proposed and open, is `docs/design/topology.md`;
 
 How it is built, and Contraption's trials, are in `docs/handover/dash-bored.md`; the mock-ups in `docs/design/dash-bored/`.
 
-- **An open page keeps an alert that ended while it was disconnected** (found in the code 2026-11-22): on reconnecting, each page adds what the feed holds to what it had. The feed should say which message is the whole of it (RULE FIVE).
 - **The Console's meter panel, what's left** (plan `docs/design/console-meter-panel.md`; steps 1 and 2 in 2026.11.9-b23):
   - **Size the Console's controls properly** (owner, 2026-11-18: "like we ought to have done to start with"). Only the needle meters scale with their place; the seven-bar figures, Nixie's tubes, Bakelite's wheels, Silverface's readout, the plates and the lamps are fixed px, so a three-phase panel's meters overlapped on the owner's phone. Make each scale with its container in all five eras, then take out the stopgap (`fit` in `console/meters.ts` zooms the whole chassis, leaving lettering tiny on a phone). Agree first with the owner that an instrument counts as the clock's exception to CLAUDE.md's "Sizes are fixed CSS px" (2026-11-26).
   - Step 3: the bands drawn as zones on the scale, in all five eras' `meter`. Step 4: stand-in meters on the VM, a picture for the guide, and the guide saying it is in daily use once it is on the live dashboards.

@@ -168,7 +168,7 @@ async def told(hass, hass_ws_client):
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": COLUMN})
     assert (await client.receive_json())["success"]
-    return client, (await client.receive_json())["event"][0]
+    return client, (await client.receive_json())["event"]["items"][0]
 
 
 async def test_a_house_without_zenos_has_no_column_and_no_call(hass, hass_ws_client):
@@ -206,7 +206,7 @@ async def test_one_column_per_new_summary_and_none_for_a_kata_alone(
     fill(hass, cabinet, LATER)
     await hass.async_block_till_done()
     assert len(model.calls) == 2
-    pushed = [(await client.receive_json())["event"][0] for _ in range(2)]
+    pushed = [(await client.receive_json())["event"]["items"][0] for _ in range(2)]
     assert pushed[0]["writing"] and pushed[1]["papers"]["rolling"]["body"] == [
         "Call 2."
     ]

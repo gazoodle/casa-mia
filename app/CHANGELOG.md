@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026.12.1-b19
+
+- **Dash-Bored: an alert that ended while a page was disconnected is no longer shown.**
+  When a page's connection came back, it added the alerts Home Assistant holds to the
+  ones it already had, so one that had ended in between stayed on the page until it
+  was reloaded. Each feed now says when a message is everything it holds, and the page
+  starts again from that. The Gazette also no longer writes a second "late news" line
+  for an alert it already had.
+
 ## 2026.12.1-b18
 
 - **Camera Commander: a label font whose file is missing is reported.** Where the file

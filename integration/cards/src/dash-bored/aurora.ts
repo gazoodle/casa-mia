@@ -132,8 +132,8 @@ export class Aurora extends Controls {
     super._listen();
     // Sensor Watch's tile is on the home screen, which a room's card has not.
     if (!this._alone)
-      this._follow(ALERTS, "Sensor Watch's alerts", (alerts: Alert[]) => {
-        this._alerts = heard(this._alerts, alerts);
+      this._follow(ALERTS, "Sensor Watch's alerts", (alerts: Alert[], whole: boolean) => {
+        this._alerts = heard(this._alerts, alerts, whole);
       });
     this._watch();
   }

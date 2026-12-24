@@ -143,8 +143,8 @@ export class Panel extends Family {
     super._listen();
     const view = this._view;
     if (view === "panel" || view === "lamps")
-      this._follow(ALERTS, "Sensor Watch's alerts", (alerts: Alert[]) => {
-        this._alerts = heard(this._alerts, alerts);
+      this._follow(ALERTS, "Sensor Watch's alerts", (alerts: Alert[], whole: boolean) => {
+        this._alerts = heard(this._alerts, alerts, whole);
         this._heard = true;
       });
     if (view === "meters") this._consult();

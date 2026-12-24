@@ -134,9 +134,11 @@ export function personal(people: Person[], rated: Rated[], now: number): Notice[
 
 export const NOMINAL = "nominal";
 /** The alerts a page holds, with what its feed has just sent: one for each sensor, and
- * none for one withdrawn (no longer said, though not back to normal, so no story). */
-export function heard(held: Alert[], sent: Alert[]): Alert[] {
-  const now = new Map(held.map((a) => [a.entity_id, a]));
+ * none for one withdrawn (no longer said, though not back to normal, so no story). When
+ * the feed sent the `whole` of what it holds (on subscribing, and again after a break),
+ * what the page held is dropped: an alert may have ended while the page was away. */
+export function heard(held: Alert[], sent: Alert[], whole: boolean): Alert[] {
+  const now = new Map((whole ? [] : held).map((a) => [a.entity_id, a]));
   for (const a of sent) {
     if (a.withdrawn) now.delete(a.entity_id);
     else now.set(a.entity_id, a);

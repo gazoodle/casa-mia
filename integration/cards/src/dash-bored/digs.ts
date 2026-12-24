@@ -182,8 +182,8 @@ export class Digs extends Family {
     super._listen();
     // The hearts are the whole house's health: a room's card has none.
     if (!this._alone)
-      this._follow(ALERTS, "Sensor Watch's alerts", (alerts: Alert[]) => {
-        this._alerts = heard(this._alerts, alerts);
+      this._follow(ALERTS, "Sensor Watch's alerts", (alerts: Alert[], whole: boolean) => {
+        this._alerts = heard(this._alerts, alerts, whole);
       });
     // The household's ages, for each figure's size: the whole household in each item.
     if (!this._alone)

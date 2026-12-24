@@ -58,7 +58,7 @@ async def follow(hass, hass_ws_client):
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": HOUSEHOLD})
     assert (await client.receive_json())["success"]
-    return client, (await client.receive_json())["event"]
+    return client, (await client.receive_json())["event"]["items"]
 
 
 async def test_without_casa_mia_everyone_is_drawn_grown(hass, hass_ws_client):
@@ -91,7 +91,7 @@ async def test_each_person_is_told_by_their_band_and_birthday_and_nothing_more(
     hass.services.async_remove("casa_mia", "people")
     people_action(hass, answer)
     await hass.async_block_till_done()
-    assert (await client.receive_json())["event"] == [
+    assert (await client.receive_json())["event"]["items"] == [
         {"people": [{"person": "person.wren", "band": "child", "birthday": False}]}
     ]
 

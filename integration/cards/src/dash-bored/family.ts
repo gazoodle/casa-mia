@@ -217,11 +217,15 @@ export class Family extends LitElement {
   }
 
   /** Follow one of the integration's feeds, once. Home Assistant's connection subscribes
-   * again by itself after a break, and each feed then says all it holds again. */
-  protected _follow<T>(type: string, what: string, take: (items: T[]) => void, newer = false) {
+   * again by itself after a break, and each feed then says all it holds again, as the
+   * `whole`: what the page held before is dropped, since it may have ended meanwhile. */
+  protected _follow<T>(type: string, what: string, take: (items: T[], whole: boolean) => void, newer = false) {
     const connection = this._hass?.connection;
     if (!connection || !this.isConnected || this._feeds.has(type) || this._sample) return;
-    const feed: Promise<() => void> = connection.subscribeMessage(take, { type });
+    // A bare list is from the version before 2026.12.1-b19, still loaded until Home
+    // Assistant restarts: it never said which message was the whole.
+    const told = (m: T[] | { whole: boolean; items: T[] }) => (Array.isArray(m) ? take(m, false) : take(m.items, m.whole));
+    const feed: Promise<() => void> = connection.subscribeMessage(told, { type });
     this._feeds.set(type, feed);
     feed.catch((err: any) => {
       // Another integration's feed that its installed version does not have yet (`newer`)

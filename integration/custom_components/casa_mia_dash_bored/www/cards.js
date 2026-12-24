@@ -2034,10 +2034,10 @@ function gn(e, t, n) {
 	return [...r, ...i].filter((e) => e.at && n - e.at < mn).sort((e, t) => t.at - e.at).slice(0, hn);
 }
 var _n = "nominal";
-function vn(e, t) {
-	let n = new Map(e.map((e) => [e.entity_id, e]));
-	for (let e of t) e.withdrawn ? n.delete(e.entity_id) : n.set(e.entity_id, e);
-	return [...n.values()];
+function vn(e, t, n) {
+	let r = new Map((n ? [] : e).map((e) => [e.entity_id, e]));
+	for (let e of t) e.withdrawn ? r.delete(e.entity_id) : r.set(e.entity_id, e);
+	return [...r.values()];
 }
 var yn = 6e5, bn = {
 	critical: 100,
@@ -2376,7 +2376,7 @@ var Vn = class e extends Qe {
 	_follow(e, t, n, r = !1) {
 		let i = this._hass?.connection;
 		if (!i || !this.isConnected || this._feeds.has(e) || this._sample) return;
-		let a = i.subscribeMessage(n, { type: e });
+		let a = i.subscribeMessage((e) => Array.isArray(e) ? n(e, !1) : n(e.items, e.whole), { type: e });
 		this._feeds.set(e, a), a.catch((n) => {
 			if (r && n?.code === "unknown_command") {
 				this._feeds.set(e, Promise.resolve(() => void 0)), console.info(`Dash-Bored: ${t} are not fed by the version installed (${e})`);
@@ -3189,8 +3189,8 @@ var wr = D`
 		this._resized(this.clientWidth);
 	}
 	_listen() {
-		super._listen(), this._alone || this._follow(kn, "Sensor Watch's alerts", (e) => {
-			this._alerts = vn(this._alerts, e);
+		super._listen(), this._alone || this._follow(kn, "Sensor Watch's alerts", (e, t) => {
+			this._alerts = vn(this._alerts, e, t);
 		}), this._follow(An, "The cameras' sightings", (e) => {
 			let t = new Map(this._seen.map((e) => [e.id, e])), n = Date.now();
 			for (let r of e) t.set(r.id, r), this._after(Ir - (n - r.at * 1e3) + 1e3, () => this.requestUpdate());
@@ -4699,8 +4699,8 @@ var Pa = "dash-bored-aurora", Fa = "dash-bored-aurora-skin", Ia = 36e5, La = 3e4
 		super.disconnectedCallback(), this._drift.stop(), window.removeEventListener("keydown", this._slash), window.removeEventListener("resize", this._again);
 	}
 	_listen() {
-		super._listen(), this._alone || this._follow(kn, "Sensor Watch's alerts", (e) => {
-			this._alerts = vn(this._alerts, e);
+		super._listen(), this._alone || this._follow(kn, "Sensor Watch's alerts", (e, t) => {
+			this._alerts = vn(this._alerts, e, t);
 		}), this._watch();
 	}
 	_noted(e, t, n = 0) {
@@ -6104,8 +6104,8 @@ var kc = class extends Vn {
 	_listen() {
 		super._listen();
 		let e = this._view;
-		(e === "panel" || e === "lamps") && this._follow(kn, "Sensor Watch's alerts", (e) => {
-			this._alerts = vn(this._alerts, e), this._heard = !0;
+		(e === "panel" || e === "lamps") && this._follow(kn, "Sensor Watch's alerts", (e, t) => {
+			this._alerts = vn(this._alerts, e, t), this._heard = !0;
 		}), e === "meters" && this._consult(), (e === "panel" || e === "room" || this._config.entity?.startsWith(`${ac}.`)) && this._follow(An, "The cameras' sightings", (e) => {
 			let t = new Map(this._seen.map((e) => [e.id, e])), n = Date.now();
 			for (let r of e) t.set(r.id, r), this._later(cc - (n - r.at * 1e3));
@@ -12382,8 +12382,8 @@ var Ng = class {
 		this._fit();
 	}
 	_listen() {
-		super._listen(), this._alone || this._follow(kn, "Sensor Watch's alerts", (e) => {
-			this._alerts = vn(this._alerts, e);
+		super._listen(), this._alone || this._follow(kn, "Sensor Watch's alerts", (e, t) => {
+			this._alerts = vn(this._alerts, e, t);
 		}), this._alone || this._follow(Fg, "Casa Mia's People", (e) => {
 			let t = e.at(-1);
 			t && (this._aged = new Map(t.people.map((e) => [e.person, e])), this.requestUpdate());
@@ -14288,7 +14288,7 @@ var ov = class extends Vn {
 		} catch {}
 	}
 	_listen() {
-		super._listen(), this._follow(kn, "Sensor Watch's alerts", (e) => this._take(e)), this._follow(An, "The cameras' sightings", (e) => this._sight(e));
+		super._listen(), this._follow(kn, "Sensor Watch's alerts", (e, t) => this._take(e, t)), this._follow(An, "The cameras' sightings", (e) => this._sight(e));
 		let e = (e, t) => [...new Map(e.map((e) => [t(e), e])).values()];
 		this._follow(Q_, "The Personal column's announcements", (t) => this._rated = e([...this._rated, ...t], (e) => `${e.at} ${e.name} ${e.title}`)), this._follow($_, "What the players have played", (t) => this._played = e([...this._played, ...t], (e) => e.id)), this._follow(ev, "The agent's column", (e) => this._column = e.at(-1) ?? {});
 	}
@@ -14308,16 +14308,18 @@ var ov = class extends Vn {
 		}
 		this._seenPrimed = !0, this._seen = [...t.values()].filter((e) => n - e.at * 1e3 < tv);
 	}
-	_take(e) {
-		let t = [];
-		for (let n of e) {
+	_take(e, t) {
+		let n = [];
+		for (let t of e) {
 			let e = {
-				...n,
-				at: n.at * 1e3,
-				began: n.began * 1e3,
-				flavour: En(this._hass?.states[n.entity_id]?.attributes.device_class)
+				...t,
+				at: t.at * 1e3,
+				began: t.began * 1e3,
+				flavour: En(this._hass?.states[t.entity_id]?.attributes.device_class)
 			};
-			t.push(e), this._primed && !e.withdrawn && (this._note({
+			n.push(e);
+			let r = this._alerts.find((t) => t.entity_id === e.entity_id);
+			!this._primed || e.withdrawn || r?.at === e.at && r.level === e.level || (this._note({
 				time: e.at,
 				alert: e
 			}), e.level === "nominal" ? this._later(yn) : this.scrollIntoView({
@@ -14325,7 +14327,7 @@ var ov = class extends Vn {
 				behavior: "smooth"
 			}));
 		}
-		this._primed = !0, this._alerts = vn(this._alerts, t);
+		this._primed = !0, this._alerts = vn(this._alerts, n, t);
 	}
 	_later(e) {
 		let t = setTimeout(() => {
