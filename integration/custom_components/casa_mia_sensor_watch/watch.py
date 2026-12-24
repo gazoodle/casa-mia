@@ -164,8 +164,7 @@ class Watcher:
         for eid, record in self.records.items():
             self.now.pop(eid, None)
             self.stale.watch(eid, record)
-        for eid in self.records:
-            self._consider(eid, initial=True)
+        self._consider_each(self.records, initial=True)
         _LOGGER.info(
             "refresh state: %d watches judged afresh (%d with a level now)",
             len(self.records),
@@ -212,7 +211,7 @@ class Watcher:
         )
         for eid in changed:
             self.stale.watch(eid, records[eid])
-            self._consider(eid, initial=True)
+        self._consider_each(changed, initial=True)
         for eid in changed | gone:
             if eid not in self.now and eid not in self._pending:
                 self.rollup.left(eid, removed=eid in gone)
@@ -274,6 +273,17 @@ class Watcher:
         ):
             return  # what it watches didn't change (its attributes, or the state)
         self._consider(event.data["entity_id"])
+
+    @callback
+    def _consider_each(self, eids: Iterable[str], initial: bool = False) -> None:
+        """Judge each of these. One that can't be judged is logged, and the rest still
+        are: in one bare loop it left every watch after it with no level, and the
+        entities untold (RULE FIVE review, S1)."""
+        for eid in list(eids):
+            try:
+                self._consider(eid, initial)
+            except Exception:  # noqa: BLE001 - one record's fault isn't the others'
+                _LOGGER.exception("%s could not be judged; its level is unknown", eid)
 
     @callback
     def _consider(self, eid: str, initial: bool = False) -> None:
@@ -657,9 +667,7 @@ class Watcher:
     def tick(self, _now: object = None) -> None:
         """Time passing: a date watch's days until come down though its state doesn't
         change (a reminder comes due), so they're judged again now and then."""
-        for eid, record in self.records.items():
-            if record.get("days_until"):
-                self._consider(eid)
+        self._consider_each(e for e, r in self.records.items() if r.get("days_until"))
 
     @callback
     def swapped(self, swap: Rule) -> None:
@@ -684,7 +692,12 @@ class Watcher:
         self._more = False
         self.moved, self.now.touched = self.now.touched, set()
         for told in list(self._listeners):
-            told()
+            # One that raises used to lose `moved` for every listener after it, whose
+            # pages then kept their old rows (RULE FIVE review, S2).
+            try:
+                told()
+            except Exception:  # noqa: BLE001 - one listener's fault isn't the others'
+                _LOGGER.exception("a listener to the levels failed")
         self._telling = async_call_later(self.hass, TELL, self._quiet)
 
     @callback

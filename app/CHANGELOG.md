@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.12.1-b23
+
+- **Sensor Watch: one watch that can't be judged doesn't stop the others.** A fault
+  while working out one sensor's level left every watch after it with no level, and the
+  entities and pages untold. Each is now judged by itself, and the one that failed is
+  named in Home Assistant's log. The same holds for telling the entities and pages: one
+  that fails no longer costs the others the change.
+
 ## 2026.12.1-b22
 
 From a review of the whole of Casa Mia for things that can stop without saying so

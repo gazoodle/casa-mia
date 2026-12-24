@@ -346,3 +346,36 @@ async def test_the_page_stays_through_a_reload_and_leaves_when_deleted(
 
     assert await hass.config_entries.async_remove(entry.entry_id)
     assert panel.PANEL not in hass.data[frontend.DATA_PANELS]
+
+
+async def test_one_watch_that_cant_be_judged_doesnt_stop_the_rest(
+    hass, hass_ws_client, caplog, freezer
+):
+    """RULE FIVE review, S1 and S2: a fault judging one record, or in one listener,
+    left every watch and listener after it with nothing."""
+    hass.states.async_set("sensor.grit", "5")
+    await watch(hass, hass_ws_client, SALT)
+    ws = await hass_ws_client(hass)
+    await ws.send_json(
+        {"id": 1, "type": admin.API, "method": "PUT", "path": "sensor.grit"}
+        | {"body": SALT}
+    )
+    assert (await ws.receive_json())["result"]["status"] == 200
+    assert await listed(hass) == [("critical", "Out of salt")]  # the grit
+
+    watcher = admin.running(hass).watcher
+    consider = watcher._consider
+
+    def flaky(eid, initial=False):
+        if eid == "sensor.salt":
+            raise RuntimeError("a record nobody foresaw")
+        consider(eid, initial)
+
+    watcher._consider = flaky
+    watcher._listeners.insert(0, lambda: 1 / 0)  # and a listener that fails, first
+    watcher.afresh()
+    await later(hass, freezer, 10)  # past the pause between two writes
+
+    assert await listed(hass) == [("critical", "Out of salt")]  # still judged, and told
+    assert "sensor.salt could not be judged" in caplog.text
+    assert "a listener to the levels failed" in caplog.text

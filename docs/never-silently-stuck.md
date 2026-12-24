@@ -97,6 +97,16 @@ lapses. No flag that says "live" is ever stored, so nothing can leave one set.
   closing, check or picture still happens (`test_fona.py`, `test_guest_login.py`,
   `test_gitproxy.py`, `test_compositor_flush.py`). Not seen on a real box.
 
+### Step 5: one Sensor Watch record can't stop the rest (2026.12.1-b23)
+
+- **Why:** the same review. Every record was judged in one loop, and every listener told
+  in another, so one that raised left the rest unjudged or untold (findings S1, S2).
+- **What:** each record is judged, and each listener told, inside its own guard, and
+  the one that failed is named in Home Assistant's log (`watch.py`: `_consider_each`,
+  `_told`).
+- **Seen:** by a test inside Home Assistant with one record and one listener made to
+  fail (`tests_ha/test_sensor_watch.py`).
+
 ## Findings (investigation, not fixes)
 
 - **Nothing in Casa Mia knew** about the stuck camera: the compositor was "fine" (its own
