@@ -4,7 +4,7 @@ import { LitElement } from "lit";
 import { atHome, type Fit, fitOf, gapsOf, type Hass, inDialog, LOOK, lookCss, ratioFor, screenRatio, watchRoom } from "../ha.ts";
 import { Motion, MOTION } from "./motion.ts";
 import { Detect, type Detection } from "./detect.ts";
-import { Config, Card, dashboard, LEAVE_AFTER, VERSION, BLANK, SETTLE_MS, Size, askFor, framesAddress, pictureToken, pictureDown, NO_FRAME_MS, throughHa, givesUpDirect } from "./common.ts";
+import { Config, Card, dashboard, LEAVE_AFTER, VERSION, BLANK, SETTLE_MS, Size, askFor, framesAddress, pictureToken, pictureDown, NO_FRAME_MS, FRAME_LEASE_MS, deadline, throughHa, givesUpDirect } from "./common.ts";
 
 /** Learned once for the page: its pictures through Home Assistant come as frames over a
  * WebSocket (see CommanderBase.frames), so its other cards and later showings start so. */
@@ -190,6 +190,7 @@ export class CommanderBase extends LitElement {
   protected socket: WebSocket | null = null;
   protected socketFor = ""; // the address its socket was opened for, open or failed
   protected frameUrl = ""; // the frame shown, a blob: address
+  protected frameLease = deadline(() => undefined); // the open socket's next frame is due
 
   /** Match the socket to the picture drawn (card.ts: updated). A socket that failed is
    * not opened again for the same address: refused asks for a new token, which makes a
@@ -202,9 +203,23 @@ export class CommanderBase extends LitElement {
 
     this.socketFor = want;
     const ws = (this.socket = new WebSocket(want));
+    // Only a frame renews the lease. Open and silent for too long: let go, and failed as
+    // if it had closed, since the last frame (or since it was opened, with none). The
+    // first frame is given NO_FRAME_MS, as an <img>'s is (watchFrame, which looks only
+    // at a showing's first picture, and a new token's socket is the same showing).
+    let frameAt = Date.now();
+    this.frameLease = deadline(() => {
+      if (this.socket !== ws) return;
+      this.socket = null; // first, so its onclose is not a second failure
+      ws.close();
+      this.refused(frameAt);
+    });
+    this.frameLease.renew(NO_FRAME_MS);
     ws.onmessage = (ev) => {
       const img = this.renderRoot.querySelector<HTMLImageElement>(".picture");
       if (this.socket !== ws || !img) return;
+      frameAt = Date.now();
+      this.frameLease.renew(FRAME_LEASE_MS);
       const old = this.frameUrl;
       img.src = this.frameUrl = URL.createObjectURL(ev.data as Blob);
       URL.revokeObjectURL(old);
@@ -213,6 +228,7 @@ export class CommanderBase extends LitElement {
     ws.onclose = () => {
       if (this.socket !== ws) return;
       this.socket = null;
+      this.frameLease.end();
       this.refused();
     };
   }
@@ -220,6 +236,7 @@ export class CommanderBase extends LitElement {
     const ws = this.socket;
     this.socket = null; // first, so its onclose is not taken for a failure
     this.socketFor = "";
+    this.frameLease.end();
     ws?.close();
     URL.revokeObjectURL(this.frameUrl);
     this.frameUrl = "";
@@ -324,10 +341,10 @@ export class CommanderBase extends LitElement {
 
   /** The picture failed: said on the card (common.ts: pictureDown) and, once for each
    * run of failures, in the console. */
-  protected failed(how: string) {
+  protected failed(how: string, since = Date.now()) {
     const now = Date.now();
     if (!pictureDown(this.downSince, this.lastError, now)) {
-      this.downSince = now;
+      this.downSince = since;
       console.warn(`casa-mia: the picture failed (${how}); retrying until it comes`);
     }
     this.lastError = now;
@@ -335,8 +352,9 @@ export class CommanderBase extends LitElement {
   }
 
   /** Refused (an old token) or cut off (the app restarted, say): a new stream soon,
-   * through Home Assistant with a new token, else directly as a new showing. */
-  protected refused() {
+   * through Home Assistant with a new token, else directly as a new showing. `since`:
+   * when the picture was last right, where that is before now (a stalled socket). */
+  protected refused(since = Date.now()) {
     // The first failure on a page a service worker controls: frames from now on, at
     // once and without a word, as on Safari it is no failure of the picture (see
     // frames). A real failure is then the socket's, and comes back here.
@@ -358,7 +376,7 @@ export class CommanderBase extends LitElement {
       return;
     }
 
-    this.failed(this.viaHa() ? "through Home Assistant" : "direct");
+    this.failed(this.viaHa() ? "through Home Assistant" : "direct", since);
     clearTimeout(this.retry);
     this.retry = window.setTimeout(() => (this.viaHa() ? this.ask(true) : this.again()), this.viaHa() ? 5_000 : 3_000);
   }

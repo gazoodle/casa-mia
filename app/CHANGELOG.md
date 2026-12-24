@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026.12.1-b21
+
+- **Camera Commander: a picture that stalls over a WebSocket says so.** Where the card
+  gets its picture as frames over a WebSocket (Safari, usually), a connection that
+  stayed open but stopped sending left the last frame on the card with nothing said.
+  The app sends the picture again every 10 seconds, so the card now counts 25 seconds
+  without a frame as a failure: it shows "Picture failing for …", counted from the last
+  frame, and asks for a new picture.
+- **Camera Commander: "Picture failing" no longer goes out for a moment between
+  retries.** It stays for 20 seconds after the last failure, not 15, which is longer
+  than a retry that gets no picture takes to fail.
+
 ## 2026.12.1-b20
 
 - **Dashboards reload when saved, after Home Assistant has restarted too.** With "reload

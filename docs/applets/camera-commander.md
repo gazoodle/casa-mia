@@ -728,8 +728,10 @@ duplex: full     # or half; only for button: answer
 
 - **"Picture failing for … : retrying" over the card:** the browser keeps refusing or
   cutting off the picture, and the card keeps asking for a new one. It goes once no
-  failure has come for 15 seconds. A picture that shows nothing for 10 seconds counts as
-  a failure too, as does Home Assistant giving no token for it. The browser's console
+  failure has come for 20 seconds. A picture that shows nothing for 10 seconds counts as
+  a failure too, as does Home Assistant giving no token for it. Where the picture comes
+  as frames over a WebSocket (Safari, usually), 25 seconds with no frame is a failure as
+  well, and the time shown counts from the last frame. The browser's console
   has a `casa-mia: the picture failed` line, and the app's log says how each stream
   ended.
 - **"Live lost … ago" in red under the main camera:** none of the camera's channels is

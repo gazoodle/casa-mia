@@ -141,7 +141,8 @@ None is a step until it's chosen as the next one.
   - **The record** is HA's own logbook and history, enriched where we can ("Barn medium:
     warning, unavailable for 15 min"). The owner is the last resort.
 - The drawn picture (MJPEG) frozen without a sign: the same lease, renewed by frames
-  arriving.
+  arriving. Done for the frames over a WebSocket (2026.12.1-b21, `FRAME_LEASE_MS`); the
+  stream in an `<img>` gives the page no sign of each frame, so it still has none.
 - Casa Mia pages: no request waits for ever; Save says "Not saved" and keeps the edits.
 - The compositor's stream warm-up reports its failures instead of dropping them.
 - Sensor Watch watching Casa Mia's own parts (the compositor's health), so a stuck system

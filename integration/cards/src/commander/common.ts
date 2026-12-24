@@ -164,14 +164,36 @@ export function ago(ms: number): string {
 }
 /** The picture failing is a lease (RULE FIVE): each error renews it, and it lapses this
  * long after the last one, longer than a retry takes (base.ts: refused), so a run of
- * failures reads as one. Nothing has to say the picture is back. */
-export const PICTURE_DOWN_MS = 15_000;
+ * failures reads as one. Nothing has to say the picture is back. A retry that gets no
+ * frame takes 15 s to fail (5 s to ask again, then NO_FRAME_MS), and at 15 s the notice
+ * went out for a moment between each (until 2026.12.1-b21). */
+export const PICTURE_DOWN_MS = 20_000;
 
 /** What the card says while its picture fails: since when (the first error of this run)
  * and that it is retrying; null once no error has come for PICTURE_DOWN_MS. */
 export function pictureDown(since: number, lastError: number, now: number): string | null {
   if (!lastError || now - lastError >= PICTURE_DOWN_MS) return null;
   return `Picture failing for ${ago(now - since)}: retrying`;
+}
+
+/** The picture's frames over a WebSocket are a lease too (RULE FIVE): the compositor sends
+ * the picture again every 10 s even when nothing changed (its KEEPALIVE), so a socket
+ * that has sent nothing for this long has stalled, though it is still open and reports
+ * nothing. Before 2026.12.1-b21 the last frame then stood on the card, with nothing said. */
+export const FRAME_LEASE_MS = 25_000;
+
+/** A deadline that each `renew` puts off by `ms`; `lapsed` runs when one is not put off
+ * in time, and `end` calls it off. */
+export function deadline(lapsed: () => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const end = () => clearTimeout(timer);
+  return {
+    renew: (ms: number) => {
+      end();
+      timer = setTimeout(lapsed, ms);
+    },
+    end,
+  };
 }
 
 /** How long a picture may go without its first frame before that counts as a failure
